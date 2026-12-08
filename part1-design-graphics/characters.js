@@ -184,7 +184,7 @@
       c = mix(c, mix(dKC(2).rgb, dKC(7).rgb, dAA(vKit2.z)), dAA(vKit.y));
       vec3 st = mix(dKC(5).rgb, dKC(1).rgb, dAA(vKit2.x));
       st = mix(st, dKC(6).rgb, dAA(vKit2.y)) * dShirtTex();
-      c = mix(c, st, dAA(vKit.x));
+      c = mix(c, st, dAA(vKit.x) * mix(dKC(5).a, 1.0, dAA(vKit2.x)));   // открытый живот: ниже груди майки нет — видны кожа и шорты
       c = mix(c, dKC(4).rgb, dAA(vKit.w));
       vec4 cp = dKC(10); c = mix(c, cp.rgb, dAA(vKit2.w) * cp.a);
       return c;
@@ -234,7 +234,7 @@
     const skin = look.skin || '#d49a72', shirt = look.shirtTex ? '#ffffff' : (look.shirt || '#888888'), shorts = look.shorts || '#141418';
     put(0, skin); put(1, shirt); put(3, '#f4f4f0'); put(4, look.hair || '#2e211a');
     if (look.swim) { // спортивный комплект: раздельный — топ и короткие шорты, слитный — без рукавов
-      put(2, look.shirt); put(7, look.shirt); put(6, skin); put(5, look.sport === 'two' ? skin : look.shirt); put(3, skin);
+      put(2, look.shirt); put(7, look.shirt); put(6, skin); put(5, look.sport === 'two' ? skin : look.shirt, look.sport === 'two' ? 0 : 1); put(3, skin);
     } else { put(2, shorts); put(7, shorts); put(6, shirt); put(5, shirt); }
     put(8, look.shoes || '#f4f4f4'); put(9, '#f2f2f2');
     put(10, look.cap || '#ff2e93', look.cap ? 1 : 0); put(11, look.hair || '#2e211a', look.longHair ? 1 : 0); put(12, '#15151a', look.glasses ? 1 : 0);

@@ -242,7 +242,7 @@ def build(gender, muscle, weight, target_verts, hero):
         t = (P - a0) @ ax
         side = (P[:, 0] * (-1 if s == 'L' else 1)) > 0
         f_thigh = np.where(side, np.minimum(f_thigh, 0.40 * L - t), f_thigh)
-    waist_y = hip_y + (0.12 if gender == 'male' else 0.16)
+    waist_y = hip_y + (0.12 if gender == 'male' else 0.215)   # у женщин шорты с высокой посадкой
     f_shorts = np.minimum(waist_y - y, f_thigh + (1 - smooth(0.2, 0.7, w_leg)) * K)
     f_shorts = np.minimum(f_shorts, 0.12 - w_arm)
     # --- носки: чуть выше голеностопа
