@@ -206,7 +206,7 @@
   LM.prototype.plain = function (x, y, z, w, h, d, color) { return this.mesh(unitBox, lam(color), x, y, z, w, h, d); };
   LM.prototype.dome = function (x, y, z, r, mat, cross) {
     this.mesh(onionGeo, mat, x, y, z, r, r, r);
-    if (cross) { const gm = GOLD(); this.plain(x, y + r * 1.6, z, 0.12 * r, r * 0.7, 0.12 * r).material = gm; this.plain(x, y + r * 1.95, z, 0.12 * r, 0.1 * r, 0.5 * r).material = gm; }
+    if (cross) { const gm = GOLD(); this.plain(x, y + r * 1.6, z, 0.12 * r, r * 0.7, 0.12 * r, '#d4a63a').material = gm; this.plain(x, y + r * 1.95, z, 0.12 * r, 0.1 * r, 0.5 * r, '#d4a63a').material = gm; }
   };
   LM.prototype.text = function (text, x, y, z, w, h, opts, ry) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: D.Tex.text(text, opts), transparent: opts.bg === 'none', alphaTest: opts.bg === 'none' ? 0.4 : 0, side: THREE.DoubleSide }));

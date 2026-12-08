@@ -20,7 +20,7 @@
     try {
       if (!G.THREE) return false;
       const c = document.createElement('canvas');
-      return !!(G.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')));
+      return !!(G.WebGL2RenderingContext && c.getContext('webgl2')); // толпа скиннится в шейдере: нужен WebGL2 (iOS 15+)
     } catch (e) { return false; }
   };
 

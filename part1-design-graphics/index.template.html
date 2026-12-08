@@ -6,10 +6,8 @@
 <meta name="theme-color" content="#1e0b2e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>DUSTY Marathon Run — Пыльные Гантели</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- шрифты как на сайте клуба dustydumbbells.ru: Rubik Dirt — крупные заголовки экранов, Rubik — всё остальное -->
-<link href="https://fonts.googleapis.com/css2?family=Rubik+Dirt&family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<!-- шрифты сайта клуба (Rubik Dirt — крупные заголовки, Rubik — остальное) вшиваются при сборке: игра работает без сети -->
+<!--FONTS-->
 <style>
 :root {
   --pink: #ff2e93; --violet: #6c2bd9; --lime: #c8ff1a; --ink: #1e0b2e; --paper: #fff7fb;
@@ -418,7 +416,7 @@ details.part[open] summary::after { content: " ▴"; }
 
 <div id="fatal" role="alert"><div><h2 style="font-family:var(--dirt);font-weight:400">Графика не запустилась</h2><p id="fatalMsg">Браузер не дал доступ к Canvas. Обнови браузер или открой игру в Safari или Chrome.</p></div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<!--THREE-->
 <!--SCRIPTS-->
 <script>
 /* Заставка: «Как играть» и «Соперники» — шторки поверх экрана (только открыть/закрыть) */
