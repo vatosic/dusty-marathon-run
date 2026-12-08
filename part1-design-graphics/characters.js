@@ -22,43 +22,161 @@
     return g;
   }
   const gauss = (y, c, w) => Math.exp(-Math.pow((y - c) / w, 2));
+  // Склейка нескольких геометрий в одну (без индексов): сложная часть тела — один меш и один экземпляр в толпе
+  function merge(list) {
+    const parts = list.map((g) => (g.index ? g.toNonIndexed() : g));
+    let n = 0; for (const g of parts) n += g.attributes.position.count;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    let o = 0;
+    for (const g of parts) {
+      if (!g.attributes.normal) g.computeVertexNormals();
+      pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3);
+      if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2);
+      o += g.attributes.position.count;
+    }
+    const m = new THREE.BufferGeometry();
+    m.setAttribute('position', new THREE.BufferAttribute(pos, 3)); m.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); m.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    return m;
+  }
+  // Деформация вершин f(v) → v (THREE.Vector3), затем пересчёт нормалей
+  function deform(g, f) {
+    const p = g.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); f(v); p.setXYZ(i, v.x, v.y, v.z); }
+    g.computeVertexNormals();
+    return g;
+  }
+  // Профиль, выдавленный по ширине со скруглёнными краями: (вперёд s, высота y) → объём шириной w по x
+  function slab(pts, w, bevel) {
+    const sh = new THREE.Shape(); pts.forEach((q, i) => (i ? sh.lineTo(q[0], q[1]) : sh.moveTo(q[0], q[1])));
+    const g = new THREE.ExtrudeGeometry(sh, { depth: w - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 6, steps: 1 });
+    g.translate(0, 0, -(w - 2 * bevel) / 2);
+    g.rotateY(PI / 2); // вперёд по профилю → −z (лицом вперёд)
+    g.computeVertexNormals();
+    return g;
+  }
+  // Корпус: профиль вращения + анатомия. Спина — +z, грудь — −z. Плечи шире, трапеции к шее, лопатки, грудь, талия
+  function torsoGeo(female) {
+    const g = female
+      ? lathe([[0.001, -0.13], [0.165, -0.13], [0.15, -0.04], [0.128, 0.06], [0.132, 0.16], [0.148, 0.28], [0.155, 0.4], [0.142, 0.48], [0.1, 0.54], [0.05, 0.568], [0.001, 0.575]], 28, 0.66)
+      : lathe([[0.001, -0.13], [0.175, -0.13], [0.16, -0.04], [0.15, 0.06], [0.158, 0.18], [0.178, 0.31], [0.188, 0.41], [0.176, 0.49], [0.12, 0.548], [0.055, 0.575], [0.001, 0.582]], 28, 0.6);
+    return deform(g, (v) => {
+      const ax = Math.abs(v.x), sx = Math.sign(v.x) || 1;
+      // плечевой пояс: шире в районе плеч, сверху — скат трапеций к шее
+      const sh = gauss(v.y, 0.455, 0.075);
+      v.x = sx * ax * (1 + (female ? 0.16 : 0.3) * sh);
+      if (v.y > 0.44) v.y -= 0.03 * Math.pow(Math.min(1, ax / 0.2), 2) * ((v.y - 0.44) / 0.14);
+      if (v.z > 0) {
+        v.z *= 0.9; // спина площе
+        v.z += 0.016 * gauss(ax, 0.085, 0.04) * gauss(v.y, 0.37, 0.07); // лопатки
+        v.z -= 0.007 * gauss(v.x, 0, 0.022) * gauss(v.y, 0.25, 0.2);   // ложбинка позвоночника под тканью
+      } else {
+        v.z *= 1 + (female ? 0.22 * gauss(v.y, 0.3, 0.06) * gauss(ax, 0.065, 0.05) : 0.08 * gauss(v.y, 0.33, 0.08)); // грудь
+      }
+      // низ майки чуть шире и свободнее — ложится на шорты
+      if (v.y < -0.02) { const q = (-0.02 - v.y) / 0.11; v.x *= 1 + 0.08 * q; v.z *= 1 + 0.4 * q; }
+    });
+  }
+  // Голова: череп с затылком, сужение к подбородку, скулы; лицом к −z
+  function headShape(v) {
+      v.x *= 0.92; v.y *= 1.17; v.z *= 1.06;
+      if (v.y < -0.01) { const k = Math.min(1, (-0.01 - v.y) / 0.1); v.x *= 1 - 0.3 * k; v.z = v.z < 0 ? v.z * (1 - 0.08 * k) - 0.012 * k : v.z * (1 - 0.35 * k); } // челюсть и подбородок
+      if (v.z > 0) v.z *= 1 + 0.07 * gauss(v.y, 0.02, 0.05); // затылок
+      if (v.z < 0) v.x *= 1 + 0.05 * gauss(v.y, 0.0, 0.03);  // скулы
+      v.y += 0.11;
+  }
+  function headGeo() { return deform(new THREE.SphereGeometry(0.104, S(22), S(18)), headShape); }
+  // Шапка волос / кепка повторяет форму черепа: колпак, наклонённый назад — у лба линия выше, на затылке ниже
+  function skullCap(r, cover, tilt, segs) {
+    const g = new THREE.SphereGeometry(r, S(segs || 22), S(12), 0, PI * 2, 0, PI * cover);
+    g.rotateX(tilt);
+    return deform(g, headShape);
+  }
+  // Длинные волосы: каскад по спине от затылка
+  function longHairGeo() {
+    const g = new THREE.CylinderGeometry(0.1, 0.075, 0.26, S(14), 4, true, PI * 0.15, PI * 0.7);
+    g.rotateY(PI / 2 + PI * 0.0); // открытая сторона — к лицу
+    return deform(g, (v) => { v.x *= 0.95; v.z = v.z * 0.8 + 0.035; v.y += 0.02; if (v.y < -0.06) v.z += (-0.06 - v.y) * 0.25; });
+  }
+  // Кулак: ладонь, согнутые пальцы, большой палец
+  function fistGeo() {
+    const palm = new THREE.SphereGeometry(0.04, S(10), S(8)); palm.scale(0.78, 1.15, 0.72); palm.translate(0, -0.292, 0);
+    const fingers = new THREE.CapsuleGeometry(0.019, 0.042, 3, S(8)); fingers.rotateZ(PI / 2); fingers.translate(0, -0.322, -0.014);
+    const thumb = new THREE.CapsuleGeometry(0.013, 0.03, 3, S(6)); thumb.rotateX(0.9); thumb.translate(0, -0.3, -0.032);
+    return merge([palm, fingers, thumb]);
+  }
+  // Кроссовок: верх с пяточным задником и носком, толстая промежуточная подошва с перепадом пятка — носок
+  function curve(pts) { // ломаная с промежуточными точками Катмулла — Рома, замкнутая
+    const out = [], n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+      for (let k = 0; k < 4; k++) {
+        const t = k / 4, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1].map((j) => 0.5 * (2 * p1[j] + (p2[j] - p0[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (3 * p1[j] - p0[j] - 3 * p2[j] + p3[j]) * t3)));
+      }
+    }
+    return out;
+  }
+  function shoeGeo() {
+    const g = slab(curve([[-0.072, -0.052], [0.05, -0.054], [0.16, -0.05], [0.178, -0.036], [0.15, -0.02], [0.07, -0.002], [0.01, 0.028], [-0.045, 0.038], [-0.074, 0.018], [-0.08, -0.025]]), 0.078, 0.018);
+    // носок уже пятки и колодки
+    return deform(g, (v) => { const f = Math.max(0, -v.z - 0.05) / 0.13; v.x *= 1 - 0.28 * f * f; });
+  }
+  function soleGeo() {
+    const g = slab(curve([[-0.084, -0.074], [0.05, -0.072], [0.17, -0.066], [0.192, -0.054], [0.17, -0.048], [0.05, -0.05], [-0.07, -0.042], [-0.09, -0.056]]), 0.088, 0.008);
+    return deform(g, (v) => { const f = Math.max(0, -v.z - 0.05) / 0.14; v.x *= 1 - 0.25 * f * f; });
+  }
   function geos(lod) {
     lod = lod || 1;
     if (GEOS[lod]) return GEOS[lod];
     LOD = lod;
     const GEO = GEOS[lod] = {
       // торс от талии (y=0) до основания шеи
-      torso: lathe([[0.001, -0.1], [0.17, -0.1], [0.152, 0.02], [0.145, 0.08], [0.158, 0.2], [0.18, 0.33], [0.193, 0.43], [0.18, 0.5], [0.12, 0.555], [0.05, 0.58], [0.001, 0.585]], 24, 0.6),
-      torsoF: lathe([[0.001, -0.1], [0.16, -0.1], [0.13, 0.02], [0.124, 0.08], [0.14, 0.2], [0.152, 0.32], [0.155, 0.42], [0.14, 0.5], [0.1, 0.55], [0.045, 0.575], [0.001, 0.58]], 22, 0.64),
-      shorts: lathe([[0.001, 0.02], [0.165, 0.02], [0.188, -0.04], [0.195, -0.1], [0.19, -0.17], [0.001, -0.17]], 20, 0.74),
-      shortsLeg: (() => { const g = new THREE.CylinderGeometry(0.095, 0.088, 0.22, 14, 1, true); g.translate(0, -0.1, 0); return g; })(),
+      torso: torsoGeo(false),
+      torsoF: torsoGeo(true),
+      // шорты начинаются под майкой (верх спрятан), сзади чуть объёмнее
+      shorts: deform(lathe([[0.001, -0.04], [0.16, -0.04], [0.178, -0.08], [0.186, -0.12], [0.183, -0.17], [0.001, -0.17]], 20, 0.66), (v) => { if (v.z > 0) v.z *= 1.08; }),
+      // штанина шорт: свободная, расширяется книзу, сзади чуть длиннее
+      shortsLeg: (() => { const g = new THREE.CylinderGeometry(0.094, 0.104, 0.22, S(16), 2, true); g.translate(0, -0.1, 0); return deform(g, (v) => { if (v.y < -0.15 && v.z > 0) v.y -= 0.025 * (v.z / 0.1); }); })(),
       sock: (() => { const g = new THREE.CylinderGeometry(0.047, 0.05, 0.09, 12); g.translate(0, 0.01, 0); return g; })(),
       watch: (() => { const g = new THREE.TorusGeometry(0.034, 0.012, 6, 14).rotateX(PI / 2); g.translate(0, -0.25, 0); return g; })(),
-      stripe: (() => { const g = new THREE.BoxGeometry(0.012, 0.16, 0.06); g.translate(0, -0.08, 0); return g; })(),
+      // лампас — полоска ткани по боку штанины, повторяет её изгиб
+      stripe: (() => { const g = new THREE.CylinderGeometry(0.097, 0.107, 0.2, 4, 1, true, PI / 2 - 0.28, 0.56); g.translate(0, -0.1, 0); return g; })(),
       // бедро: квадрицепс спереди, сужение к колену; радиус у колена совпадает с голенью — без «шарнира»
       thigh: limb([[0.001, 0.05], [0.05, 0.045], [0.08, 0.02], [0.089, -0.06], [0.087, -0.16], [0.077, -0.27], [0.063, -0.37], [0.057, -0.43],
         [0.05, -0.47], [0.03, -0.495], [0.001, -0.5]], 14, (x, y, z) => (z < 0 ? 1 + 0.12 * gauss(y, -0.2, 0.1) : 1)),
       // голень: икроножная мышца сзади, тонкая лодыжка, плоская передняя часть
       calf: limb([[0.001, 0.045], [0.03, 0.04], [0.052, 0.015], [0.056, -0.03], [0.061, -0.1], [0.057, -0.17], [0.044, -0.27], [0.034, -0.35],
         [0.035, -0.4], [0.03, -0.43], [0.001, -0.445]], 14, (x, y, z) => (z > 0 ? 1 + 0.32 * gauss(y, -0.1, 0.07) : 0.9)),
-      shoe: (() => { const g = new THREE.CapsuleGeometry(0.048, 0.16, 6, 10); g.rotateX(PI / 2); g.scale(1.05, 0.85, 1); g.translate(0, -0.035, -0.05); return g; })(),
-      // подошва — сплюснутая капсула: скруглённые пятка и носок вместо плоской плиты
-      sole: (() => { const g = new THREE.CapsuleGeometry(0.052, 0.17, 4, 12); g.rotateX(PI / 2); g.scale(1, 0.26, 1); g.translate(0, -0.075, -0.05); return g; })(),
+      shoe: shoeGeo(),
+      // подошва — промежуточная пена: на пятке толще, носок приподнят
+      sole: soleGeo(),
       // плечо: дельта сверху, бицепс, сужение к локтю
-      upperArm: limb([[0.001, 0.04], [0.035, 0.035], [0.056, 0.0], [0.057, -0.06], [0.05, -0.13], [0.043, -0.22], [0.04, -0.29], [0.03, -0.325], [0.001, -0.335]], 12,
-        (x, y, z) => (z < 0 ? 1 + 0.12 * gauss(y, -0.12, 0.06) : 1)),
-      sleeve: (() => { const g = new THREE.CylinderGeometry(0.066, 0.058, 0.13, 12, 1, true); g.translate(0, -0.05, 0); return g; })(),
-      forearm: limb([[0.001, 0.03], [0.028, 0.025], [0.04, 0], [0.043, -0.06], [0.038, -0.14], [0.029, -0.22], [0.026, -0.25], [0.001, -0.265]], 12),
-      hand: (() => { const g = new THREE.SphereGeometry(0.045, 10, 8); g.scale(0.8, 1.1, 0.9); g.translate(0, -0.3, 0); return g; })(),
-      neck: (() => { const g = new THREE.CylinderGeometry(0.05, 0.058, 0.12, 10); g.translate(0, 0.05, 0); return g; })(),
-      head: (() => { const g = new THREE.SphereGeometry(0.104, S(18), S(14)); g.scale(0.94, 1.16, 1.05); g.translate(0, 0.11, 0); return g; })(),
+      // плечо: дельта сверху, бицепс спереди, трицепс сзади, сужение к локтю — толще прежнего
+      upperArm: limb([[0.001, 0.045], [0.04, 0.04], [0.064, 0.0], [0.066, -0.06], [0.06, -0.13], [0.052, -0.22], [0.046, -0.29], [0.034, -0.325], [0.001, -0.335]], 14,
+        (x, y, z) => (z < 0 ? 1 + 0.14 * gauss(y, -0.13, 0.06) : 1 + 0.1 * gauss(y, -0.1, 0.07))),
+      // рукав: купол над дельтой переходит в свободный край — рука растёт из майки, а не из щели
+      sleeve: merge([
+        (() => { const g = new THREE.SphereGeometry(0.078, S(14), S(8), 0, PI * 2, 0, PI * 0.5); g.scale(1, 0.75, 1.05); g.translate(0, 0.0, 0); return g; })(),
+        (() => { const g = new THREE.CylinderGeometry(0.078, 0.07, 0.14, S(14), 1, true); g.translate(0, -0.07, 0); return deform(g, (v) => { if (v.y < -0.1 && v.x < 0) v.y += 0.02; }); })()
+      ]),
+      forearm: limb([[0.001, 0.035], [0.032, 0.03], [0.047, 0], [0.05, -0.05], [0.044, -0.13], [0.033, -0.22], [0.029, -0.25], [0.001, -0.265]], 14,
+        (x, y, z) => 1 + 0.08 * gauss(y, -0.05, 0.05)),
+      hand: fistGeo(),
+      // шея: шире у основания (трапеции), кадык и мышцы сбоку
+      neck: (() => { const g = limb([[0.001, 0.12], [0.056, 0.115], [0.057, 0.07], [0.062, 0.02], [0.08, -0.02], [0.001, -0.03]], 14); return g; })(),
+      head: headGeo(),
+      eyes: merge([-1, 1].map((sx) => { const e = new THREE.SphereGeometry(0.012, 6, 5); e.scale(1.3, 0.8, 0.6); e.translate(sx * 0.036, 0.123, -0.1); return e; }).concat(
+        [-1, 1].map((sx) => { const b = new THREE.BoxGeometry(0.03, 0.007, 0.01); b.rotateZ(-sx * 0.08); b.translate(sx * 0.036, 0.142, -0.103); return b; }))),
       ear: (() => { const g = new THREE.SphereGeometry(0.026, 8, 6); g.scale(0.5, 1, 0.8); return g; })(),
-      nose: (() => { const g = new THREE.ConeGeometry(0.02, 0.05, 6); g.rotateX(-PI / 2); return g; })(),
-      hair: (() => { const g = new THREE.SphereGeometry(0.112, S(18), S(12), 0, PI * 2, 0, PI * 0.56); g.scale(0.96, 1.12, 1.08); g.translate(0, 0.12, 0.008); return g; })(),
-      hairBack: (() => { const g = new THREE.SphereGeometry(0.109, 16, 10, 0, PI, PI * 0.2, PI * 0.5); g.rotateY(-PI / 2); g.scale(0.97, 1.12, 1.08); g.translate(0, 0.105, 0.01); return g; })(),
+      nose: (() => { const g = new THREE.ConeGeometry(0.018, 0.045, 6); g.rotateX(-PI / 2 - 0.35); g.scale(0.8, 1, 1); return g; })(),
+      // короткая стрижка плотно по черепу: у лба выше, на затылке спускается к шее
+      hair: skullCap(0.109, 0.52, 0.55),
+      hairBack: longHairGeo(),
       pony: (() => { const g = new THREE.CapsuleGeometry(0.04, 0.16, 4, 8); g.translate(0, -0.06, 0); g.rotateX(0.35); g.translate(0, 0.17, 0.12); return g; })(),
-      capDome: (() => { const g = new THREE.SphereGeometry(0.118, S(18), S(10), 0, PI * 2, 0, PI * 0.5); g.scale(0.97, 0.82, 1.06); g.translate(0, 0.165, 0.004); return g; })(),
-      capBrim: (() => { const g = new THREE.CylinderGeometry(0.1, 0.1, 0.012, 16, 1, false, PI * 0.5, PI); g.scale(1, 1, 1.25); g.translate(0, 0.17, -0.07); return g; })(),
+      // кепка садится на голову: шесть клиньев купола, изогнутый козырёк
+      capDome: deform(skullCap(0.114, 0.4, 0.18, 6 * 4), (v) => { v.y += 0.004; }),
+      capBrim: (() => { const g = new THREE.CylinderGeometry(0.095, 0.095, 0.01, S(18), 1, false, PI * 0.5, PI); g.scale(1, 1, 0.95); g.translate(0, 0, -0.05);
+        return deform(g, (v) => { v.y += 0.175 - 0.06 * Math.pow(Math.max(0, -v.z - 0.06) / 0.08, 1.4) * 0.5 - 0.012 * Math.pow(v.x / 0.095, 2); v.z -= 0.005; }); })(),
       capStrap: (() => { const g = new THREE.TorusGeometry(0.03, 0.007, 4, 10, PI); g.translate(0, 0.165, 0.112); return g; })(),
       glasses: (() => { const g = new THREE.BoxGeometry(0.17, 0.035, 0.03); g.translate(0, 0.12, -0.1); return g; })()
     };
@@ -67,12 +185,13 @@
   }
 
   const PART_COLOR = { torso: 'shirt', shorts: 'shorts', shortsL: 'shorts', shortsR: 'shorts', sleeveL: 'shirt', sleeveR: 'shirt',
-    shoeL: 'shoes', shoeR: 'shoes', soleL: 'sole', soleR: 'sole', sockL: 'sole', sockR: 'sole', stripeL: 'stripe', stripeR: 'stripe', watch: 'glass', hair: 'hair', hairBack: 'hair', pony: 'hair', capDome: 'cap', capBrim: 'cap', capStrap: 'cap', glasses: 'glass' };
+    shoeL: 'shoes', shoeR: 'shoes', soleL: 'sole', soleR: 'sole', sockL: 'sole', sockR: 'sole', stripeL: 'stripe', stripeR: 'stripe', watch: 'glass', hair: 'hair', hairBack: 'hair', pony: 'hair', capDome: 'cap', capBrim: 'cap', capStrap: 'cap', glasses: 'glass', eyes: 'eyes' };
   C.partColor = (name, look) => {
     const k = PART_COLOR[name] || 'skin';
     if (k === 'sole') return '#f2f2f2';
     if (k === 'stripe') return look.swim ? look.shirt : (look.stripe || '#c8ff1a');
     if (k === 'glass') return '#15151a';
+    if (k === 'eyes') return '#2a1c16';
     if (k === 'shorts' && look.swim) return look.shirt;
     return look[k] || '#888';
   };
@@ -90,20 +209,21 @@
     const torso = grp('torso', pelvis, 0, 0.02, 0);
     torso.add(makeMesh('torso', female ? g.torsoF : g.torso));
     pelvis.add(makeMesh('shorts', g.shorts));
-    const neck = grp('neck', torso, 0, 0.55, 0.005);
+    const neck = grp('neck', torso, 0, 0.535, 0.012);
     neck.add(makeMesh('neck', g.neck));
-    const head = grp('head', neck, 0, 0.08, 0);
+    const head = grp('head', neck, 0, 0.085, -0.008);
     head.add(makeMesh('head', g.head));
     const earL = makeMesh('earL', g.ear); earL.position.set(-0.098, 0.11, 0.01); head.add(earL);
     const earR = makeMesh('earR', g.ear); earR.position.set(0.098, 0.11, 0.01); head.add(earR);
-    const nose = makeMesh('nose', g.nose); nose.position.set(0, 0.1, -0.115); head.add(nose);
+    const nose = makeMesh('nose', g.nose); nose.position.set(0, 0.1, -0.112); head.add(nose);
+    head.add(makeMesh('eyes', g.eyes));
     head.add(makeMesh('hair', g.hair)); head.add(makeMesh('hairBack', g.hairBack)); head.add(makeMesh('pony', g.pony));
     head.add(makeMesh('capDome', g.capDome)); head.add(makeMesh('capBrim', g.capBrim)); head.add(makeMesh('capStrap', g.capStrap));
     head.add(makeMesh('glasses', g.glasses));
-    const sw = female ? 0.17 : 0.2;
+    const sw = female ? 0.165 : 0.205;
     for (const s of ['L', 'R']) {
       const sx = s === 'L' ? -1 : 1;
-      const sh = grp('shoulder' + s, torso, sx * sw, 0.47, 0.01);
+      const sh = grp('shoulder' + s, torso, sx * sw, 0.455, 0.015);
       sh.add(makeMesh('upperArm' + s, g.upperArm)); sh.add(makeMesh('sleeve' + s, g.sleeve));
       const el = grp('elbow' + s, sh, 0, -0.3, 0);
       el.add(makeMesh('forearm' + s, g.forearm)); el.add(makeMesh('hand' + s, g.hand));
@@ -114,7 +234,7 @@
       kn.add(makeMesh('calf' + s, g.calf));
       const an = grp('ankle' + s, kn, 0, -0.42, 0);
       an.add(makeMesh('shoe' + s, g.shoe)); an.add(makeMesh('sole' + s, g.sole)); an.add(makeMesh('sock' + s, g.sock));
-      const st = makeMesh('stripe' + s, g.stripe); st.position.set(sx * 0.097, 0, 0); hip.add(st);
+      const st = makeMesh('stripe' + s, g.stripe); if (sx < 0) st.rotation.y = PI; hip.add(st);
     }
     return J;
   }
@@ -168,6 +288,48 @@
     J.head.rotation.y = 0.1 * amp * cL;
     // ниже всего в середине опоры, выше всего в полёте — два раза за цикл
     J.pelvis.position.y = 0.95 - 0.03 * amp + 0.05 * amp * (1 - Math.cos(4 * PI * (uL - 0.15))) / 2;
+  };
+  /* Шаг уставшего бегуна (кончился гель или питьё): пятка — перекат — толчок, колено почти прямое в опоре,
+     руки опущены и едва машут, корпус ссутулен, голова опущена. Фаза — как у бега: 2π — два шага. */
+  const HIP_W = [[0, 0.38], [0.15, 0.27], [0.4, -0.06], [0.6, -0.28], [0.75, 0.06], [0.88, 0.36]];
+  const KNEE_W = [[0, 0.05], [0.12, 0.26], [0.4, 0.08], [0.62, 0.55], [0.73, 0.95], [0.88, 0.22]];
+  const ANKLE_W = [[0, 0.16], [0.1, 0.0], [0.45, 0.1], [0.62, -0.35], [0.75, 0.1], [0.9, 0.14]];
+  C.poseWalk = function (J, p, amp) {
+    reset(J);
+    amp = amp == null ? 1 : amp;
+    const uL = (((p / (2 * PI)) % 1) + 1) % 1;
+    for (const s of ['L', 'R']) {
+      const u = s === 'L' ? uL : (uL + 0.5) % 1;
+      J['hip' + s].rotation.x = kf(HIP_W, u) * amp;
+      J['knee' + s].rotation.x = -kf(KNEE_W, u) * amp;
+      J['ankle' + s].rotation.x = kf(ANKLE_W, u) * amp;
+      const c = Math.cos(2 * PI * (u - 0.4));
+      J['shoulder' + s].rotation.x = amp * (0.04 + 0.3 * c);
+      J['shoulder' + s].rotation.z = (s === 'L' ? -1 : 1) * 0.06;
+      J['elbow' + s].rotation.x = 0.4 + 0.15 * amp * Math.max(0, c);
+    }
+    const cL = Math.cos(2 * PI * (uL - 0.4));
+    J.pelvis.rotation.y = 0.07 * amp * cL;
+    J.pelvis.rotation.z = 0.035 * amp * Math.sin(2 * PI * uL);
+    J.torso.rotation.x = -0.14; // ссутулился
+    J.torso.rotation.y = -0.08 * amp * cL;
+    J.head.rotation.x = 0.22;   // смотрит под ноги
+    J.neck.rotation.x = 0.08;
+    // выше всего в середине опоры
+    J.pelvis.position.y = 0.94 + 0.018 * amp * Math.cos(4 * PI * (uL - 0.22));
+  };
+  // Плавный переход бег ↔ шаг: w = 0 — бег, 1 — шаг
+  const snap = { r: {}, y: 0 };
+  C.poseGait = function (J, p, amp, lean, w) {
+    if (!(w > 0.001)) return C.poseRun(J, p, amp, lean);
+    if (w >= 0.999) return C.poseWalk(J, p, 1);
+    C.poseRun(J, p, amp, lean);
+    for (const n of JOINTS) { const r = J[n].rotation; snap.r[n] = [r.x, r.y, r.z]; }
+    snap.y = J.pelvis.position.y;
+    C.poseWalk(J, p, 1);
+    const e = w * w * (3 - 2 * w);
+    for (const n of JOINTS) { const r = J[n].rotation, a = snap.r[n]; r.set(a[0] + (r.x - a[0]) * e, a[1] + (r.y - a[1]) * e, a[2] + (r.z - a[2]) * e); }
+    J.pelvis.position.y = snap.y + (J.pelvis.position.y - snap.y) * e;
   };
   C.poseJump = function (J, t) {
     reset(J);
@@ -252,11 +414,12 @@
       else if (ck === 'stripe') m = mat('stripe', look.stripe || '#c8ff1a', { roughness: 0.5 });
       else if (ck === 'hair') m = mat('hair', look.hair, { roughness: 0.9 });
       else if (ck === 'cap') m = mat('cap', look.cap || '#ff2e93', { roughness: 0.7 });
+      else if (ck === 'eyes') m = mat('eyes', '#2a1c16', { roughness: 0.3 });
       else m = mat('glass', '#15151a', { roughness: 0.2 });
       const mesh = new THREE.Mesh(geo, m);
       mesh.name = name; mesh.castShadow = true;
       if (name === 'capDome' || name === 'capBrim' || name === 'capStrap') mesh.visible = !!look.cap;
-      if (name === 'pony') mesh.visible = !!look.longHair;
+      if (name === 'pony' || name === 'hairBack') mesh.visible = !!look.longHair;
       if (name === 'glasses') mesh.visible = !!look.glasses;
 
       return mesh;
@@ -305,13 +468,19 @@
       J.root.position.set(place.x, place.y || 0, place.z);
       J.root.rotation.set(place.rx || 0, place.ry || 0, place.rz || 0);
       const sc = place.scale || 1;
-      J.root.scale.set(sc, sc, sc);
+      // телосложение у всех разное: рост ±6 %, плотность ±7 % — стабильно для одного человека (по его внешности)
+      if (look._h == null) {
+        let hsh = 7; for (const k of ['skin', 'hair', 'shirt', 'shorts', 'shoes']) for (const ch of String(look[k] || '')) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+        look._h = 0.94 + (hsh % 1000) / 1000 * 0.12 - (look.female ? 0.04 : 0);
+        look._w = 0.93 + ((hsh >>> 10) % 1000) / 1000 * 0.14;
+      }
+      J.root.scale.set(sc * look._w, sc * look._h, sc * look._w);
       J.root.updateMatrixWorld(true);
       for (const p of parts) {
         const mesh = look.female ? p.meshF : p.mesh;
         let hidden = false;
         if (p.name.startsWith('cap')) hidden = !look.cap;
-        else if (p.name === 'pony') hidden = !look.longHair;
+        else if (p.name === 'pony' || p.name === 'hairBack') hidden = !look.longHair;
         else if (p.name === 'glasses') hidden = !look.glasses;
         else if (look.swim && (p.name === 'sleeveL' || p.name === 'sleeveR')) hidden = true;
         const target = look.female && p.imF ? p.imF : p.im;

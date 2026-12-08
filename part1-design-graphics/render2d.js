@@ -117,12 +117,13 @@
   // Бегун со спины. Координаты: метры, y вниз (0 — земля).
   function runnerBack(c, look, phase, tex, opts) {
     const sw = Math.sin(phase);
-    const bob = Math.abs(Math.cos(phase)) * 0.045;
+    const wk = 1 - 0.65 * ((opts && opts.walk) || 0); // шаг: ниже подъём стопы и меньше подпрыгивание
+    const bob = Math.abs(Math.cos(phase)) * 0.045 * wk;
     c.translate(0, -bob);
     const skin = look.skin;
     // ноги
     for (const s of [-1, 1]) {
-      const lift = Math.max(0, s * sw);
+      const lift = Math.max(0, s * sw) * wk;
       const hx = s * 0.105, hy = -0.9;
       const kx = s * 0.13, ky = -0.5 - lift * 0.12;
       const fx = s * 0.115, fy = -0.04 - lift * 0.5;
@@ -1078,7 +1079,7 @@
     // в прыжке ноги поджаты: фаза фиксируется
     const ph = g.y > 0.05 ? Math.PI / 2 : g.phase;
     if (g.invulnT > 0 && g.pacerT <= 0 && !reduced && Math.floor(g.invulnT * 12) % 2) ctx.globalAlpha = 0.7;
-    runnerBack(ctx, look, ph, shirtTex);
+    runnerBack(ctx, look, ph, shirtTex, { walk: g.walkFrac || 0 });
     ctx.globalAlpha = 1;
     ctx.restore();
     // защита пейсера

@@ -296,7 +296,8 @@
     player.root.position.set(g.px, g.y, Z(g.pz));
     player.root.rotation.set(0, 0, clamp(g.vx * 0.022, -0.2, 0.2) * (reduced ? 0.5 : 1));
     if (g.y > 0.05) D.Chars.poseJump(player);
-    else D.Chars.poseRun(player, g.state === 'idle' ? 0 : g.phase, g.speed > 0.5 ? clamp(0.75 + g.speed / 40, 0.75, 1.25) : 0.05, g.hitT > 0 ? 0.32 : 0.13);
+    // бег, а без геля или питья — шаг (g.walkFrac 0…1 — плавный переход)
+    else D.Chars.poseGait(player, g.state === 'idle' ? 0 : g.phase, g.speed > 0.5 ? clamp(0.75 + g.speed / 40, 0.75, 1.25) : 0.05, g.hitT > 0 ? 0.32 : 0.13, g.walkFrac || 0);
     const blink = g.invulnT > 0 && g.pacerT <= 0 && !reduced && Math.floor(g.invulnT * 12) % 2;
     const bk = g.boostT > 0 ? g.boostKind : '';
     player.mats.shirtTex.emissive.set(bk ? BOOST_COL[bk] : '#000000');
