@@ -5171,7 +5171,7 @@ details.part[open] summary::after { content: " ▴"; }
     let chips = '';
     if (g.boostT > 0) chips += '<span class="chip c-caff">' + D.ITEMS.boost.variants.find((v) => v.id === g.boostKind).name + ' · ' + D.CAD.boost + ' · ' + Math.ceil(g.boostT) + ' с</span>';
     if (g.pacerT > 0) chips += '<span class="chip c-pacer">Пейсер ' + Math.ceil(g.pacerT) + ' с</span>';
-    if (g.walking) chips += '<span class="chip c-walk">Шаг · ' + Math.round(g.speed / D.BASE_SPEED * 100) + '% скорости</span>';
+    if (g.walking) chips += '<span class="chip c-walk">Идёшь шагом — нужен ' + D.WALK.supplies.filter((k) => g[k] <= 0).map((k) => D.SUPPLY_NAME[k]).join(' и ') + '</span>';
     if (g.hitPenT > 0) chips += '<span class="chip c-slow">Темп −' + g.hitPen + ' · ' + Math.ceil(g.hitPenT) + ' с</span>';
     if (chips !== lastChips || force) { $('chips').innerHTML = chips; lastChips = chips; }
   }
