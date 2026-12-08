@@ -10,7 +10,9 @@ with sync_playwright() as p:
     pg.goto('file://' + os.path.join(ROOT, 'dist/index.html')); time.sleep(1.5)
     pg.locator('.hero').screenshot(path='shots/hero.png')
     # крупный план героя в забеге: камера ближе
-    pg.click('#btnStart', force=True)  # кнопка пульсирует — без ожидания «стабильности»; time.sleep(3)
+    pg.click('#btnStart', force=True)  # кнопка «дышит» — без ожидания «стабильности»
+    pg.wait_for_function('() => !!DUSTY._game()', timeout=30000)  # после нажатия — рывок заставки, затем забег
+    time.sleep(4)
     pg.evaluate("() => { const g = DUSTY._game(); g.pz = DUSTY.kmToZ(8.0); g.t = 40; g.speed = 16; }"); time.sleep(3)
     pg.screenshot(path='shots/close_run.png', clip={'x':250,'y':330,'width':400,'height':560})
     b.close(); print(errs)

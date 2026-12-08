@@ -113,96 +113,79 @@ body.playing:not(.touch) #keys { display: flex; }
 /* ---------- экраны ---------- */
 .screen { position: fixed; inset: 0; z-index: 10; display: none; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: calc(env(safe-area-inset-top, 0px) + 18px) 18px calc(env(safe-area-inset-bottom, 0px) + 18px); }
 .screen.show { display: block; }
-/* ---------- заставка: космос на один экран, без прокрутки ---------- */
-#start { padding: 0; overflow: hidden; background: #0d0420; touch-action: manipulation; }
-#start .cosmos { position: absolute; inset: 0; overflow: hidden; background:
-  radial-gradient(120% 80% at 50% 115%, #3a0f5e 0%, rgba(58,15,94,0) 60%),
-  radial-gradient(90% 60% at 50% -10%, #2a0b52 0%, rgba(42,11,82,0) 70%), #0d0420; }
-#start .neb { position: absolute; width: 90vmax; height: 90vmax; border-radius: 50%; filter: blur(60px); opacity: 0.55; mix-blend-mode: screen; animation: neb 22s ease-in-out infinite alternate; }
-#start .n1 { left: -35vmax; top: -30vmax; background: radial-gradient(circle, var(--pink) 0%, rgba(255,46,147,0) 62%); }
-#start .n2 { right: -40vmax; top: 10vh; background: radial-gradient(circle, var(--violet) 0%, rgba(108,43,217,0) 62%); animation-duration: 27s; animation-delay: -8s; }
-#start .n3 { left: -10vmax; bottom: -55vmax; background: radial-gradient(circle, rgba(200,255,26,0.7) 0%, rgba(200,255,26,0) 55%); opacity: 0.32; animation-duration: 31s; animation-delay: -15s; }
-@keyframes neb { 0% { transform: translate(0, 0) scale(1) rotate(0deg); } 50% { transform: translate(8vmax, 6vmax) scale(1.18) rotate(40deg); } 100% { transform: translate(-6vmax, 10vmax) scale(0.92) rotate(-30deg); } }
-/* неподвижная звёздная пыль под варп-звёздами */
-#start .dust { position: absolute; inset: -50%; background-image:
-  radial-gradient(1.5px 1.5px at 20px 30px, #fff, transparent), radial-gradient(1px 1px at 90px 120px, #ffd1ea, transparent),
-  radial-gradient(1.2px 1.2px at 160px 60px, #e9ffb0, transparent), radial-gradient(1px 1px at 230px 170px, #fff, transparent),
-  radial-gradient(1.5px 1.5px at 60px 210px, #d6c4ff, transparent); background-size: 260px 240px; opacity: 0.7; animation: drift 90s linear infinite; }
-#start .d2 { background-size: 410px 380px; opacity: 0.45; animation-duration: 140s; animation-direction: reverse; }
-@keyframes drift { to { transform: rotate(360deg); } }
+/* ---------- заставка «Пыльный бегун»: всё на одном экране, без прокрутки; сцена — WebGL на #heroCanvas ---------- */
+#start { padding: 0; overflow: hidden; background: #06030d; touch-action: none; --ease: cubic-bezier(.16, 1, .3, 1); }
 #heroCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.intro { position: relative; height: 100%; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; text-align: center;
-  padding: calc(env(safe-area-inset-top, 0px) + clamp(12px, 3vh, 28px)) 16px calc(env(safe-area-inset-bottom, 0px) + clamp(10px, 2.4vh, 22px)); pointer-events: none; }
-.intro > * { pointer-events: auto; }
-.intro-mid { pointer-events: none; }
-/* название: буквы DUSTY прыгают по очереди, переливаются цветами клуба, изредка «глючат» */
-.title { font-family: var(--dirt); font-weight: 400; font-synthesis: none; margin: 0; line-height: 0.86; text-transform: uppercase; }
-.title .t1 { display: flex; justify-content: center; font-size: clamp(64px, min(23vw, 15vh), 150px); letter-spacing: 0.01em; }
-.title .t1 i { font-style: normal; display: inline-block; background: linear-gradient(100deg, var(--pink) 0%, #ff8ad0 25%, var(--lime) 50%, #a78bff 75%, var(--pink) 100%); background-size: 300% 100%;
-  -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(255,46,147,0.55)) drop-shadow(0 4px 0 rgba(13,4,32,0.9));
-  animation: hop 2.4s cubic-bezier(.3,1.6,.5,1) infinite, shine 6s linear infinite, glitch 7s steps(1) infinite; animation-delay: calc(var(--i) * 0.12s), calc(var(--i) * -0.4s), calc(var(--i) * 0.6s); }
-@keyframes hop { 0%, 55%, 100% { transform: translateY(0) rotate(0deg) scale(1); } 20% { transform: translateY(-0.16em) rotate(-6deg) scale(1.08, 0.94); } 38% { transform: translateY(0.03em) rotate(3deg) scale(0.96, 1.05); } }
-@keyframes shine { to { background-position: 300% 0; } }
-@keyframes glitch { 0%, 92%, 100% { text-shadow: none; transform: none; } 93% { transform: translate(3px, -2px) skewX(-12deg); } 95% { transform: translate(-4px, 1px) skewX(10deg); } 97% { transform: translate(2px, 0); } }
-.title .l2 { display: inline-block; margin-top: 0.18em; font-family: var(--display); font-weight: 900; font-size: clamp(20px, min(7.4vw, 4.6vh), 46px); letter-spacing: 0.16em; color: var(--ink);
-  background: var(--lime); padding: 0.12em 0.5em 0.1em 0.66em; transform: skewX(-12deg) rotate(-2deg); box-shadow: 0 0 0 3px var(--ink), 0 0 26px rgba(200,255,26,0.7); animation: wobble 3.2s ease-in-out infinite; }
-@keyframes wobble { 0%, 100% { transform: skewX(-12deg) rotate(-2deg); } 50% { transform: skewX(-12deg) rotate(1.5deg) scale(1.04); } }
-.club { margin: clamp(6px, 1.4vh, 12px) auto 0; font-size: clamp(11.5px, 3.2vw, 14px); color: rgba(255,247,251,0.82); max-width: 34ch; text-wrap: balance; text-shadow: 0 1px 6px rgba(13,4,32,0.9); }
-/* кнопка «Старт»: пульсирует, вокруг крутятся пунктирные орбиты */
+.intro { position: relative; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); pointer-events: none; transition: opacity .28s ease-out;
+  padding: calc(env(safe-area-inset-top, 0px) + clamp(12px, 2.4vh, 22px)) 18px calc(env(safe-area-inset-bottom, 0px) + clamp(10px, 2vh, 18px)); }
+.intro::before { content: ""; position: absolute; inset: auto 0 0 0; height: 44%; background: linear-gradient(to top, rgba(6,3,13,0.88) 0%, rgba(6,3,13,0.55) 45%, rgba(6,3,13,0) 100%); }
+.intro > * { position: relative; }
+.intro-top, .intro-bottom { pointer-events: auto; }
+#start.leaving .intro { opacity: 0; pointer-events: none; }
+#start.leaving .intro-top, #start.leaving .intro-bottom { pointer-events: none; }
+/* верхняя строка: клуб слева, дистанция справа — выезжают из-под маски */
+.intro-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; font-size: 12.5px; line-height: 1.3; color: rgba(255,247,251,0.66); pointer-events: none; }
+.intro-top div { overflow: hidden; }
+.intro-top b, .intro-top span { display: block; animation: rise 1s var(--ease) both; }
+.intro-top b { font-weight: 700; font-size: 15px; color: var(--fg); letter-spacing: 0.01em; animation-delay: 1.15s; }
+.intro-top span { animation-delay: 1.25s; }
+.intro-top .km { text-align: right; }
+.intro-top .km b { font-variant-numeric: tabular-nums; color: var(--lime); }
+@keyframes rise { from { transform: translateY(110%); } to { transform: translateY(0); } }
+/* название: в 3D это световая вывеска в сцене; без WebGL — обычный заголовок */
+.intro-mid { display: grid; justify-items: center; align-content: start; pointer-events: none; min-height: 0; }
+.title { margin: clamp(8px, 2vh, 20px) 0 0; text-align: center; text-transform: uppercase; line-height: 0.9; }
+.title .t1 { display: block; font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: min(24.5vw, 15vh); letter-spacing: 0.01em;
+  background: linear-gradient(100deg, var(--pink) 5%, #ff8ad0 45%, var(--lime) 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.title .l2 { display: block; margin-top: 0.5em; font-family: var(--display); font-weight: 900; font-size: min(5.6vw, 3.4vh); letter-spacing: 0.42em; margin-right: -0.42em; color: var(--fg); }
+#start.gl .title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+/* «Старт»: салатовый круг, вокруг по кругу едет маршрут */
 .intro-bottom { display: grid; justify-items: center; gap: clamp(8px, 1.6vh, 14px); }
-.launch { position: relative; display: grid; place-items: center; width: clamp(150px, min(46vw, 24vh), 210px); aspect-ratio: 1; }
-.launch .orbit { position: absolute; inset: 0; border-radius: 50%; border: 2px dashed rgba(200,255,26,0.7); animation: spin 9s linear infinite; }
-.launch .o2 { inset: 10%; border: 2px dotted rgba(255,46,147,0.85); animation-duration: 5s; animation-direction: reverse; }
-.launch .orbit::after { content: ""; position: absolute; top: -6px; left: 50%; width: 11px; height: 11px; margin-left: -5px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 14px var(--lime); }
-.launch .o2::after { background: var(--pink); box-shadow: 0 0 14px var(--pink); top: auto; bottom: -6px; }
+.launch { position: relative; display: grid; place-items: center; width: clamp(138px, min(45vw, 22vh), 190px); aspect-ratio: 1; animation: pop 1.1s var(--ease) 1.35s both; }
+@keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.launch .ring { position: absolute; inset: 0; width: 100%; height: 100%; animation: spin 26s linear infinite; pointer-events: none; }
+.launch .ring text { font-family: var(--text); font-weight: 600; font-size: 12.5px; fill: rgba(255,247,251,0.86); }
 @keyframes spin { to { transform: rotate(360deg); } }
-.btn-start { position: relative; width: 74%; aspect-ratio: 1; border: 0; border-radius: 50%; color: var(--ink); cursor: pointer;
-  background: radial-gradient(circle at 35% 30%, #f4ffb8 0%, var(--lime) 38%, #8fbf00 100%);
-  box-shadow: 0 0 0 4px var(--ink), 0 0 0 7px var(--pink), 0 0 40px 6px rgba(200,255,26,0.6), 0 0 90px 10px rgba(255,46,147,0.45);
-  animation: pulse 1.6s ease-in-out infinite; }
-.btn-start span { font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(26px, min(8vw, 4.6vh), 38px); text-transform: uppercase; letter-spacing: 0.02em; display: block; transform: rotate(-6deg); }
-.btn-start::before { content: ""; position: absolute; inset: -14%; border-radius: 50%; border: 3px solid rgba(200,255,26,0.8); animation: ping 1.6s ease-out infinite; }
-@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
-@keyframes ping { 0% { transform: scale(0.8); opacity: 0.9; } 100% { transform: scale(1.35); opacity: 0; } }
-.btn-start:active { animation: none; transform: scale(0.94); }
-.btn-start:focus-visible { outline: 4px solid #fff; outline-offset: 6px; }
-.intro-links { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-.intro-links .btn-sec { white-space: nowrap; min-height: 44px; padding: 8px 14px; font-size: 14px; border-color: rgba(255,255,255,0.45); background: rgba(13,4,32,0.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.intro-links .btn-sec svg { width: 18px; height: 18px; }
+.btn-start { position: relative; width: 64%; aspect-ratio: 1; border: 0; border-radius: 50%; color: var(--ink); cursor: pointer; background: var(--lime);
+  box-shadow: 0 0 0 1px rgba(13,4,32,0.5), 0 0 34px 2px rgba(200,255,26,0.42), 0 0 90px 8px rgba(255,46,147,0.28); transition: transform .35s var(--ease), box-shadow .35s var(--ease); animation: glow 2.8s ease-in-out infinite; }
+.btn-start span { display: block; font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(22px, min(7vw, 3.6vh), 32px); text-transform: uppercase; letter-spacing: 0.02em; }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 0 1px rgba(13,4,32,0.5), 0 0 30px 0 rgba(200,255,26,0.36), 0 0 80px 6px rgba(255,46,147,0.24); } 50% { box-shadow: 0 0 0 1px rgba(13,4,32,0.5), 0 0 46px 6px rgba(200,255,26,0.6), 0 0 110px 14px rgba(255,46,147,0.4); } }
+.btn-start:active { transform: scale(0.93); }
+#start.leaving .btn-start { transform: scale(1.5); }
+.btn-start:focus-visible { outline: 3px solid #fff; outline-offset: 5px; }
+.intro-links { display: flex; gap: 8px; flex-wrap: nowrap; justify-content: center; max-width: 100%; animation: fadeUp .9s var(--ease) 1.6s both; }
+@keyframes fadeUp { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.intro-links .btn-sec { white-space: nowrap; min-height: 44px; padding: 6px 13px; font-size: 13px; font-weight: 600; gap: 6px; border: 1px solid rgba(255,255,255,0.2); border-radius: 999px;
+  background: rgba(20,8,36,0.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.intro-links .btn-sec:active { background: rgba(255,255,255,0.16); }
+.intro-links .btn-sec svg { width: 16px; height: 16px; }
+.intro-links .mode-tag { font-size: 11px; padding: 1px 6px; }
+/* звук на заставке — круглая кнопка-значок: подпись скрыта, состояние читается с экрана по aria-label */
+#btnSoundStart { width: 44px; padding: 0; justify-content: center; font-size: 0; gap: 0; flex: none; }
+#btnSoundStart svg { width: 19px; height: 19px; }
+.intro .note { text-align: center; max-width: 34ch; }
 .intro .note:empty { display: none; }
 /* шторки «Как играть» и «Соперники» — внутри можно листать, сам экран не листается */
-.sheet { position: absolute; inset: 0; z-index: 3; display: grid; place-items: end center; background: rgba(13,4,32,0.6); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.sheet { position: absolute; inset: 0; z-index: 3; display: grid; place-items: end center; background: rgba(6,3,13,0.6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .sheet[hidden] { display: none; }
 .sheet-card { width: min(560px, 100%); max-height: 86%; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; text-align: left; display: grid; gap: 12px;
-  background: linear-gradient(160deg, #2b0d4a, #1a0733); border-top: 3px solid var(--pink); border-radius: 22px 22px 0 0;
-  padding: 20px 18px calc(env(safe-area-inset-bottom, 0px) + 18px); animation: up .28s ease-out; }
+  background: linear-gradient(160deg, #24103f, #130726); border-top: 1px solid rgba(255,46,147,0.7); border-radius: 22px 22px 0 0;
+  padding: 20px 18px calc(env(safe-area-inset-bottom, 0px) + 18px); animation: up .5s var(--ease); }
 .sheet-card h2 { margin: 0; font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(26px, 7vw, 34px); color: var(--lime); }
 .sheet-close { justify-self: start; }
-@keyframes up { from { transform: translateY(30px); opacity: 0; } }
+@keyframes up { from { transform: translateY(40px); opacity: 0; } }
 .goal { font-size: 15px; line-height: 1.45; margin: 0; max-width: 60ch; }
-/* низкий экран: кнопки в одну строку, всё компактнее */
+/* низкий экран (iPhone SE): компактнее */
 @media (max-height: 700px) {
-  .intro-links { gap: 6px; }
-  .intro-links .btn-sec { min-height: 40px; padding: 6px 10px; font-size: 12.5px; gap: 5px; }
-  .launch { width: clamp(110px, min(40vw, 21vh), 160px); }
-  .intro-links .btn-sec svg { width: 15px; height: 15px; }
+  .intro-links { gap: 5px; }
+  #btnSoundStart { width: 40px; }
+  .intro-links .btn-sec { min-height: 40px; padding: 5px 10px; font-size: 12px; gap: 5px; }
+  .intro-links .btn-sec svg { width: 14px; height: 14px; }
   .intro-links .mode-tag { font-size: 10.5px; padding: 1px 5px; }
-  .club { display: none; }
 }
-/* горизонтально: название слева, планета посередине, «Старт» справа */
-@media (orientation: landscape) and (min-aspect-ratio: 4/3) {
-  .intro { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: 1fr; align-items: center; column-gap: 8px;
-    padding-left: calc(env(safe-area-inset-left, 0px) + 16px); padding-right: calc(env(safe-area-inset-right, 0px) + 16px); }
-  .intro-top { grid-column: 1; grid-row: 1; }
-  .intro-mid { grid-column: 2; grid-row: 1; align-self: stretch; justify-self: stretch; }
-  .intro-bottom { grid-column: 3; grid-row: 1; }
-  .title .t1 { font-size: clamp(44px, min(8vw, 17vh), 96px); }
-  .title .l2 { font-size: clamp(14px, min(2.6vw, 5vh), 28px); }
-  .launch { width: clamp(110px, 36vh, 170px); }
-  .intro-links { flex-wrap: wrap; }
-}
+@media (max-width: 350px) { .intro-links { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) {
-  #start .neb, #start .dust, .title .t1 i, .title .l2, .launch .orbit, .btn-start, .btn-start::before { animation: none !important; }
+  .intro-top b, .intro-top span, .launch, .launch .ring, .btn-start, .intro-links, .sheet-card { animation: none !important; }
 }
 .how { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 14px; line-height: 1.35; margin: 0; }
 .how dt { font-weight: 700; color: var(--lime); white-space: nowrap; }
@@ -318,21 +301,20 @@ details.part[open] summary::after { content: " ▴"; }
 <div id="countdown"></div>
 
 <section class="screen show" id="start" aria-labelledby="gameTitle">
-  <!-- космос: туманность и звёзды — CSS, планета с героем и варп — 3D на #heroCanvas поверх -->
-  <div class="cosmos" aria-hidden="true"><i class="neb n1"></i><i class="neb n2"></i><i class="neb n3"></i><i class="dust d1"></i><i class="dust d2"></i></div>
-  <canvas id="heroCanvas" aria-label="Бегун клуба в розовой майке бежит по маленькой планете-Москве, вокруг летают гели, вода и гантели"></canvas>
+  <!-- сцена заставки — WebGL (intro3d.js): герой, пыль, вывеска DUSTY, мокрая трасса; без WebGL — плоская версия (render2d.js) -->
+  <canvas id="heroCanvas" aria-label="Бегун клуба в розовой майке бежит по ночной мокрой трассе к зареву финиша, за ним шлейф пыли, над трассой светится вывеска DUSTY"></canvas>
   <div class="intro">
     <header class="intro-top">
-      <h1 class="title" id="gameTitle" aria-label="Dusty Marathon Run">
-        <span class="t1" aria-hidden="true"><i style="--i:0">D</i><i style="--i:1">U</i><i style="--i:2">S</i><i style="--i:3">T</i><i style="--i:4">Y</i></span>
-        <span class="l2" aria-hidden="true">Marathon Run</span>
-      </h1>
-      <p class="club">Пыльные Гантели · est. 2019 · 42,195 км от Краснопресненской до Кремля</p>
+      <div class="who"><b>Пыльные Гантели</b><span>беговой клуб, est. 2019</span></div>
+      <div class="km"><b id="introKm">42,195 км</b><span>до Кремля</span></div>
     </header>
-    <div class="intro-mid" aria-hidden="true"></div>
+    <div class="intro-mid">
+      <h1 class="title" id="gameTitle" aria-label="Dusty Marathon Run"><span class="t1" aria-hidden="true">Dusty</span><span class="l2" aria-hidden="true">Marathon Run</span></h1>
+    </div>
     <footer class="intro-bottom">
       <div class="launch">
-        <i class="orbit o1"></i><i class="orbit o2"></i>
+        <svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="introOrbit" d="M100,100 m-90,0 a90,90 0 1,1 180,0 a90,90 0 1,1 -180,0"/></defs>
+          <text><textPath href="#introOrbit" textLength="552" lengthAdjust="spacing">Краснопресненская → Лужники → Кремль → 42,195 км →</textPath></text></svg>
         <button class="btn-start" id="btnStart"><span>Старт</span></button>
       </div>
       <div class="intro-links">
@@ -430,6 +412,32 @@ details.part[open] summary::after { content: " ▴"; }
     if (e.target.classList && e.target.classList.contains('sheet')) close(e.target);
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.sheet:not([hidden])').forEach(close); });
+  /* «Старт»: сначала рывок в сцене заставки (0,7 с), затем тот же клик уходит в игру */
+  const start = document.getElementById('start'), btn = document.getElementById('btnStart');
+  let pass = false;
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest || !e.target.closest('#btnStart')) return;
+    if (pass) { pass = false; return; }
+    const R3 = window.DUSTY && DUSTY.Render3D;
+    if (!R3 || !R3.introExit || !start.classList.contains('gl')) return;
+    e.stopPropagation(); e.preventDefault();
+    if (start.classList.contains('leaving')) return;
+    start.classList.add('leaving');
+    let done = false;
+    const go = () => { if (done) return; done = true; pass = true; btn.click(); start.classList.remove('leaving'); };
+    R3.introExit(go); setTimeout(go, 1600); // страховка: если кадры заставки не идут, забег всё равно начнётся
+  }, true);
+  /* счётчик дистанции: при появлении заставки набегает до 42,195 км */
+  const km = document.getElementById('introKm'), still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let raf = 0;
+  const count = () => {
+    cancelAnimationFrame(raf); if (still || !km) return;
+    const t0 = performance.now() + 1150;
+    const step = (now) => { const u = Math.min(1, Math.max(0, (now - t0) / 1700)), v = 42.195 * (1 - Math.pow(1 - u, 4)); km.textContent = v.toFixed(3).replace('.', ',') + ' км'; if (u < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+  };
+  count();
+  new MutationObserver(() => { if (start.classList.contains('show')) count(); }).observe(start, { attributes: true, attributeFilter: ['class'] });
 })();
 </script>
 </body>

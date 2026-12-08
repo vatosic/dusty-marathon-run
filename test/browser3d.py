@@ -16,7 +16,9 @@ with sync_playwright() as p:
     pg.goto(url); time.sleep(2.0)
     pg.screenshot(path=f'shots/{w}_start.png')
     print('3d:', pg.evaluate("() => !!DUSTY.Render3D && DUSTY.Render3D.supported()"), 'note:', pg.inner_text('#gfxNote'))
-    pg.click('#btnStart', force=True)  # кнопка пульсирует — без ожидания «стабильности»; time.sleep(4)
+    pg.click('#btnStart', force=True)  # кнопка «дышит» — без ожидания «стабильности»
+    pg.wait_for_function('() => !!DUSTY._game()', timeout=30000)  # после нажатия — рывок заставки, затем забег
+    time.sleep(4)
     pg.screenshot(path=f'shots/{w}_run.png')
     for km in kms:
         pg.evaluate(f"() => {{ const g = DUSTY._game(); g.pz = DUSTY.kmToZ({km}); g.t = Math.max(g.t, g.pz/14); }}")

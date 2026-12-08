@@ -1170,43 +1170,56 @@
     }
   }
 
-  /* ---------- заставка без WebGL: планета-Москва, герой бежит по ней, ништяки на орбитах ---------- */
+  /* ---------- заставка без WebGL: та же сцена плоско — ночная трасса, зарево финиша, арки, пыль, герой со спины ---------- */
+  let introDust = null;
   R.drawHero = function (canvas, t) {
     const c = canvas.getContext('2d'); if (!c) return;
     const d = Math.min(G.devicePixelRatio || 1, 2);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
     c.setTransform(d, 0, 0, d, 0, 0);
-    c.clearRect(0, 0, w, h);
-    const m = reduced ? 0 : 1;
-    // планета — в свободной середине экрана (.intro-mid), между названием и кнопкой «Старт»
-    const mid = document.querySelector('.intro-mid'), rc = mid && mid.getBoundingClientRect();
-    const box = rc && rc.height > 40 && rc.width > 40 ? rc : { left: 0, top: h * 0.3, width: w, height: h * 0.4 };
-    const R0 = Math.min(box.width * 0.24, box.height * 0.22), cx = box.left + box.width / 2, cy = box.top + box.height / 2 + R0 * 0.3;
-    // свечение атмосферы
-    const gl = c.createRadialGradient(cx, cy, R0 * 0.9, cx, cy, R0 * 1.5); gl.addColorStop(0, 'rgba(255,46,147,0.55)'); gl.addColorStop(1, 'rgba(255,46,147,0)');
-    c.fillStyle = gl; c.beginPath(); c.arc(cx, cy, R0 * 1.5, 0, 7); c.fill();
-    // планета: суша, вращающаяся река
-    c.save(); c.beginPath(); c.arc(cx, cy, R0, 0, 7); c.clip();
-    c.fillStyle = '#5f9a5a'; c.fillRect(cx - R0, cy - R0, R0 * 2, R0 * 2);
-    c.strokeStyle = '#3f8fc0'; c.lineWidth = R0 * 0.16; c.beginPath();
-    for (let i = 0; i <= 40; i++) { const u = i / 40, x = cx - R0 + u * R0 * 2, y = cy + R0 * 0.35 * Math.sin(u * 7 + t * 0.6 * m); i ? c.lineTo(x, y) : c.moveTo(x, y); }
-    c.stroke();
-    const sh = c.createRadialGradient(cx - R0 * 0.4, cy - R0 * 0.5, R0 * 0.2, cx, cy, R0); sh.addColorStop(0, 'rgba(255,255,255,0.15)'); sh.addColorStop(1, 'rgba(13,4,32,0.55)');
-    c.fillStyle = sh; c.fillRect(cx - R0, cy - R0, R0 * 2, R0 * 2);
-    c.restore();
-    // ништяки на орбите (эллипс)
-    const items = ['#e8365a', '#3fb7ff', '#ffd23f', '#c07a3a', LIME, VIOLET];
-    items.forEach((col, i) => {
-      const a = t * 0.6 * m + i * (Math.PI * 2 / items.length), x = cx + Math.cos(a) * R0 * 2.1, y = cy - R0 * 0.3 + Math.sin(a) * R0 * 0.55;
-      c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 16; c.beginPath(); c.arc(x, y, R0 * 0.09, 0, 7); c.fill(); c.shadowBlur = 0;
-    });
-    // герой на макушке
-    const s = R0 * 0.62;
-    c.save(); c.translate(cx, cy - R0 + 2); c.scale(s, s);
-    c.fillStyle = 'rgba(13,4,32,0.35)'; ell(c, 0, 0, 0.42, 0.08); c.fill();
+    const m = reduced ? 0 : 1, tt = t * m;
+    // герой — под заголовком, в свободной середине экрана (.intro-mid)
+    const mid = document.querySelector('.intro-mid'), rc = mid && mid.getBoundingClientRect(), ti = document.getElementById('gameTitle'), tr = ti && ti.getBoundingClientRect();
+    const box = rc && rc.height > 80 ? rc : { left: 0, top: h * 0.14, width: w, height: h * 0.5 };
+    const top = tr && tr.height > 10 ? tr.bottom + 8 : box.top + box.height * 0.3, bottom = box.top + box.height;
+    const hh = Math.max(60, Math.min(bottom - top, box.height * 0.56)), cx = box.left + box.width / 2, feet = top + hh, hy = feet - hh * 0.36, s = hh / 1.86;
+    // небо и зарево
+    c.fillStyle = '#06030d'; c.fillRect(0, 0, w, h);
+    const gl = c.createRadialGradient(cx, hy, 4, cx, hy, w * 0.95); gl.addColorStop(0, 'rgba(255,150,210,0.95)'); gl.addColorStop(0.12, 'rgba(255,46,147,0.55)'); gl.addColorStop(0.5, 'rgba(108,43,217,0.16)'); gl.addColorStop(1, 'rgba(108,43,217,0)');
+    c.save(); c.translate(cx, hy); c.scale(1, 0.42); c.translate(-cx, -hy); c.fillStyle = gl; c.fillRect(-w, hy - w * 2.4, w * 3, w * 4.8); c.restore();
+    // арки летят навстречу
+    for (let i = 0; i < 6; i++) {
+      const u = ((tt * 0.16 + i / 6) % 1), r0 = Math.pow(u, 2.4) * w * 1.5 + 6;
+      c.strokeStyle = [PINK, '#9a6bff', LIME][i % 3]; c.globalAlpha = Math.min(1, u * 3) * (1 - u) * 0.85; c.lineWidth = 1 + u * 2.5;
+      for (let k = 0; k < 3; k++) { const a0 = i * 0.7 + tt * 0.3 * (i % 2 ? 1 : -1) + k * Math.PI * 2 / 3; c.beginPath(); c.arc(cx, hy, r0, a0, a0 + 1.5); c.stroke(); }
+    }
+    c.globalAlpha = 1;
+    // трасса: тёмное зеркало с разметкой
+    const fl = c.createLinearGradient(0, hy, 0, h); fl.addColorStop(0, '#2a0b33'); fl.addColorStop(0.08, '#12061d'); fl.addColorStop(1, '#06030d');
+    c.fillStyle = fl; c.fillRect(0, hy, w, h - hy);
+    c.strokeStyle = 'rgba(240,230,255,0.42)'; c.lineWidth = 1.5;
+    for (const lx of [-3.3, 3.3]) { c.beginPath(); c.moveTo(cx, hy); c.lineTo(cx + lx * s * 3.2, h); c.stroke(); }
+    for (const lx of [-1.1, 1.1]) for (let i = 0; i < 7; i++) {
+      const u0 = ((tt * 0.5 + i / 7) % 1), u1 = Math.min(1, u0 + 0.05), y0 = hy + Math.pow(u0, 3) * (h - hy), y1 = hy + Math.pow(u1, 3) * (h - hy);
+      c.lineWidth = 1 + u0 * 3; c.globalAlpha = Math.min(1, u0 * 4) * 0.5; c.beginPath(); c.moveTo(cx + lx * s * 3.2 * (y0 - hy) / (h - hy), y0); c.lineTo(cx + lx * s * 3.2 * (y1 - hy) / (h - hy), y1); c.stroke();
+    }
+    c.globalAlpha = 1;
+    // пыль в воздухе
+    if (!introDust) { const r = D.rng(2019); introDust = Array.from({ length: 70 }, () => ({ a: r() * 6.28, k: 0.3 + r() * 0.7, p: r(), c: r() })); }
+    for (const q of introDust) {
+      const u = (tt * 0.12 * q.k + q.p) % 1, rr = Math.pow(u, 2) * w * 0.9 + 8, x = cx + Math.cos(q.a) * rr, y = hy - Math.abs(Math.sin(q.a)) * rr * 0.9 + (q.a > 3.14 ? rr * 0.25 : 0);
+      c.globalAlpha = Math.min(1, u * 5) * (1 - u) * 0.8; c.fillStyle = q.c < 0.6 ? '#ffe0ee' : q.c < 0.82 ? PINK : LIME; c.beginPath(); c.arc(x, y, 0.6 + u * 2.4, 0, 7); c.fill();
+    }
+    c.globalAlpha = 1;
+    // отражение героя и сам герой
     if (!shirtTex) shirtTex = R.makeShirt(440);
-    runnerBack(c, { skin: '#e9b892', hair: '#3a2a20', shirt: PINK, shorts: '#141418', shoes: '#f4f4f4' }, reduced ? 0.6 : t * 6, shirtTex);
+    const look = { skin: '#e9b892', hair: '#3a2a20', shirt: PINK, shorts: '#141418', shoes: '#f4f4f4' }, ph = reduced ? 0.6 : t * 6.4;
+    c.save(); c.translate(cx, feet + 2); c.scale(s, -s * 0.8); c.globalAlpha = 0.22; runnerBack(c, look, ph, shirtTex); c.restore();
+    c.globalAlpha = 1;
+    c.save(); c.translate(cx, feet); c.scale(s, s);
+    c.fillStyle = 'rgba(6,3,13,0.6)'; ell(c, 0, 0, 0.42, 0.07); c.fill();
+    runnerBack(c, look, ph, shirtTex);
     c.restore();
   };
   R.refreshShirt = function () { shirtTex = R.makeShirt(440); };
