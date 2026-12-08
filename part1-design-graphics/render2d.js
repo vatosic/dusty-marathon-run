@@ -80,7 +80,7 @@
     // брызги
     for (let i = 0; i < 14; i++) { x.beginPath(); x.arc(r() * w, r() * h, w * (0.008 + r() * 0.015), 0, 7); x.fill(); }
     // надпись
-    const fam = '"Unbounded", "Arial Black", Impact, sans-serif';
+    const fam = '"Rubik", system-ui, -apple-system, "Segoe UI", sans-serif';
     x.textAlign = 'center'; x.textBaseline = 'alphabetic';
     x.lineJoin = 'round';
     const txt = (s, y, size, wt) => {
@@ -412,7 +412,7 @@
 
   function sign(c, text, color) {
     c.fillStyle = '#6b5a4a'; c.fillRect(-0.03, -2.6, 0.06, 1.2);
-    c.font = '800 0.2px "Unbounded", sans-serif';
+    c.font = '800 0.2px "Rubik", system-ui, sans-serif';
     const w = Math.max(0.9, c.measureText(text).width + 0.2);
     c.fillStyle = color || '#fff'; c.fillRect(-w / 2, -2.75, w, 0.42);
     c.fillStyle = color === PINK ? '#fff' : INK; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 0, -2.54);
@@ -443,7 +443,7 @@
       for (let i = 0; i < 17; i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#fff' : INK; c.fillRect(-3.4 + i * 0.4, -4.85 + j * 0.2, 0.4, 0.2); }
     } else { c.fillStyle = LIME; c.fillRect(-3.4, -4.7, 6.8, 0.14); }
     c.fillStyle = kind === 'start' ? LIME : '#fff';
-    c.font = '800 0.72px "Unbounded", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '800 0.72px "Rubik", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(text, 0, -5.27); c.textBaseline = 'alphabetic';
     if (kind === 'dusty') {
       for (let i = 0; i < 9; i++) { const a = i / 9; c.fillStyle = i % 2 ? LIME : VIOLET; ell(c, -3.1 + a * 6.2, -5.95 - (reduced ? 0 : Math.abs(Math.sin(t * 3 + i)) * 0.1), 0.18, 0.22); c.fill(); }
@@ -469,7 +469,7 @@
     raveLights(c, t, 3, 4.3, 4);
     c.fillStyle = '#2a2a33'; c.fillRect(-1.5, -4.4, 0.22, 4.4); c.fillRect(1.3, -4.4, 0.22, 4.4); c.fillRect(-1.6, -4.5, 3.3, 0.3);
     c.fillStyle = INK; c.fillRect(-1.45, -4.15, 2.9, 0.6);
-    c.fillStyle = LIME; c.font = '800 0.34px "Unbounded", sans-serif'; c.textAlign = 'center'; c.fillText('DUSTY RAVE', 0.05, -3.72);
+    c.fillStyle = LIME; c.font = '800 0.34px "Rubik", system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('DUSTY RAVE', 0.05, -3.72);
     for (const x of [-2.2, 2.2]) { c.fillStyle = '#15151b'; c.fillRect(x - 0.45, -2.1, 0.9, 2.1); c.fillStyle = '#3a3a48'; ell(c, x, -1.45, 0.27, 0.27); c.fill(); ell(c, x, -0.6, 0.21, 0.21); c.fill(); }
   }
 
@@ -479,7 +479,7 @@
     c.fillStyle = '#05030a'; c.fillRect(-3.4, -6.8, 6.8, 3.6);
     c.fillStyle = 'hsla(' + hue + ',90%,50%,' + (0.3 + 0.4 * kick) + ')'; c.fillRect(-3.4, -6.8, 6.8, 3.6);
     for (let i = 0; i < 16; i++) { const v = 0.3 + 0.7 * Math.abs(Math.sin(t * (2 + i * 0.4) + i)); c.fillStyle = 'hsl(' + (hue + i * 14) % 360 + ',95%,60%)'; c.fillRect(-3.3 + i * 0.41, -3.3 - v * 1.4, 0.32, v * 1.4); }
-    c.fillStyle = '#fff'; c.font = '800 0.9px "Unbounded", sans-serif'; c.textAlign = 'center'; c.fillText('DJ KIM', 0, -5.3);
+    c.fillStyle = '#fff'; c.font = '800 0.9px "Rubik", system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('DJ KIM', 0, -5.3);
     raveLights(c, t, 6.6, 6.9, 6);
     // шатёр Дасти
     c.fillStyle = PINK; c.beginPath(); c.moveTo(-2.4, -2.8); c.lineTo(0, -3.9); c.lineTo(2.4, -2.8); c.closePath(); c.fill();
@@ -487,7 +487,7 @@
     c.fillStyle = '#ddd'; c.fillRect(-2.25, -2.6, 0.08, 2.6); c.fillRect(2.17, -2.6, 0.08, 2.6);
     // пульт
     c.fillStyle = '#1b1b22'; c.fillRect(-1.2, -1.05, 2.4, 1.05);
-    c.fillStyle = LIME; c.font = '800 0.32px "Unbounded", sans-serif'; c.textAlign = 'center'; c.fillText('DUSTY', 0, -0.45);
+    c.fillStyle = LIME; c.font = '800 0.32px "Rubik", system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('DUSTY', 0, -0.45);
     // диджей
     c.save(); c.translate(0, -0.6); c.scale(0.9, 0.9);
     personFront(c, { skin: '#e0ac85', hair: '#1c1c1c', shirt: VIOLET, shorts: '#111', shoes: '#fff', cap: PINK, glasses: true }, 'dance', t, 1);
@@ -549,7 +549,7 @@
       c.fillStyle = '#e8dccb'; for (let i = 0; i < 18; i++) { c.beginPath(); c.arc(-33 + i * 3.9, -12, 1.1, Math.PI, 0); c.lineTo(-31.9 + i * 3.9, -8); c.lineTo(-34.1 + i * 3.9, -8); c.fill(); }
       c.fillStyle = '#8e3d2c'; c.fillRect(-36, -19.5, 72, 1.5);
       c.fillStyle = '#a9452f'; c.beginPath(); c.moveTo(22, -18); c.lineTo(23, -44); c.lineTo(26, -44); c.lineTo(27, -18); c.fill();
-      c.fillStyle = '#fff7fb'; c.font = '800 2.4px "Unbounded", sans-serif'; c.textAlign = 'center'; c.fillText('МОСКОВСКИЙ ШЁЛК', -6, -15);
+      c.fillStyle = '#fff7fb'; c.font = '800 2.4px "Rubik", system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('МОСКОВСКИЙ ШЁЛК', -6, -15);
     },
     novodevichy(c) {
       c.fillStyle = '#c8473a'; c.fillRect(-50, -9, 100, 9);
@@ -569,7 +569,7 @@
       c.fillStyle = '#cfd3d6'; for (let i = 0; i < 26; i++) c.fillRect(-50 + i * 4, -22, 1.4, 20);
       c.fillStyle = '#d7dbe0'; c.beginPath(); c.ellipse(0, -24, 54, 5, 0, Math.PI, 0); c.fill();
       c.fillStyle = '#b9c0c7'; c.fillRect(-52, -25, 104, 1.4);
-      c.fillStyle = INK; c.font = '800 3.2px "Unbounded", sans-serif'; c.textAlign = 'center'; c.fillText('ЛУЖНИКИ', 0, -12);
+      c.fillStyle = INK; c.font = '800 3.2px "Rubik", system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('ЛУЖНИКИ', 0, -12);
       for (const x of [-44, 44]) { c.fillStyle = '#9aa3ad'; c.fillRect(x, -40, 0.8, 18); c.fillStyle = '#fff6d0'; c.fillRect(x - 2, -42, 4.8, 2); }
     },
     mod(c) {
@@ -1038,7 +1038,7 @@
           runnerBack(ctx, { skin: '#e0ac85', hair: '#2b1d16', shirt: VIOLET, shorts: '#111', shoes: LIME }, g.phase + 1, null);
           ctx.fillStyle = '#ddd'; ctx.fillRect(0.28, -2.6, 0.03, 1.4);
           ctx.fillStyle = VIOLET; ctx.fillRect(0.31, -2.6, 0.62, 0.4);
-          ctx.fillStyle = '#fff'; ctx.font = '800 0.17px "Unbounded", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ПЕЙС', 0.62, -2.4); ctx.textBaseline = 'alphabetic';
+          ctx.fillStyle = '#fff'; ctx.font = '800 0.17px "Rubik", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ПЕЙС', 0.62, -2.4); ctx.textBaseline = 'alphabetic';
           ctx.restore(); break;
         }
         case 'player': drawPlayer(g, dz, s); break;
@@ -1111,7 +1111,7 @@
     const boxes = [];
     for (const lb of labels) {
       const size = clamp(lb.s * 0.3, 10, 17);
-      ctx.font = '700 ' + size + 'px "Golos Text", system-ui, sans-serif';
+      ctx.font = '700 ' + size + 'px "Rubik", system-ui, sans-serif';
       const w = ctx.measureText(lb.name).width;
       const box = { x0: lb.x - w / 2 - 2, x1: lb.x + w / 2 + 2, y0: lb.y - size - 2, y1: lb.y + 4 };
       if (boxes.some((b) => b.x0 < box.x1 && b.x1 > box.x0 && b.y0 < box.y1 && b.y1 > box.y0)) continue;

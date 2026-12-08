@@ -540,11 +540,11 @@
       x.fillStyle = 'hsl(' + (hue + i * 9) % 360 + ',95%,60%)';
       x.fillRect(i * w / n + 3, h - v * h * 0.55, w / n - 6, v * h * 0.55);
     }
-    x.font = '800 92px "Unbounded", "Arial Black", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = '400 100px "Rubik Dirt", "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.shadowColor = '#ff2e93'; x.shadowBlur = 18 + 30 * kick;
     x.fillStyle = '#ffffff'; x.fillText(led.title || 'DJ KIM', w / 2, h * 0.38);
     x.shadowBlur = 0;
-    x.font = '700 30px "Golos Text", sans-serif'; x.fillStyle = '#c8ff1a'; x.fillText(led.sub || 'DUSTY RAVE · ' + D.BPM + ' BPM', w / 2, h * 0.68);
+    x.font = '700 30px "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif'; x.fillStyle = '#c8ff1a'; x.fillText(led.sub || 'DUSTY RAVE · ' + D.BPM + ' BPM', w / 2, h * 0.68);
     led.tex.needsUpdate = true;
   }
 

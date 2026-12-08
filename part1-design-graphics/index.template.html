@@ -8,15 +8,17 @@
 <title>DUSTY Marathon Run — Пыльные Гантели</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;700&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
+<!-- шрифты как на сайте клуба dustydumbbells.ru: Rubik Dirt — крупные заголовки экранов, Rubik — всё остальное -->
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Dirt&family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 :root {
   --pink: #ff2e93; --violet: #6c2bd9; --lime: #c8ff1a; --ink: #1e0b2e; --paper: #fff7fb;
   --panel: rgba(30, 11, 46, 0.66); --panel-strong: rgba(30, 11, 46, 0.86);
   --fg: #fff7fb; --muted: rgba(255, 247, 251, 0.72); --good: #c8ff1a; --bad: #ff8a3d;
   --screen: linear-gradient(160deg, #ff2e93 0%, #a42fc4 46%, #4a1fa8 100%);
-  --display: "Unbounded", "Arial Black", Impact, system-ui, sans-serif;
-  --text: "Golos Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --dirt: "Rubik Dirt", "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light;
   box-sizing: border-box;
   padding-top: env(safe-area-inset-top, 0px);
@@ -115,7 +117,7 @@ body.playing:not(.touch) #keys { display: flex; }
 .screen.show { display: block; }
 #start { background: var(--screen); }
 .start-wrap { max-width: 520px; margin: 0 auto; display: grid; gap: 12px; }
-.title { font-family: var(--display); font-weight: 800; font-size: clamp(30px, 9.5vw, 54px); line-height: 0.92; letter-spacing: -0.03em; margin: 4px 0 0; text-transform: uppercase; }
+.title { font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(30px, 9.5vw, 54px); line-height: 0.92; letter-spacing: -0.03em; margin: 4px 0 0; text-transform: uppercase; }
 .title .l2 { color: var(--lime); display: block; }
 .club { font-size: 14px; color: var(--muted); margin: 0; }
 .hero { position: relative; height: min(30vh, 270px); border-radius: 22px; overflow: hidden; background:
@@ -150,7 +152,7 @@ details.part[open] summary::after { content: " ▴"; }
 
 #finish, #pause { background: rgba(30, 11, 46, 0.82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .card { max-width: 480px; margin: 6vh auto 0; display: grid; gap: 14px; }
-.card h2 { font-family: var(--display); font-weight: 800; font-size: clamp(26px, 8vw, 38px); margin: 0; line-height: 1; }
+.card h2 { font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(26px, 8vw, 38px); margin: 0; line-height: 1; }
 .big-time { font-family: var(--display); font-weight: 800; font-size: clamp(44px, 15vw, 72px); color: var(--lime); line-height: 1; font-variant-numeric: tabular-nums; }
 .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .res-grid div { background: rgba(255,255,255,0.08); border-radius: 14px; padding: 10px 12px; }
@@ -158,7 +160,7 @@ details.part[open] summary::after { content: " ▴"; }
 .res-grid span { font-size: 12.5px; color: var(--muted); }
 .res-list { font-size: 13.5px; line-height: 1.5; margin: 0; color: var(--fg); }
 .note { font-size: 12.5px; color: var(--muted); margin: 0; line-height: 1.4; }
-#countdown { position: fixed; inset: 0; display: none; place-items: center; z-index: 8; pointer-events: none; font-family: var(--display); font-weight: 800; font-size: clamp(64px, 24vw, 140px); color: var(--lime); text-shadow: 0 4px 0 var(--ink), 0 0 30px rgba(255,46,147,0.6); }
+#countdown { position: fixed; inset: 0; display: none; place-items: center; z-index: 8; pointer-events: none; font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(64px, 24vw, 140px); color: var(--lime); text-shadow: 0 4px 0 var(--ink), 0 0 30px rgba(255,46,147,0.6); }
 #countdown.show { display: grid; }
 #fatal { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; padding: 24px; background: var(--ink); text-align: center; }
 #fatal.show { display: grid; }
@@ -311,7 +313,7 @@ details.part[open] summary::after { content: " ▴"; }
   </div>
 </section>
 
-<div id="fatal" role="alert"><div><h2 style="font-family:var(--display)">Графика не запустилась</h2><p id="fatalMsg">Браузер не дал доступ к Canvas. Обнови браузер или открой игру в Safari или Chrome.</p></div></div>
+<div id="fatal" role="alert"><div><h2 style="font-family:var(--dirt);font-weight:400">Графика не запустилась</h2><p id="fatalMsg">Браузер не дал доступ к Canvas. Обнови браузер или открой игру в Safari или Chrome.</p></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <!--SCRIPTS-->

@@ -445,7 +445,7 @@
       const p = project(lb.x, lb.y, lb.z); if (!p) continue;
       const dist = lb.z - (g.pz - camState.back);
       const size = clamp(H * 0.62 / dist * 0.55, 10, 17);
-      c.font = '700 ' + size + 'px "Golos Text", system-ui, sans-serif';
+      c.font = '600 ' + size + 'px \"Rubik\", system-ui, -apple-system, \"Segoe UI\", sans-serif';
       const w = c.measureText(lb.name).width;
       const box = { x0: p.x - w / 2 - 2, x1: p.x + w / 2 + 2, y0: p.y - size - 2, y1: p.y + 4 };
       if (boxes.some((b) => b.x0 < box.x1 && b.x1 > box.x0 && b.y0 < box.y1 && b.y1 > box.y0)) continue;

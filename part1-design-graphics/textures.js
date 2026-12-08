@@ -4,7 +4,7 @@
   const D = G.DUSTY;
   const T = (D.Tex = {});
   const PINK = '#ff2e93', VIOLET = '#6c2bd9', LIME = '#c8ff1a', INK = '#1e0b2e';
-  const FONT = '"Unbounded", "Arial Black", Impact, sans-serif';
+  const FONT = '"Rubik", system-ui, -apple-system, "Segoe UI", sans-serif'; // как на сайте клуба
   const cache = new Map();
 
   function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
