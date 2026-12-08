@@ -28,6 +28,9 @@
   D.SUPPLY_WARN = 5;   // предупреждение за 5 с до конца запаса
   D.BOOST_T = 5;       // бустер: 5 с на каденсе 210
   D.HIT_T = 3;         // столкновение сбивает каденс на 3 с, затем он возвращается к прежнему
+  // Переход на шаг: кончился гель или питьё — через WALK_GRACE секунд герой выдыхается и идёт пешком
+  // (каденс шага WALK_CAD, скорость WALK_SPEED), пока не подберёт то, чего не хватает. Еда по-прежнему даёт каденс −10.
+  D.WALK = { supplies: ['gel', 'drink'], grace: 1.5, cad: 116, speed: 7.0, accel: 1.2 };
   D.SUPPLY_NAME = { gel: 'гель', drink: 'питьё', food: 'еда' };
 
   D.ITEMS = {
@@ -59,7 +62,7 @@
   D.hardLane = (o) => (o.type === 'photographer' || o.type === 'scooter' ? o.target : o.lane);
 
   // Когда механики становятся доступны (км)
-  D.UNLOCK = { volunteer: 2.5, magnesium: 5, photographer: 5, dog: 5, pacer: 6.5, scooter: 8, highfive: 10, double: 12, triple: 18 };
+  D.UNLOCK = { volunteer: 2, magnesium: 5, photographer: 4, dog: 4, pacer: 6.5, scooter: 7, highfive: 10, double: 8, triple: 15, combo: 20 };
 
   // Ништяков на трассе вдвое больше, чем нужно на идеальный забег 2:00:00 (120 с игры): гель 6, питьё 5, еда 4
   const IDEAL_T = D.RECORD_SEC / TS;
@@ -117,15 +120,16 @@
       const djCalm = k >= 23.2 && k <= 24.9;
       const overdue = want.length && k - want[0].km > 0.8; // ништяк опаздывает — ряд без препятствий
       const t = overdue ? 'empty' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.7]]) : weighted(r, [
-        ['empty', 0.2 + 1.6 * (1 - d)],
+        ['empty', 0.15 + 1.3 * (1 - d)],
         ['puddle', 2.2 - 0.6 * d],
-        ['fanbarrier', 1.4],
-        ['volunteer', k >= D.UNLOCK.volunteer ? 1.0 : 0],
-        ['dog', k >= D.UNLOCK.dog ? 0.6 + 0.8 * d : 0],
-        ['photo', k >= D.UNLOCK.photographer ? 0.6 + 0.8 * d : 0],
-        ['scooter', k >= D.UNLOCK.scooter ? 0.4 + 1.0 * d : 0],
-        ['double', k >= D.UNLOCK.double ? 0.3 + 1.6 * d : 0],
-        ['triple', k >= D.UNLOCK.triple ? 0.2 + 0.9 * d : 0]
+        ['fanbarrier', 1.6],
+        ['volunteer', k >= D.UNLOCK.volunteer ? 1.2 : 0],
+        ['dog', k >= D.UNLOCK.dog ? 0.8 + 0.9 * d : 0],
+        ['photo', k >= D.UNLOCK.photographer ? 0.8 + 0.9 * d : 0],
+        ['scooter', k >= D.UNLOCK.scooter ? 0.6 + 1.1 * d : 0],
+        ['double', k >= D.UNLOCK.double ? 0.6 + 1.8 * d : 0],
+        ['triple', k >= D.UNLOCK.triple ? 0.3 + 1.0 * d : 0],
+        ['combo', k >= D.UNLOCK.combo ? 0.4 + 1.2 * d : 0]
       ]);
       if (t === 'puddle' || t === 'fanbarrier' || t === 'volunteer') add(t, Math.floor(r() * 3));
       else if (t === 'dog') { const a = Math.floor(r() * 2); add('dog', a, { a, phase: r() * Math.PI * 2, omega: 1.9 + r() * 0.8, dir: 1 }); }
@@ -136,6 +140,12 @@
         for (let i = 0; i < 3; i++) if (i !== free) add(weighted(r, [['volunteer', 1.2], ['fanbarrier', 1], ['puddle', 0.6]]), i);
       } else if (t === 'triple') {
         for (let i = 0; i < 3; i++) add(r() < 0.5 ? 'fanbarrier' : 'puddle', i);
+      } else if (t === 'combo') {
+        // свободна одна полоса; в соседней — прыгаемое (лужа или фан-барьер), в третьей — непрыгаемое
+        const free = Math.floor(r() * 3), others = [0, 1, 2].filter((i) => i !== free);
+        if (r() < 0.5) others.reverse();
+        add(r() < 0.5 ? 'fanbarrier' : 'puddle', others[0]);
+        add(r() < 0.6 ? 'volunteer' : 'fanbarrier', others[1]);
       }
 
       // 3) Ништяк из очереди: один на ряд (не поперёк) и не в той же полосе, что предыдущий (не вдоль)
@@ -152,7 +162,7 @@
         break;
       }
       rows.push(row);
-      z += lerp(36, 19, d) + r() * 8 + (djCalm ? 6 : 0);
+      z += lerp(30, 16, d) + r() * 7 + (djCalm ? 6 : 0);
     }
     // не успевшие встать ништяки (редко, у финиша) — в ряды без ништяков с конца, по тем же правилам
     for (const w of want) {
@@ -366,12 +376,12 @@
       seed, plan, scenery: D.buildScenery(seed, { rivalLane }), rivals, rivalLane,
       t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0,
       cad: D.CAD.start, cadEff: D.CAD.start, gel: D.SUPPLY.gel, drink: D.SUPPLY.drink, food: D.SUPPLY.food, hr: 92,
-      bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, hitPen: 0, hitPenT: 0,
+      walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, hitPen: 0, hitPenT: 0,
       flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff',
       objIdx: 0, overtakes: 0, position: 1 + rivals.filter((rv) => !rv.star && rv.z0 > 0).length, total: participants.length + 1,
       district: 0, unlocked: {}, warn: { gel: false, drink: false, food: false }, splits: [],
       finished: false, finishT: 0, result: 0, finalPos: 0, phase: 0,
-      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0 },
+      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0, walkSec: 0, walks: 0 },
       events: []
     };
   };
@@ -392,6 +402,7 @@
   // Фактический каденс: бустер — 210; иначе выбранный минус 10 за каждый пустой запас и минус сбитый столкновением темп
   D.speedFactors = function (g) {
     const empty = (g.gel <= 0) + (g.drink <= 0) + (g.food <= 0);
+    if (g.walking) return { cad: D.WALK.cad, empty, walk: true, cadF: Math.pow(D.WALK.cad / D.CAD.ref, D.CAD.exp) };
     const cad = g.boostT > 0 ? D.CAD.boost : Math.max(D.CAD.floor, g.cad - D.CAD.empty * empty - (g.hitPenT > 0 ? g.hitPen : 0));
     return { cad, empty, cadF: Math.pow(cad / D.CAD.ref, D.CAD.exp) };
   };
@@ -405,6 +416,9 @@
     if (def.supply) {
       const k = def.supply, wasEmpty = g[k] <= 0;
       g[k] = D.SUPPLY[k];
+      if (g.walking && !D.WALK.supplies.some((s) => g[s] <= 0)) {
+        g.walking = false; g.walkGraceT = 0; g.events.push({ kind: 'run', title: 'СНОВА БЕГОМ', sub: 'подобран ' + D.SUPPLY_NAME[k] });
+      }
       if (o.type === 'gel') title = 'ГЕЛЬ ' + v.name + ' −' + def.bonus + ' сек';
       sub = D.SUPPLY_NAME[k] + ' на ' + D.SUPPLY[k] + ' с' + (wasEmpty ? ' · каденс +' + D.CAD.empty : '');
     } else if (o.type === 'boost') {
@@ -457,12 +471,26 @@
       g.warn[k] = g[k] <= D.SUPPLY_WARN;
     }
 
+    // кончился гель или питьё: через WALK.grace секунд — переход на шаг, пока не подобран недостающий запас
+    const dry = D.WALK.supplies.filter((k) => g[k] <= 0);
+    if (!g.walking && dry.length) {
+      g.walkGraceT += dt;
+      if (g.walkGraceT >= D.WALK.grace) {
+        g.walking = true; g.walkT = 0; g.stats.walks++; g.boostT = 0;
+        g.events.push({ kind: 'walk', res: dry[0], title: 'ПЕРЕХОД НА ШАГ', sub: 'нет: ' + dry.map((k) => D.SUPPLY_NAME[k]).join(' и ') + ' — найди на трассе' });
+      }
+    } else if (!dry.length) g.walkGraceT = 0;
+    if (g.walking) { g.walkT += dt; g.stats.walkSec += dt; }
+
     const f = D.speedFactors(g);
     g.cadEff = f.cad;
     // пульс следует за фактическим каденсом (индикатор нагрузки)
     g.hr += clamp(95 + (f.cad - 150) * 1.6 - g.hr, -4.5 * dt, 6 * dt);
-    const sp = D.BASE_SPEED * f.cadF;
-    g.speed += (sp - g.speed) * Math.min(1, dt * 3);
+    const sp = f.walk ? D.WALK.speed : D.BASE_SPEED * f.cadF;
+    // на шаг переходит постепенно (выдыхается), обратно на бег разгоняется как обычно
+    g.speed += (sp - g.speed) * Math.min(1, dt * (f.walk ? D.WALK.accel : 3));
+    // доля «шага» для анимации и звука: 0 — бег, 1 — шаг
+    g.walkFrac = D.clamp(g.walking ? (g.walkFrac + dt / 1.2) : (g.walkFrac - dt / 0.6), 0, 1);
     g.pz += g.speed * dt;
     g.phase += dt * (f.cad / 60) * Math.PI; // один цикл = два шага
 

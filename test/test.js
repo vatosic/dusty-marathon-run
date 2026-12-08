@@ -15,7 +15,7 @@ for (let seed = 1; seed <= 40; seed++) {
     const row = rows[i];
     const blockedHard = new Set(row.objs.filter((o) => o.kind === 'obs' && !D.OBST[o.type].jump).map(D.hardLane));
     ok(blockedHard.size <= 2, `seed ${seed} row ${i}: все три полосы закрыты непрыгаемыми`);
-    if (i > 0) ok(row.z - rows[i - 1].z >= 16.9, `seed ${seed} row ${i}: ряды слишком близко`);
+    if (i > 0) ok(row.z - rows[i - 1].z >= 15.9, `seed ${seed} row ${i}: ряды слишком близко`);
     const items = row.objs.filter((o) => o.kind === 'item');
     ok(items.length <= 1, `seed ${seed} row ${i}: ништяки поперёк трассы`);
     const it = items.find((o) => o.type !== 'highfive');
@@ -29,7 +29,8 @@ for (let seed = 1; seed <= 40; seed++) {
   for (const o of objs) {
     const km = D.zToKm(o.z);
     if (o.kind === 'item') { count[o.type] = (count[o.type] || 0) + 1; if (at[o.type]) at[o.type].push(km); }
-    if (['photographer', 'dog'].includes(o.type) || o.variant === 'magnesium') ok(km >= 5, `${o.variant || o.type} до 5 км (${km.toFixed(1)})`);
+    if (['photographer', 'dog'].includes(o.type)) ok(km >= D.UNLOCK[o.type], `${o.type} до ${D.UNLOCK[o.type]} км (${km.toFixed(1)})`);
+    if (o.variant === 'magnesium') ok(km >= 5, `магний до 5 км (${km.toFixed(1)})`);
     if (o.type === 'scooter') ok(km >= D.UNLOCK.scooter, 'самокатчик раньше 8 км');
     if (o.type === 'volunteer') ok(km >= D.UNLOCK.volunteer, 'волонтёр раньше 2,5 км');
     if (o.type === 'highfive') ok(km >= 10, '«дай пять» до 10 км');
@@ -155,6 +156,8 @@ const until = (g, cond, max) => { const dt = 1 / 60; for (let t = 0; t < (max ||
 const cadOf = (g) => D.speedFactors(g).cad;
 {
   // запасы: гель 20 с, питьё 25 с, еда 30 с; пустой запас −10 каденса; предупреждение за 5 с
+  // (правило −10 проверяем с выключенным переходом на шаг — шаг проверяется отдельно ниже)
+  const walkSupplies = D.WALK.supplies; D.WALK.supplies = [];
   let g = rigged([]); g.cad = D.CAD.max;
   const ev = [];
   const runE = (sec) => run(g, sec, (gg) => { for (const e of gg.events) ev.push([e.kind, e.res, gg.t]); gg.events.length = 0; });
@@ -174,6 +177,41 @@ const cadOf = (g) => D.speedFactors(g).cad;
   g.plan.objs.push(mk('gel', g.pz + 14, 1, { variant: 'gu' }));
   until(g, (gg) => gg.gel > 0, 3);
   ok(g.gel > 19.9 && cadOf(g) === 140, 'гель пополнен — каденс сразу +10');
+  D.WALK.supplies = walkSupplies;
+
+  // переход на шаг: кончился гель или питьё — через 1,5 с шаг, пока не подобран недостающий запас
+  {
+    const W = D.WALK;
+    let w = rigged([]); w.cad = 180; w.drink = 99; w.food = 99; // в этой проверке кончается только гель
+    const evs = [];
+    const runW = (sec) => run(w, sec, (q) => { for (const e of q.events) evs.push(e.kind); q.events.length = 0; });
+    runW(19.9); ok(!w.walking && cadOf(w) === 180, 'пока гель есть — бег');
+    runW(0.2 + W.grace * 0.5); ok(w.gel === 0 && !w.walking, 'гель кончился — пару секунд ещё бежит');
+    runW(W.grace); ok(w.walking && cadOf(w) === W.cad && evs.includes('walk'), 'нет геля — переход на шаг');
+    runW(3); ok(Math.abs(w.speed - W.speed) < 0.6, 'на шаге скорость шага (' + w.speed.toFixed(1) + ')');
+    ok(w.walkFrac === 1, 'анимация шага включилась полностью');
+    D.act(w, 'cadUp'); ok(cadOf(w) === W.cad, 'на шаге каденс кнопками не поднять');
+    w.plan.objs.push(mk('boost', w.pz + 4, 1, { variant: 'caffeine' })); runW(1.5);
+    ok(w.walking && cadOf(w) === W.cad, 'бустер на шаге не спасает — нужен гель');
+    w.plan.objs.push(mk('gel', w.pz + 4, 1, { variant: 'gu' })); runW(1.5);
+    ok(!w.walking && evs.includes('run') && cadOf(w) > W.cad, 'подобрал гель — снова бегом');
+    runW(2); ok(w.walkFrac === 0 && w.speed > W.speed * 1.5, 'разогнался обратно на бег');
+    ok(w.stats.walks === 1 && w.stats.walkSec > 4, 'шаг учтён в статистике');
+    // питьё: то же правило; два пустых запаса — нужны оба
+    w = rigged([]); w.gel = 0; w.drink = 0; run(w, W.grace + 0.1);
+    ok(w.walking, 'нет геля и питья — шаг');
+    w.plan.objs.push(mk('gel', w.pz + 3, 1, { variant: 'gu' })); run(w, 1.5);
+    ok(w.walking, 'взял только гель — шаг продолжается, пока нет питья');
+    w.plan.objs.push(mk('drink', w.pz + 3, 1, { variant: 'water' })); run(w, 1.5);
+    ok(!w.walking, 'взял и питьё — бегом');
+    // еда на шаг не переводит — только каденс −10
+    w = rigged([]); w.food = 0; w.cad = 180; run(w, 3);
+    ok(!w.walking && cadOf(w) === 170, 'без еды — бег с каденсом −10, не шаг');
+    // успел подобрать в запасе времени — шага нет
+    w = rigged([]); w.gel = 0.2; run(w, 0.5);
+    w.plan.objs.push(mk('gel', w.pz + 5, 1, { variant: 'sis' })); run(w, 1.2);
+    ok(!w.walking && w.stats.walks === 0, 'успел взять гель за 1,5 с — без шага');
+  }
   // скорость растёт с каденсом
   const v = (c) => { const gg = rigged([]); gg.cad = c; gg.speed = 0; run(gg, 3); return gg.speed; };
   ok(v(200) > v(180) * 1.12 && v(180) > v(160) * 1.12, 'выше каденс — быстрее бег');

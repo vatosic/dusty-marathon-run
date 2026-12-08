@@ -722,6 +722,9 @@ details.part[open] summary::after { content: " ▴"; }
   D.SUPPLY_WARN = 5;   // предупреждение за 5 с до конца запаса
   D.BOOST_T = 5;       // бустер: 5 с на каденсе 210
   D.HIT_T = 3;         // столкновение сбивает каденс на 3 с, затем он возвращается к прежнему
+  // Переход на шаг: кончился гель или питьё — через WALK_GRACE секунд герой выдыхается и идёт пешком
+  // (каденс шага WALK_CAD, скорость WALK_SPEED), пока не подберёт то, чего не хватает. Еда по-прежнему даёт каденс −10.
+  D.WALK = { supplies: ['gel', 'drink'], grace: 1.5, cad: 116, speed: 7.0, accel: 1.2 };
   D.SUPPLY_NAME = { gel: 'гель', drink: 'питьё', food: 'еда' };
 
   D.ITEMS = {
@@ -753,7 +756,7 @@ details.part[open] summary::after { content: " ▴"; }
   D.hardLane = (o) => (o.type === 'photographer' || o.type === 'scooter' ? o.target : o.lane);
 
   // Когда механики становятся доступны (км)
-  D.UNLOCK = { volunteer: 2.5, magnesium: 5, photographer: 5, dog: 5, pacer: 6.5, scooter: 8, highfive: 10, double: 12, triple: 18 };
+  D.UNLOCK = { volunteer: 2, magnesium: 5, photographer: 4, dog: 4, pacer: 6.5, scooter: 7, highfive: 10, double: 8, triple: 15, combo: 20 };
 
   // Ништяков на трассе вдвое больше, чем нужно на идеальный забег 2:00:00 (120 с игры): гель 6, питьё 5, еда 4
   const IDEAL_T = D.RECORD_SEC / TS;
@@ -811,15 +814,16 @@ details.part[open] summary::after { content: " ▴"; }
       const djCalm = k >= 23.2 && k <= 24.9;
       const overdue = want.length && k - want[0].km > 0.8; // ништяк опаздывает — ряд без препятствий
       const t = overdue ? 'empty' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.7]]) : weighted(r, [
-        ['empty', 0.2 + 1.6 * (1 - d)],
+        ['empty', 0.15 + 1.3 * (1 - d)],
         ['puddle', 2.2 - 0.6 * d],
-        ['fanbarrier', 1.4],
-        ['volunteer', k >= D.UNLOCK.volunteer ? 1.0 : 0],
-        ['dog', k >= D.UNLOCK.dog ? 0.6 + 0.8 * d : 0],
-        ['photo', k >= D.UNLOCK.photographer ? 0.6 + 0.8 * d : 0],
-        ['scooter', k >= D.UNLOCK.scooter ? 0.4 + 1.0 * d : 0],
-        ['double', k >= D.UNLOCK.double ? 0.3 + 1.6 * d : 0],
-        ['triple', k >= D.UNLOCK.triple ? 0.2 + 0.9 * d : 0]
+        ['fanbarrier', 1.6],
+        ['volunteer', k >= D.UNLOCK.volunteer ? 1.2 : 0],
+        ['dog', k >= D.UNLOCK.dog ? 0.8 + 0.9 * d : 0],
+        ['photo', k >= D.UNLOCK.photographer ? 0.8 + 0.9 * d : 0],
+        ['scooter', k >= D.UNLOCK.scooter ? 0.6 + 1.1 * d : 0],
+        ['double', k >= D.UNLOCK.double ? 0.6 + 1.8 * d : 0],
+        ['triple', k >= D.UNLOCK.triple ? 0.3 + 1.0 * d : 0],
+        ['combo', k >= D.UNLOCK.combo ? 0.4 + 1.2 * d : 0]
       ]);
       if (t === 'puddle' || t === 'fanbarrier' || t === 'volunteer') add(t, Math.floor(r() * 3));
       else if (t === 'dog') { const a = Math.floor(r() * 2); add('dog', a, { a, phase: r() * Math.PI * 2, omega: 1.9 + r() * 0.8, dir: 1 }); }
@@ -830,6 +834,12 @@ details.part[open] summary::after { content: " ▴"; }
         for (let i = 0; i < 3; i++) if (i !== free) add(weighted(r, [['volunteer', 1.2], ['fanbarrier', 1], ['puddle', 0.6]]), i);
       } else if (t === 'triple') {
         for (let i = 0; i < 3; i++) add(r() < 0.5 ? 'fanbarrier' : 'puddle', i);
+      } else if (t === 'combo') {
+        // свободна одна полоса; в соседней — прыгаемое (лужа или фан-барьер), в третьей — непрыгаемое
+        const free = Math.floor(r() * 3), others = [0, 1, 2].filter((i) => i !== free);
+        if (r() < 0.5) others.reverse();
+        add(r() < 0.5 ? 'fanbarrier' : 'puddle', others[0]);
+        add(r() < 0.6 ? 'volunteer' : 'fanbarrier', others[1]);
       }
 
       // 3) Ништяк из очереди: один на ряд (не поперёк) и не в той же полосе, что предыдущий (не вдоль)
@@ -846,7 +856,7 @@ details.part[open] summary::after { content: " ▴"; }
         break;
       }
       rows.push(row);
-      z += lerp(36, 19, d) + r() * 8 + (djCalm ? 6 : 0);
+      z += lerp(30, 16, d) + r() * 7 + (djCalm ? 6 : 0);
     }
     // не успевшие встать ништяки (редко, у финиша) — в ряды без ништяков с конца, по тем же правилам
     for (const w of want) {
@@ -1060,12 +1070,12 @@ details.part[open] summary::after { content: " ▴"; }
       seed, plan, scenery: D.buildScenery(seed, { rivalLane }), rivals, rivalLane,
       t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0,
       cad: D.CAD.start, cadEff: D.CAD.start, gel: D.SUPPLY.gel, drink: D.SUPPLY.drink, food: D.SUPPLY.food, hr: 92,
-      bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, hitPen: 0, hitPenT: 0,
+      walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, hitPen: 0, hitPenT: 0,
       flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff',
       objIdx: 0, overtakes: 0, position: 1 + rivals.filter((rv) => !rv.star && rv.z0 > 0).length, total: participants.length + 1,
       district: 0, unlocked: {}, warn: { gel: false, drink: false, food: false }, splits: [],
       finished: false, finishT: 0, result: 0, finalPos: 0, phase: 0,
-      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0 },
+      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0, walkSec: 0, walks: 0 },
       events: []
     };
   };
@@ -1086,6 +1096,7 @@ details.part[open] summary::after { content: " ▴"; }
   // Фактический каденс: бустер — 210; иначе выбранный минус 10 за каждый пустой запас и минус сбитый столкновением темп
   D.speedFactors = function (g) {
     const empty = (g.gel <= 0) + (g.drink <= 0) + (g.food <= 0);
+    if (g.walking) return { cad: D.WALK.cad, empty, walk: true, cadF: Math.pow(D.WALK.cad / D.CAD.ref, D.CAD.exp) };
     const cad = g.boostT > 0 ? D.CAD.boost : Math.max(D.CAD.floor, g.cad - D.CAD.empty * empty - (g.hitPenT > 0 ? g.hitPen : 0));
     return { cad, empty, cadF: Math.pow(cad / D.CAD.ref, D.CAD.exp) };
   };
@@ -1099,6 +1110,9 @@ details.part[open] summary::after { content: " ▴"; }
     if (def.supply) {
       const k = def.supply, wasEmpty = g[k] <= 0;
       g[k] = D.SUPPLY[k];
+      if (g.walking && !D.WALK.supplies.some((s) => g[s] <= 0)) {
+        g.walking = false; g.walkGraceT = 0; g.events.push({ kind: 'run', title: 'СНОВА БЕГОМ', sub: 'подобран ' + D.SUPPLY_NAME[k] });
+      }
       if (o.type === 'gel') title = 'ГЕЛЬ ' + v.name + ' −' + def.bonus + ' сек';
       sub = D.SUPPLY_NAME[k] + ' на ' + D.SUPPLY[k] + ' с' + (wasEmpty ? ' · каденс +' + D.CAD.empty : '');
     } else if (o.type === 'boost') {
@@ -1151,12 +1165,26 @@ details.part[open] summary::after { content: " ▴"; }
       g.warn[k] = g[k] <= D.SUPPLY_WARN;
     }
 
+    // кончился гель или питьё: через WALK.grace секунд — переход на шаг, пока не подобран недостающий запас
+    const dry = D.WALK.supplies.filter((k) => g[k] <= 0);
+    if (!g.walking && dry.length) {
+      g.walkGraceT += dt;
+      if (g.walkGraceT >= D.WALK.grace) {
+        g.walking = true; g.walkT = 0; g.stats.walks++; g.boostT = 0;
+        g.events.push({ kind: 'walk', res: dry[0], title: 'ПЕРЕХОД НА ШАГ', sub: 'нет: ' + dry.map((k) => D.SUPPLY_NAME[k]).join(' и ') + ' — найди на трассе' });
+      }
+    } else if (!dry.length) g.walkGraceT = 0;
+    if (g.walking) { g.walkT += dt; g.stats.walkSec += dt; }
+
     const f = D.speedFactors(g);
     g.cadEff = f.cad;
     // пульс следует за фактическим каденсом (индикатор нагрузки)
     g.hr += clamp(95 + (f.cad - 150) * 1.6 - g.hr, -4.5 * dt, 6 * dt);
-    const sp = D.BASE_SPEED * f.cadF;
-    g.speed += (sp - g.speed) * Math.min(1, dt * 3);
+    const sp = f.walk ? D.WALK.speed : D.BASE_SPEED * f.cadF;
+    // на шаг переходит постепенно (выдыхается), обратно на бег разгоняется как обычно
+    g.speed += (sp - g.speed) * Math.min(1, dt * (f.walk ? D.WALK.accel : 3));
+    // доля «шага» для анимации и звука: 0 — бег, 1 — шаг
+    g.walkFrac = D.clamp(g.walking ? (g.walkFrac + dt / 1.2) : (g.walkFrac - dt / 0.6), 0, 1);
     g.pz += g.speed * dt;
     g.phase += dt * (f.cad / 60) * Math.PI; // один цикл = два шага
 
@@ -1407,6 +1435,7 @@ details.part[open] summary::after { content: " ▴"; }
       case 'finish': [523, 659, 784, 1047].forEach((fq, i) => tone(fq, t + i * 0.13, 0.4, 'triangle', 0.25)); break;
       case 'go': tone(880, t, 0.3, 'square', 0.12); break;
       case 'tick': tone(440, t, 0.12, 'square', 0.1); break;
+      case 'walk': tone(392, t, 0.25, 'triangle', 0.18, sfx, 196); tone(262, t + 0.2, 0.45, 'triangle', 0.16, sfx, 131); break;
     }
   };
 
@@ -1490,46 +1519,140 @@ details.part[open] summary::after { content: " ▴"; }
     }
   };
 
-  // Шаги героя: глухой удар и шорох подошвы (на тартане Лужников — мягче). Дыхание: два шага вдох, два — выдох,
-  // громче с пульсом. Вызывается на каждом шаге из игрового цикла
-  A.step = function (track, hr, n) {
+  // Шаг героя — три слоя, как у настоящей кроссовки: глухой удар пяткой (низкий тон + шум под 300 Гц),
+  // хлопок передней части стопы через 35–60 мс и короткий шорох подошвы по асфальту. Каждый шаг немного другой.
+  // На тартане Лужников — мягче и глуше. walk 0…1 — переход на шаг: удар тише и медленнее, слышно шарканье.
+  // Дыхание: два шага вдох, два — выдох, громче с пульсом; на шаге — тяжёлое и медленное.
+  A.step = function (track, hr, n, walk) {
     if (!live()) return;
+    walk = walk || 0;
     const t = ctx.currentTime + 0.003, side = n % 2, k = Math.max(0, Math.min(1, (hr - 95) / 90));
-    tone(track ? 82 : 100 + side * 9, t, 0.075, 'sine', track ? 0.13 : 0.18, sfx, 46);
-    hiss(t, track ? 0.03 : 0.045, track ? 0.035 : 0.06, track ? 900 : 1800 + side * 250, sfx, 'bandpass');
+    const vary = 0.85 + Math.random() * 0.3, pitch = (track ? 72 : 92) * (side ? 1.08 : 1) * (0.94 + Math.random() * 0.12);
+    const loud = (track ? 0.6 : 1) * (1 - 0.45 * walk) * vary;
+    // пятка
+    tone(pitch, t, 0.09, 'sine', 0.3 * loud, sfx, 40);
+    hiss(t, 0.05, 0.22 * loud, track ? 220 : 320, sfx, 'lowpass');
+    // передняя часть стопы — чуть позже (на шаге — позже и тише)
+    const roll = (walk > 0.5 ? 0.11 : 0.04) + Math.random() * 0.02;
+    hiss(t + roll, 0.03, (track ? 0.05 : 0.11) * loud, track ? 1100 : 1700 + side * 220, sfx, 'bandpass');
+    // шорох подошвы, на шаге — шарканье
+    hiss(t + roll * 0.5, 0.06 + walk * 0.12, (track ? 0.012 : 0.03 + walk * 0.03) * vary, track ? 2600 : 4200, sfx, 'highpass');
     if (side === 0) {
-      const inhale = (n >> 1) % 2 === 0, dur = inhale ? 0.28 : 0.34, vol = 0.012 + 0.045 * k;
+      const inhale = (n >> 1) % 2 === 0, slow = 1 + walk * 0.9;
+      const dur = (inhale ? 0.28 : 0.34) * slow, vol = (0.014 + 0.05 * k) * (1 + walk * 0.8);
       const s = ctx.createBufferSource(); s.buffer = noise; s.playbackRate.value = 0.75 + Math.random() * 0.1;
-      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = inhale ? 1500 : 950; f.Q.value = 0.9;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = inhale ? 1500 : 950 - walk * 200; f.Q.value = 0.9;
       const gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(vol, t + dur * 0.35); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      s.connect(f); f.connect(gn); gn.connect(sfx); s.start(t, Math.random() * 0.1); s.stop(t + dur + 0.02);
+      s.connect(f); f.connect(gn); gn.connect(sfx); s.start(t, Math.random() * 0.1); s.stop(t + Math.min(dur, 0.48) + 0.02);
     }
   };
 
-  // Болельщики: гул всегда, аплодисменты и возгласы «у-у-у!» — гуще там, где больше людей (уровень 0…1)
+  // Шаги группы: соперники рядом — частая россыпь мягких ударов, чем больше людей, тем гуще
+  let packT = 0;
+  A.updatePack = function (n, track) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (!live() || !n) { packT = 0; return; }
+    if (packT < t) packT = t;
+    const rate = Math.min(14, n * 2.9); // шагов в секунду от всех вокруг
+    while (packT < t + 0.15) {
+      const dist = 0.35 + Math.random() * 0.65, vol = (track ? 0.05 : 0.09) * dist / Math.sqrt(Math.max(1, n / 3));
+      tone((track ? 70 : 88) * (0.9 + Math.random() * 0.25), packT, 0.06, 'sine', vol, sfx, 42);
+      hiss(packT + 0.03, 0.025, vol * 0.5, track ? 1000 : 1600 + Math.random() * 600, sfx, 'bandpass');
+      packT += (0.5 + Math.random()) / rate;
+    }
+  };
+
+  // Болельщики. Голоса синтезируются формантами: «у-у-у!», «о-о-о!», короткое «эй!». Вокруг — аплодисменты,
+  // свистки, коровий колокольчик и гудок. Громкость и густота — от уровня 0…1 (где больше людей — громче).
+  const VOWEL = { u: [320, 800, 2500], o: [480, 900, 2600], a: [760, 1250, 2700], e: [520, 1800, 2600] };
+  function voice(t0, dur, f0, vowel, vol, rise) {
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0, t0); o.frequency.linearRampToValueAtTime(f0 * (rise || 1.3), t0 + dur * 0.35); o.frequency.linearRampToValueAtTime(f0 * 1.1, t0 + dur);
+    const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5 + Math.random() * 2; vg.gain.value = f0 * 0.025; vib.connect(vg); vg.connect(o.frequency);
+    const gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(vol, t0 + 0.06);
+    gn.gain.setValueAtTime(vol, t0 + dur * 0.6); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    VOWEL[vowel].forEach((fq, i) => { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fq * (0.9 + Math.random() * 0.2); f.Q.value = [6, 8, 10][i]; o.connect(f); f.connect(gn); });
+    gn.connect(amb); o.start(t0); o.stop(t0 + dur + 0.05); vib.start(t0); vib.stop(t0 + dur + 0.05);
+  }
   function cheer(t0, level) {
-    const n = 2 + Math.floor(Math.random() * 3), vol = 0.02 + 0.03 * level;
+    const n = 3 + Math.floor(Math.random() * (2 + level * 4)), vol = 0.025 + 0.04 * level;
     for (let i = 0; i < n; i++) {
-      const s = t0 + Math.random() * 0.25, dur = 0.45 + Math.random() * 0.6, f0 = 210 + Math.random() * 260;
-      const o = ctx.createOscillator(); o.type = 'sawtooth';
-      o.frequency.setValueAtTime(f0, s); o.frequency.linearRampToValueAtTime(f0 * 1.35, s + dur * 0.35); o.frequency.linearRampToValueAtTime(f0 * 1.12, s + dur);
-      const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5 + Math.random() * 2; vg.gain.value = f0 * 0.025; vib.connect(vg); vg.connect(o.frequency);
-      const gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, s); gn.gain.exponentialRampToValueAtTime(vol, s + 0.08);
-      gn.gain.setValueAtTime(vol, s + dur * 0.6); gn.gain.exponentialRampToValueAtTime(0.0001, s + dur);
-      for (const [fq, q] of [[450, 6], [850, 8], [2600, 10]]) { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fq * (0.9 + Math.random() * 0.2); f.Q.value = q; o.connect(f); f.connect(gn); }
-      gn.connect(amb); o.start(s); o.stop(s + dur + 0.05); vib.start(s); vib.stop(s + dur + 0.05);
+      const female = Math.random() < 0.45, f0 = female ? 300 + Math.random() * 180 : 150 + Math.random() * 110;
+      voice(t0 + Math.random() * 0.3, 0.4 + Math.random() * 0.7, f0, ['u', 'o', 'e', 'a'][Math.floor(Math.random() * 4)], vol, 1.2 + Math.random() * 0.3);
     }
   }
+  // волна аплодисментов: десятки хлопков за ~1,5 с
+  function applause(t0, level, len) {
+    const n = Math.floor((20 + 60 * level) * len);
+    for (let i = 0; i < n; i++) hiss(t0 + Math.random() * len, 0.01 + Math.random() * 0.02, (0.05 + 0.08 * Math.random()) * (0.5 + level), 900 + Math.random() * 1800, amb, 'bandpass');
+  }
+  function whistle(t0, level) {
+    const f0 = 2300 + Math.random() * 700, dur = 0.25 + Math.random() * 0.35;
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t0);
+    const tr = ctx.createOscillator(), tg = ctx.createGain(); tr.frequency.value = 28 + Math.random() * 12; tg.gain.value = 90; tr.connect(tg); tg.connect(o.frequency);
+    const gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.03 + 0.03 * level, t0 + 0.02); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(gn); gn.connect(amb); o.start(t0); o.stop(t0 + dur + 0.02); tr.start(t0); tr.stop(t0 + dur + 0.02);
+  }
+  function cowbell(t0, level) {
+    for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) {
+      const s = t0 + i * (0.16 + Math.random() * 0.04);
+      for (const fq of [562, 845]) tone(fq, s, 0.2, 'square', 0.012 + 0.012 * level, amb);
+    }
+  }
+  function horn(t0, level) {
+    const dur = 0.5 + Math.random() * 0.5, f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800; f.connect(amb);
+    for (const fq of [233, 466]) {
+      const o = ctx.createOscillator(), gn = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = fq * (0.99 + Math.random() * 0.02);
+      gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.02 + 0.02 * level, t0 + 0.05); gn.gain.setValueAtTime(0.02 + 0.02 * level, t0 + dur - 0.08); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(gn); gn.connect(f); o.start(t0); o.stop(t0 + dur + 0.02);
+    }
+  }
+  // кричалка «Да-вай! Да-вай!»: группа голосов в унисон, под хлопки в такт
+  function chant(t0, level) {
+    const beat = 0.34, voices = 5 + Math.floor(level * 6);
+    for (let rep = 0; rep < 2; rep++) {
+      const b0 = t0 + rep * beat * 2.2;
+      for (let v = 0; v < voices; v++) {
+        const f0 = (v % 2 ? 175 : 290) * (0.94 + Math.random() * 0.12), d = Math.random() * 0.03;
+        voice(b0 + d, beat * 0.55, f0, 'a', 0.02 + 0.02 * level, 1.05);
+        voice(b0 + beat + d, beat * 0.9, f0 * 1.12, 'a', 0.024 + 0.024 * level, 1.15);
+      }
+      for (const off of [0, beat]) for (let c = 0; c < voices; c++) hiss(b0 + off + Math.random() * 0.02, 0.02, 0.07 + 0.05 * level, 1300 + Math.random() * 600, amb, 'bandpass');
+    }
+  }
+  // разовые реакции: «дай пять», обгон звезды, снова бегом — радостный возглас и аплодисменты
+  A.cheer = function (level) {
+    if (!live()) return;
+    const t = ctx.currentTime + 0.02;
+    cheer(t, level); applause(t, level, 1.3);
+    if (Math.random() < 0.5) whistle(t + 0.2, level);
+  };
+  // столкновение: болельщики сочувственно ахают
+  A.groan = function (level) {
+    if (!live() || level < 0.2) return;
+    const t = ctx.currentTime + 0.05;
+    for (let i = 0, n = 3 + Math.floor(level * 4); i < n; i++) {
+      const f0 = (i % 2 ? 160 : 270) * (0.9 + Math.random() * 0.2);
+      voice(t + Math.random() * 0.1, 0.6 + Math.random() * 0.3, f0 * 1.25, 'o', 0.018 + 0.02 * level, 0.72);
+    }
+  };
+  let chantT = 0;
   A.updateCrowd = function (level) {
     if (!ctx) return;
     const t = ctx.currentTime;
-    bedGain.gain.setTargetAtTime(live() ? 0.05 + level * 0.13 : 0, t, 0.5);
+    bedGain.gain.setTargetAtTime(live() ? 0.08 + level * 0.26 : 0, t, 0.5);
     if (!live() || level < 0.02) { ambT = 0; return; }
     if (ambT < t) ambT = t;
     const dt = 1 / 50;
     while (ambT < t + 0.15) {
-      if (Math.random() < level * 0.85) hiss(ambT + Math.random() * dt, 0.008 + Math.random() * 0.018, 0.04 + 0.07 * Math.random() * level, 800 + Math.random() * 1900, amb, 'bandpass');
-      if (Math.random() < level * dt * 0.4) cheer(ambT, level);
+      // непрерывные хлопки, возгласы, изредка свисток, колокольчик, гудок и кричалка
+      if (Math.random() < level * 0.95) hiss(ambT + Math.random() * dt, 0.008 + Math.random() * 0.018, 0.05 + 0.09 * Math.random() * level, 800 + Math.random() * 1900, amb, 'bandpass');
+      if (Math.random() < level * dt * 0.7) cheer(ambT, level);
+      if (Math.random() < level * dt * 0.12) whistle(ambT, level);
+      if (Math.random() < level * dt * 0.08) cowbell(ambT, level);
+      if (Math.random() < level * level * dt * 0.05) horn(ambT, level);
+      if (level > 0.45 && ambT > chantT && Math.random() < level * dt * 0.1) { chant(ambT, level); chantT = ambT + 5; }
       ambT += dt;
     }
   };
@@ -4998,7 +5121,7 @@ details.part[open] summary::after { content: " ▴"; }
     state = 'menu'; paused = false; g = null; clearBig();
     document.body.classList.remove('playing');
     $('countdown').classList.remove('show');
-    A.updateMusic(0); A.updateCrowd(0); A.setPaused(false);
+    A.updateMusic(0); A.updateCrowd(0); A.updatePack(0); A.setPaused(false);
     show('start');
   }
   $('btnStart').addEventListener('click', startRun);
@@ -5042,11 +5165,13 @@ details.part[open] summary::after { content: " ▴"; }
     for (const [id, k, what] of [['wGel', 'gel', 'гель'], ['wDrink', 'drink', 'питьё'], ['wFood', 'food', 'еда']]) {
       const el = $(id), out = g[k] <= 0;
       el.classList.toggle('show', g.warn[k]); el.classList.toggle('out', out);
-      if (g.warn[k]) el.textContent = out ? 'Нет: ' + what + ' — каденс −' + D.CAD.empty : what[0].toUpperCase() + what.slice(1) + ' закончится через ' + Math.ceil(g[k]) + ' с';
+      const walkRes = D.WALK.supplies.includes(k);
+      if (g.warn[k]) el.textContent = out ? 'Нет: ' + what + (walkRes ? ' — идёшь шагом' : ' — каденс −' + D.CAD.empty) : what[0].toUpperCase() + what.slice(1) + ' закончится через ' + Math.ceil(g[k]) + ' с';
     }
     let chips = '';
     if (g.boostT > 0) chips += '<span class="chip c-caff">' + D.ITEMS.boost.variants.find((v) => v.id === g.boostKind).name + ' · ' + D.CAD.boost + ' · ' + Math.ceil(g.boostT) + ' с</span>';
     if (g.pacerT > 0) chips += '<span class="chip c-pacer">Пейсер ' + Math.ceil(g.pacerT) + ' с</span>';
+    if (g.walking) chips += '<span class="chip c-walk">Шаг · ' + Math.round(g.speed / D.BASE_SPEED * 100) + '% скорости</span>';
     if (g.hitPenT > 0) chips += '<span class="chip c-slow">Темп −' + g.hitPen + ' · ' + Math.ceil(g.hitPenT) + ' с</span>';
     if (chips !== lastChips || force) { $('chips').innerHTML = chips; lastChips = chips; }
   }
@@ -5066,7 +5191,7 @@ details.part[open] summary::after { content: " ▴"; }
   // Несколько подряд — по очереди: следующее появляется, когда предыдущее уже улетает.
   const bigQueue = [];
   let bigBusy = false;
-  function bigWarn(res, out) { bigQueue.push({ res, out }); if (!bigBusy) nextBig(); }
+  function bigWarn(res, out, custom) { bigQueue.push({ res, out, custom }); if (!bigBusy) nextBig(); }
   function clearBig() {
     bigQueue.length = 0; bigBusy = false;
     for (const el of document.querySelectorAll('.bigwarn')) el.remove();
@@ -5075,13 +5200,16 @@ details.part[open] summary::after { content: " ▴"; }
     const it = bigQueue.shift();
     if (!it || !g || state === 'done' || state === 'menu') { bigBusy = false; return; }
     // пока ждало очереди, запас уже пополнили (или он кончился — тогда покажем «нет»)
-    if (it.out ? g[it.res] > 0 : !g.warn[it.res] || g[it.res] <= 0) return nextBig();
+    if (it.custom ? !g.walking : it.out ? g[it.res] > 0 : !g.warn[it.res] || g[it.res] <= 0) return nextBig();
     bigBusy = true;
     const w = { gel: ['ГЕЛЬ', 'ГЕЛЯ', 'гель'], drink: ['ПИТЬЁ', 'ПИТЬЯ', 'питьё'], food: ['ЕДА', 'ЕДЫ', 'еду'] }[it.res];
     const el = document.createElement('div');
     el.className = 'bigwarn' + (it.out ? ' out' : '');
-    const b = document.createElement('b'); b.textContent = it.out ? 'НЕТ ' + w[1] : w[0] + ' — 5 СЕКУНД'; el.appendChild(b);
-    const s = document.createElement('span'); s.textContent = it.out ? 'каденс −' + D.CAD.empty + ' — подбери ' + w[2] : 'скоро закончится — возьми ' + w[2]; el.appendChild(s);
+    const walkRes = D.WALK.supplies.includes(it.res);
+    const b = document.createElement('b'); b.textContent = it.custom ? it.custom[0] : it.out ? 'НЕТ ' + w[1] : w[0] + ' — 5 СЕКУНД'; el.appendChild(b);
+    const s = document.createElement('span');
+    s.textContent = it.custom ? it.custom[1] : it.out ? (walkRes ? 'через секунду — шаг. Подбери ' + w[2] : 'каденс −' + D.CAD.empty + ' — подбери ' + w[2]) : 'скоро закончится — возьми ' + w[2];
+    el.appendChild(s);
     document.body.appendChild(el);
     // цель полёта — центр плашки этого запаса; анимацию запускаем сразу, без ожидания кадра (на слабых устройствах кадр бывает долгим)
     const pill = $({ gel: 'wGel', drink: 'wDrink', food: 'wFood' }[it.res]);
@@ -5102,11 +5230,13 @@ details.part[open] summary::after { content: " ▴"; }
         case 'item':
           toast(e.title, e.sub, 'good');
           A.play(e.type === 'boost' ? 'boost' : e.type === 'highfive' ? 'clap' : e.type === 'pacer' ? 'bonus' : 'pickup');
+          if (e.type === 'highfive') A.cheer(1);
           if (G.navigator && navigator.vibrate && !reduced()) try { navigator.vibrate(12); } catch (x) { /* нет вибрации */ }
           break;
         case 'hit':
           toast(e.title, e.sub, 'bad');
           A.play('hit'); if (e.type === 'photographer') A.play('flash');
+          A.groan(crowdLevel(g));
           if (G.navigator && navigator.vibrate) try { navigator.vibrate(40); } catch (x) { /* нет вибрации */ }
           break;
         case 'shield': toast(e.title, e.sub, 'good'); A.play('shield'); break;
@@ -5115,7 +5245,9 @@ details.part[open] summary::after { content: " ▴"; }
         case 'km': toast(e.title, e.sub, 'info'); A.play('bonus'); break;
         case 'warn': updateHUD(true); bigWarn(e.res, false); A.play('tick'); break;
         case 'empty': updateHUD(true); bigWarn(e.res, true); A.play('hit'); break;
-        case 'star': toast(e.title, e.sub, 'star'); A.play('bonus'); break;
+        case 'walk': updateHUD(true); bigWarn(e.res, true, [e.title, e.sub]); A.play('walk'); break;
+        case 'run': updateHUD(true); toast(e.title, e.sub, 'good'); A.play('bonus'); A.cheer(0.8); break;
+        case 'star': toast(e.title, e.sub, 'star'); A.play('bonus'); A.cheer(0.6); break;
         case 'jump': A.play('jump'); break;
         case 'finish': A.play('finish'); break;
       }
@@ -5127,7 +5259,13 @@ details.part[open] summary::after { content: " ▴"; }
   let lastStep = 0;
   function stepSound(track) {
     const n = Math.floor(g.phase / Math.PI);
-    if (n !== lastStep) { lastStep = n; if (g.y < 0.05) A.step(track, g.hr, n); }
+    if (n !== lastStep) { lastStep = n; if (g.y < 0.05) A.step(track, g.hr, n, g.walkFrac || 0); }
+  }
+  // сколько соперников бежит рядом с героем (их шаги слышно)
+  function packNear(g) {
+    let n = 0;
+    for (const rv of g.rivals) { const dz = rv.z - g.pz; if (dz > -7 && dz < 9) n++; }
+    return n;
   }
   // громкость болельщиков: сколько людей рядом на набережной, у финиша — громче
   function crowdLevel(g) {
@@ -5141,7 +5279,7 @@ details.part[open] summary::after { content: " ▴"; }
 
   function showFinish() {
     state = 'done';
-    A.updateMusic(0); A.updateCrowd(0);
+    A.updateMusic(0); A.updateCrowd(0); A.updatePack(0);
     $('fTime').textContent = fmt(g.result);
     const gm = Math.floor(g.finishT / 60), gs = Math.floor(g.finishT % 60);
     $('fFormula').textContent = 'Забег занял ' + gm + ' мин ' + String(gs).padStart(2, '0') + ' с игры — это ' + fmt(g.finishT * D.TIME_SCALE) + ' марафона (секунда игры = минута). Штрафы +' + fmtMS(g.penalty) + ', бонусы −' + fmtMS(g.bonus) + '.' +
@@ -5156,6 +5294,8 @@ details.part[open] summary::after { content: " ▴"; }
     const ht = Object.keys(g.stats.hits).map((k) => hn[k] + ' ×' + g.stats.hits[k]).join(', ');
     $('fItems').textContent = 'Подобрано: ' + (it || 'ничего') + '.';
     $('fHits').textContent = 'Столкновения: ' + (ht || 'ни одного') + (g.stats.shield ? '; пейсер защитил ×' + g.stats.shield : '') + '.';
+    // сколько шли пешком (секунда игры = минута марафона)
+    if (g.stats.walks) $('fHits').textContent += ' Шагом: ' + g.stats.walks + ' раз, ' + Math.round(g.stats.walkSec) + ' мин марафона — вовремя бери гель и питьё.';
     $('fNote').textContent = (g.total > 1 ? 'Место считается по итоговому времени с бонусами и штрафами. ' : 'Соперников нет — ты бежишь один. ') +
       (roster.mode === 'demo' ? 'Соперники — демонстрационный список вымышленных бегунов.' : roster.mode === 'club' ? 'Соперники — участники клуба «Пыльные Гантели».' : 'Соперники загружены из файла «' + roster.file + '».') +
       (g.starsOn ? ' Звёзд бега позади: ' + g.stats.stars + ' из ' + D.STARS.length + ' — в место они не входят.' : '') +
@@ -5247,6 +5387,7 @@ details.part[open] summary::after { content: " ▴"; }
           lvl = Math.max(lvl, D.clamp(1 - Math.max(D.TRACK_KM[0] - zk, zk - D.TRACK_KM[1], 0) / 0.6, 0, 1));
           A.updateMusic(lvl);
           A.updateCrowd(crowdLevel(g));
+          A.updatePack(packNear(g), zk >= D.TRACK_KM[0] && zk <= D.TRACK_KM[1]);
           stepSound(zk >= D.TRACK_KM[0] && zk <= D.TRACK_KM[1]);
           if (g.finished) { state = 'finishing'; finishDelay = 0; }
           R.render(g, dt, { musicLevel: lvl });
@@ -5255,7 +5396,7 @@ details.part[open] summary::after { content: " ▴"; }
           // после финиша бегун плавно сбавляет; мир для результата уже зафиксирован
           finishDelay += dt;
           g.speed *= Math.pow(0.25, dt); g.pz += g.speed * dt; g.phase += dt * 6;
-          A.updateMusic(0); A.updateCrowd(1); stepSound(false);
+          A.updateMusic(0); A.updateCrowd(1); A.updatePack(0); stepSound(false);
           R.render(g, dt, { musicLevel: 0 });
           if (finishDelay > 1.4) { updateHUD(true); showFinish(); }
         } else if (state === 'done') {

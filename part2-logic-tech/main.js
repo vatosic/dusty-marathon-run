@@ -120,7 +120,7 @@
     state = 'menu'; paused = false; g = null; clearBig();
     document.body.classList.remove('playing');
     $('countdown').classList.remove('show');
-    A.updateMusic(0); A.updateCrowd(0); A.setPaused(false);
+    A.updateMusic(0); A.updateCrowd(0); A.updatePack(0); A.setPaused(false);
     show('start');
   }
   $('btnStart').addEventListener('click', startRun);
@@ -164,11 +164,13 @@
     for (const [id, k, what] of [['wGel', 'gel', 'гель'], ['wDrink', 'drink', 'питьё'], ['wFood', 'food', 'еда']]) {
       const el = $(id), out = g[k] <= 0;
       el.classList.toggle('show', g.warn[k]); el.classList.toggle('out', out);
-      if (g.warn[k]) el.textContent = out ? 'Нет: ' + what + ' — каденс −' + D.CAD.empty : what[0].toUpperCase() + what.slice(1) + ' закончится через ' + Math.ceil(g[k]) + ' с';
+      const walkRes = D.WALK.supplies.includes(k);
+      if (g.warn[k]) el.textContent = out ? 'Нет: ' + what + (walkRes ? ' — идёшь шагом' : ' — каденс −' + D.CAD.empty) : what[0].toUpperCase() + what.slice(1) + ' закончится через ' + Math.ceil(g[k]) + ' с';
     }
     let chips = '';
     if (g.boostT > 0) chips += '<span class="chip c-caff">' + D.ITEMS.boost.variants.find((v) => v.id === g.boostKind).name + ' · ' + D.CAD.boost + ' · ' + Math.ceil(g.boostT) + ' с</span>';
     if (g.pacerT > 0) chips += '<span class="chip c-pacer">Пейсер ' + Math.ceil(g.pacerT) + ' с</span>';
+    if (g.walking) chips += '<span class="chip c-walk">Шаг · ' + Math.round(g.speed / D.BASE_SPEED * 100) + '% скорости</span>';
     if (g.hitPenT > 0) chips += '<span class="chip c-slow">Темп −' + g.hitPen + ' · ' + Math.ceil(g.hitPenT) + ' с</span>';
     if (chips !== lastChips || force) { $('chips').innerHTML = chips; lastChips = chips; }
   }
@@ -188,7 +190,7 @@
   // Несколько подряд — по очереди: следующее появляется, когда предыдущее уже улетает.
   const bigQueue = [];
   let bigBusy = false;
-  function bigWarn(res, out) { bigQueue.push({ res, out }); if (!bigBusy) nextBig(); }
+  function bigWarn(res, out, custom) { bigQueue.push({ res, out, custom }); if (!bigBusy) nextBig(); }
   function clearBig() {
     bigQueue.length = 0; bigBusy = false;
     for (const el of document.querySelectorAll('.bigwarn')) el.remove();
@@ -197,13 +199,16 @@
     const it = bigQueue.shift();
     if (!it || !g || state === 'done' || state === 'menu') { bigBusy = false; return; }
     // пока ждало очереди, запас уже пополнили (или он кончился — тогда покажем «нет»)
-    if (it.out ? g[it.res] > 0 : !g.warn[it.res] || g[it.res] <= 0) return nextBig();
+    if (it.custom ? !g.walking : it.out ? g[it.res] > 0 : !g.warn[it.res] || g[it.res] <= 0) return nextBig();
     bigBusy = true;
     const w = { gel: ['ГЕЛЬ', 'ГЕЛЯ', 'гель'], drink: ['ПИТЬЁ', 'ПИТЬЯ', 'питьё'], food: ['ЕДА', 'ЕДЫ', 'еду'] }[it.res];
     const el = document.createElement('div');
     el.className = 'bigwarn' + (it.out ? ' out' : '');
-    const b = document.createElement('b'); b.textContent = it.out ? 'НЕТ ' + w[1] : w[0] + ' — 5 СЕКУНД'; el.appendChild(b);
-    const s = document.createElement('span'); s.textContent = it.out ? 'каденс −' + D.CAD.empty + ' — подбери ' + w[2] : 'скоро закончится — возьми ' + w[2]; el.appendChild(s);
+    const walkRes = D.WALK.supplies.includes(it.res);
+    const b = document.createElement('b'); b.textContent = it.custom ? it.custom[0] : it.out ? 'НЕТ ' + w[1] : w[0] + ' — 5 СЕКУНД'; el.appendChild(b);
+    const s = document.createElement('span');
+    s.textContent = it.custom ? it.custom[1] : it.out ? (walkRes ? 'через секунду — шаг. Подбери ' + w[2] : 'каденс −' + D.CAD.empty + ' — подбери ' + w[2]) : 'скоро закончится — возьми ' + w[2];
+    el.appendChild(s);
     document.body.appendChild(el);
     // цель полёта — центр плашки этого запаса; анимацию запускаем сразу, без ожидания кадра (на слабых устройствах кадр бывает долгим)
     const pill = $({ gel: 'wGel', drink: 'wDrink', food: 'wFood' }[it.res]);
@@ -224,11 +229,13 @@
         case 'item':
           toast(e.title, e.sub, 'good');
           A.play(e.type === 'boost' ? 'boost' : e.type === 'highfive' ? 'clap' : e.type === 'pacer' ? 'bonus' : 'pickup');
+          if (e.type === 'highfive') A.cheer(1);
           if (G.navigator && navigator.vibrate && !reduced()) try { navigator.vibrate(12); } catch (x) { /* нет вибрации */ }
           break;
         case 'hit':
           toast(e.title, e.sub, 'bad');
           A.play('hit'); if (e.type === 'photographer') A.play('flash');
+          A.groan(crowdLevel(g));
           if (G.navigator && navigator.vibrate) try { navigator.vibrate(40); } catch (x) { /* нет вибрации */ }
           break;
         case 'shield': toast(e.title, e.sub, 'good'); A.play('shield'); break;
@@ -237,7 +244,9 @@
         case 'km': toast(e.title, e.sub, 'info'); A.play('bonus'); break;
         case 'warn': updateHUD(true); bigWarn(e.res, false); A.play('tick'); break;
         case 'empty': updateHUD(true); bigWarn(e.res, true); A.play('hit'); break;
-        case 'star': toast(e.title, e.sub, 'star'); A.play('bonus'); break;
+        case 'walk': updateHUD(true); bigWarn(e.res, true, [e.title, e.sub]); A.play('walk'); break;
+        case 'run': updateHUD(true); toast(e.title, e.sub, 'good'); A.play('bonus'); A.cheer(0.8); break;
+        case 'star': toast(e.title, e.sub, 'star'); A.play('bonus'); A.cheer(0.6); break;
         case 'jump': A.play('jump'); break;
         case 'finish': A.play('finish'); break;
       }
@@ -249,7 +258,13 @@
   let lastStep = 0;
   function stepSound(track) {
     const n = Math.floor(g.phase / Math.PI);
-    if (n !== lastStep) { lastStep = n; if (g.y < 0.05) A.step(track, g.hr, n); }
+    if (n !== lastStep) { lastStep = n; if (g.y < 0.05) A.step(track, g.hr, n, g.walkFrac || 0); }
+  }
+  // сколько соперников бежит рядом с героем (их шаги слышно)
+  function packNear(g) {
+    let n = 0;
+    for (const rv of g.rivals) { const dz = rv.z - g.pz; if (dz > -7 && dz < 9) n++; }
+    return n;
   }
   // громкость болельщиков: сколько людей рядом на набережной, у финиша — громче
   function crowdLevel(g) {
@@ -263,7 +278,7 @@
 
   function showFinish() {
     state = 'done';
-    A.updateMusic(0); A.updateCrowd(0);
+    A.updateMusic(0); A.updateCrowd(0); A.updatePack(0);
     $('fTime').textContent = fmt(g.result);
     const gm = Math.floor(g.finishT / 60), gs = Math.floor(g.finishT % 60);
     $('fFormula').textContent = 'Забег занял ' + gm + ' мин ' + String(gs).padStart(2, '0') + ' с игры — это ' + fmt(g.finishT * D.TIME_SCALE) + ' марафона (секунда игры = минута). Штрафы +' + fmtMS(g.penalty) + ', бонусы −' + fmtMS(g.bonus) + '.' +
@@ -278,6 +293,8 @@
     const ht = Object.keys(g.stats.hits).map((k) => hn[k] + ' ×' + g.stats.hits[k]).join(', ');
     $('fItems').textContent = 'Подобрано: ' + (it || 'ничего') + '.';
     $('fHits').textContent = 'Столкновения: ' + (ht || 'ни одного') + (g.stats.shield ? '; пейсер защитил ×' + g.stats.shield : '') + '.';
+    // сколько шли пешком (секунда игры = минута марафона)
+    if (g.stats.walks) $('fHits').textContent += ' Шагом: ' + g.stats.walks + ' раз, ' + Math.round(g.stats.walkSec) + ' мин марафона — вовремя бери гель и питьё.';
     $('fNote').textContent = (g.total > 1 ? 'Место считается по итоговому времени с бонусами и штрафами. ' : 'Соперников нет — ты бежишь один. ') +
       (roster.mode === 'demo' ? 'Соперники — демонстрационный список вымышленных бегунов.' : roster.mode === 'club' ? 'Соперники — участники клуба «Пыльные Гантели».' : 'Соперники загружены из файла «' + roster.file + '».') +
       (g.starsOn ? ' Звёзд бега позади: ' + g.stats.stars + ' из ' + D.STARS.length + ' — в место они не входят.' : '') +
@@ -369,6 +386,7 @@
           lvl = Math.max(lvl, D.clamp(1 - Math.max(D.TRACK_KM[0] - zk, zk - D.TRACK_KM[1], 0) / 0.6, 0, 1));
           A.updateMusic(lvl);
           A.updateCrowd(crowdLevel(g));
+          A.updatePack(packNear(g), zk >= D.TRACK_KM[0] && zk <= D.TRACK_KM[1]);
           stepSound(zk >= D.TRACK_KM[0] && zk <= D.TRACK_KM[1]);
           if (g.finished) { state = 'finishing'; finishDelay = 0; }
           R.render(g, dt, { musicLevel: lvl });
@@ -377,7 +395,7 @@
           // после финиша бегун плавно сбавляет; мир для результата уже зафиксирован
           finishDelay += dt;
           g.speed *= Math.pow(0.25, dt); g.pz += g.speed * dt; g.phase += dt * 6;
-          A.updateMusic(0); A.updateCrowd(1); stepSound(false);
+          A.updateMusic(0); A.updateCrowd(1); A.updatePack(0); stepSound(false);
           R.render(g, dt, { musicLevel: 0 });
           if (finishDelay > 1.4) { updateHUD(true); showFinish(); }
         } else if (state === 'done') {

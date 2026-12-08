@@ -105,6 +105,7 @@
       case 'finish': [523, 659, 784, 1047].forEach((fq, i) => tone(fq, t + i * 0.13, 0.4, 'triangle', 0.25)); break;
       case 'go': tone(880, t, 0.3, 'square', 0.12); break;
       case 'tick': tone(440, t, 0.12, 'square', 0.1); break;
+      case 'walk': tone(392, t, 0.25, 'triangle', 0.18, sfx, 196); tone(262, t + 0.2, 0.45, 'triangle', 0.16, sfx, 131); break;
     }
   };
 
@@ -188,46 +189,140 @@
     }
   };
 
-  // Шаги героя: глухой удар и шорох подошвы (на тартане Лужников — мягче). Дыхание: два шага вдох, два — выдох,
-  // громче с пульсом. Вызывается на каждом шаге из игрового цикла
-  A.step = function (track, hr, n) {
+  // Шаг героя — три слоя, как у настоящей кроссовки: глухой удар пяткой (низкий тон + шум под 300 Гц),
+  // хлопок передней части стопы через 35–60 мс и короткий шорох подошвы по асфальту. Каждый шаг немного другой.
+  // На тартане Лужников — мягче и глуше. walk 0…1 — переход на шаг: удар тише и медленнее, слышно шарканье.
+  // Дыхание: два шага вдох, два — выдох, громче с пульсом; на шаге — тяжёлое и медленное.
+  A.step = function (track, hr, n, walk) {
     if (!live()) return;
+    walk = walk || 0;
     const t = ctx.currentTime + 0.003, side = n % 2, k = Math.max(0, Math.min(1, (hr - 95) / 90));
-    tone(track ? 82 : 100 + side * 9, t, 0.075, 'sine', track ? 0.13 : 0.18, sfx, 46);
-    hiss(t, track ? 0.03 : 0.045, track ? 0.035 : 0.06, track ? 900 : 1800 + side * 250, sfx, 'bandpass');
+    const vary = 0.85 + Math.random() * 0.3, pitch = (track ? 72 : 92) * (side ? 1.08 : 1) * (0.94 + Math.random() * 0.12);
+    const loud = (track ? 0.6 : 1) * (1 - 0.45 * walk) * vary;
+    // пятка
+    tone(pitch, t, 0.09, 'sine', 0.3 * loud, sfx, 40);
+    hiss(t, 0.05, 0.22 * loud, track ? 220 : 320, sfx, 'lowpass');
+    // передняя часть стопы — чуть позже (на шаге — позже и тише)
+    const roll = (walk > 0.5 ? 0.11 : 0.04) + Math.random() * 0.02;
+    hiss(t + roll, 0.03, (track ? 0.05 : 0.11) * loud, track ? 1100 : 1700 + side * 220, sfx, 'bandpass');
+    // шорох подошвы, на шаге — шарканье
+    hiss(t + roll * 0.5, 0.06 + walk * 0.12, (track ? 0.012 : 0.03 + walk * 0.03) * vary, track ? 2600 : 4200, sfx, 'highpass');
     if (side === 0) {
-      const inhale = (n >> 1) % 2 === 0, dur = inhale ? 0.28 : 0.34, vol = 0.012 + 0.045 * k;
+      const inhale = (n >> 1) % 2 === 0, slow = 1 + walk * 0.9;
+      const dur = (inhale ? 0.28 : 0.34) * slow, vol = (0.014 + 0.05 * k) * (1 + walk * 0.8);
       const s = ctx.createBufferSource(); s.buffer = noise; s.playbackRate.value = 0.75 + Math.random() * 0.1;
-      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = inhale ? 1500 : 950; f.Q.value = 0.9;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = inhale ? 1500 : 950 - walk * 200; f.Q.value = 0.9;
       const gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(vol, t + dur * 0.35); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      s.connect(f); f.connect(gn); gn.connect(sfx); s.start(t, Math.random() * 0.1); s.stop(t + dur + 0.02);
+      s.connect(f); f.connect(gn); gn.connect(sfx); s.start(t, Math.random() * 0.1); s.stop(t + Math.min(dur, 0.48) + 0.02);
     }
   };
 
-  // Болельщики: гул всегда, аплодисменты и возгласы «у-у-у!» — гуще там, где больше людей (уровень 0…1)
+  // Шаги группы: соперники рядом — частая россыпь мягких ударов, чем больше людей, тем гуще
+  let packT = 0;
+  A.updatePack = function (n, track) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (!live() || !n) { packT = 0; return; }
+    if (packT < t) packT = t;
+    const rate = Math.min(14, n * 2.9); // шагов в секунду от всех вокруг
+    while (packT < t + 0.15) {
+      const dist = 0.35 + Math.random() * 0.65, vol = (track ? 0.05 : 0.09) * dist / Math.sqrt(Math.max(1, n / 3));
+      tone((track ? 70 : 88) * (0.9 + Math.random() * 0.25), packT, 0.06, 'sine', vol, sfx, 42);
+      hiss(packT + 0.03, 0.025, vol * 0.5, track ? 1000 : 1600 + Math.random() * 600, sfx, 'bandpass');
+      packT += (0.5 + Math.random()) / rate;
+    }
+  };
+
+  // Болельщики. Голоса синтезируются формантами: «у-у-у!», «о-о-о!», короткое «эй!». Вокруг — аплодисменты,
+  // свистки, коровий колокольчик и гудок. Громкость и густота — от уровня 0…1 (где больше людей — громче).
+  const VOWEL = { u: [320, 800, 2500], o: [480, 900, 2600], a: [760, 1250, 2700], e: [520, 1800, 2600] };
+  function voice(t0, dur, f0, vowel, vol, rise) {
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0, t0); o.frequency.linearRampToValueAtTime(f0 * (rise || 1.3), t0 + dur * 0.35); o.frequency.linearRampToValueAtTime(f0 * 1.1, t0 + dur);
+    const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5 + Math.random() * 2; vg.gain.value = f0 * 0.025; vib.connect(vg); vg.connect(o.frequency);
+    const gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(vol, t0 + 0.06);
+    gn.gain.setValueAtTime(vol, t0 + dur * 0.6); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    VOWEL[vowel].forEach((fq, i) => { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fq * (0.9 + Math.random() * 0.2); f.Q.value = [6, 8, 10][i]; o.connect(f); f.connect(gn); });
+    gn.connect(amb); o.start(t0); o.stop(t0 + dur + 0.05); vib.start(t0); vib.stop(t0 + dur + 0.05);
+  }
   function cheer(t0, level) {
-    const n = 2 + Math.floor(Math.random() * 3), vol = 0.02 + 0.03 * level;
+    const n = 3 + Math.floor(Math.random() * (2 + level * 4)), vol = 0.025 + 0.04 * level;
     for (let i = 0; i < n; i++) {
-      const s = t0 + Math.random() * 0.25, dur = 0.45 + Math.random() * 0.6, f0 = 210 + Math.random() * 260;
-      const o = ctx.createOscillator(); o.type = 'sawtooth';
-      o.frequency.setValueAtTime(f0, s); o.frequency.linearRampToValueAtTime(f0 * 1.35, s + dur * 0.35); o.frequency.linearRampToValueAtTime(f0 * 1.12, s + dur);
-      const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5 + Math.random() * 2; vg.gain.value = f0 * 0.025; vib.connect(vg); vg.connect(o.frequency);
-      const gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, s); gn.gain.exponentialRampToValueAtTime(vol, s + 0.08);
-      gn.gain.setValueAtTime(vol, s + dur * 0.6); gn.gain.exponentialRampToValueAtTime(0.0001, s + dur);
-      for (const [fq, q] of [[450, 6], [850, 8], [2600, 10]]) { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fq * (0.9 + Math.random() * 0.2); f.Q.value = q; o.connect(f); f.connect(gn); }
-      gn.connect(amb); o.start(s); o.stop(s + dur + 0.05); vib.start(s); vib.stop(s + dur + 0.05);
+      const female = Math.random() < 0.45, f0 = female ? 300 + Math.random() * 180 : 150 + Math.random() * 110;
+      voice(t0 + Math.random() * 0.3, 0.4 + Math.random() * 0.7, f0, ['u', 'o', 'e', 'a'][Math.floor(Math.random() * 4)], vol, 1.2 + Math.random() * 0.3);
     }
   }
+  // волна аплодисментов: десятки хлопков за ~1,5 с
+  function applause(t0, level, len) {
+    const n = Math.floor((20 + 60 * level) * len);
+    for (let i = 0; i < n; i++) hiss(t0 + Math.random() * len, 0.01 + Math.random() * 0.02, (0.05 + 0.08 * Math.random()) * (0.5 + level), 900 + Math.random() * 1800, amb, 'bandpass');
+  }
+  function whistle(t0, level) {
+    const f0 = 2300 + Math.random() * 700, dur = 0.25 + Math.random() * 0.35;
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t0);
+    const tr = ctx.createOscillator(), tg = ctx.createGain(); tr.frequency.value = 28 + Math.random() * 12; tg.gain.value = 90; tr.connect(tg); tg.connect(o.frequency);
+    const gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.03 + 0.03 * level, t0 + 0.02); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(gn); gn.connect(amb); o.start(t0); o.stop(t0 + dur + 0.02); tr.start(t0); tr.stop(t0 + dur + 0.02);
+  }
+  function cowbell(t0, level) {
+    for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) {
+      const s = t0 + i * (0.16 + Math.random() * 0.04);
+      for (const fq of [562, 845]) tone(fq, s, 0.2, 'square', 0.012 + 0.012 * level, amb);
+    }
+  }
+  function horn(t0, level) {
+    const dur = 0.5 + Math.random() * 0.5, f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800; f.connect(amb);
+    for (const fq of [233, 466]) {
+      const o = ctx.createOscillator(), gn = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = fq * (0.99 + Math.random() * 0.02);
+      gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.02 + 0.02 * level, t0 + 0.05); gn.gain.setValueAtTime(0.02 + 0.02 * level, t0 + dur - 0.08); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(gn); gn.connect(f); o.start(t0); o.stop(t0 + dur + 0.02);
+    }
+  }
+  // кричалка «Да-вай! Да-вай!»: группа голосов в унисон, под хлопки в такт
+  function chant(t0, level) {
+    const beat = 0.34, voices = 5 + Math.floor(level * 6);
+    for (let rep = 0; rep < 2; rep++) {
+      const b0 = t0 + rep * beat * 2.2;
+      for (let v = 0; v < voices; v++) {
+        const f0 = (v % 2 ? 175 : 290) * (0.94 + Math.random() * 0.12), d = Math.random() * 0.03;
+        voice(b0 + d, beat * 0.55, f0, 'a', 0.02 + 0.02 * level, 1.05);
+        voice(b0 + beat + d, beat * 0.9, f0 * 1.12, 'a', 0.024 + 0.024 * level, 1.15);
+      }
+      for (const off of [0, beat]) for (let c = 0; c < voices; c++) hiss(b0 + off + Math.random() * 0.02, 0.02, 0.07 + 0.05 * level, 1300 + Math.random() * 600, amb, 'bandpass');
+    }
+  }
+  // разовые реакции: «дай пять», обгон звезды, снова бегом — радостный возглас и аплодисменты
+  A.cheer = function (level) {
+    if (!live()) return;
+    const t = ctx.currentTime + 0.02;
+    cheer(t, level); applause(t, level, 1.3);
+    if (Math.random() < 0.5) whistle(t + 0.2, level);
+  };
+  // столкновение: болельщики сочувственно ахают
+  A.groan = function (level) {
+    if (!live() || level < 0.2) return;
+    const t = ctx.currentTime + 0.05;
+    for (let i = 0, n = 3 + Math.floor(level * 4); i < n; i++) {
+      const f0 = (i % 2 ? 160 : 270) * (0.9 + Math.random() * 0.2);
+      voice(t + Math.random() * 0.1, 0.6 + Math.random() * 0.3, f0 * 1.25, 'o', 0.018 + 0.02 * level, 0.72);
+    }
+  };
+  let chantT = 0;
   A.updateCrowd = function (level) {
     if (!ctx) return;
     const t = ctx.currentTime;
-    bedGain.gain.setTargetAtTime(live() ? 0.05 + level * 0.13 : 0, t, 0.5);
+    bedGain.gain.setTargetAtTime(live() ? 0.08 + level * 0.26 : 0, t, 0.5);
     if (!live() || level < 0.02) { ambT = 0; return; }
     if (ambT < t) ambT = t;
     const dt = 1 / 50;
     while (ambT < t + 0.15) {
-      if (Math.random() < level * 0.85) hiss(ambT + Math.random() * dt, 0.008 + Math.random() * 0.018, 0.04 + 0.07 * Math.random() * level, 800 + Math.random() * 1900, amb, 'bandpass');
-      if (Math.random() < level * dt * 0.4) cheer(ambT, level);
+      // непрерывные хлопки, возгласы, изредка свисток, колокольчик, гудок и кричалка
+      if (Math.random() < level * 0.95) hiss(ambT + Math.random() * dt, 0.008 + Math.random() * 0.018, 0.05 + 0.09 * Math.random() * level, 800 + Math.random() * 1900, amb, 'bandpass');
+      if (Math.random() < level * dt * 0.7) cheer(ambT, level);
+      if (Math.random() < level * dt * 0.12) whistle(ambT, level);
+      if (Math.random() < level * dt * 0.08) cowbell(ambT, level);
+      if (Math.random() < level * level * dt * 0.05) horn(ambT, level);
+      if (level > 0.45 && ambT > chantT && Math.random() < level * dt * 0.1) { chant(ambT, level); chantT = ambT + 5; }
       ambT += dt;
     }
   };
