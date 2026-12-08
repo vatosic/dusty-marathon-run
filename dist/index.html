@@ -115,17 +115,97 @@ body.playing:not(.touch) #keys { display: flex; }
 /* ---------- экраны ---------- */
 .screen { position: fixed; inset: 0; z-index: 10; display: none; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: calc(env(safe-area-inset-top, 0px) + 18px) 18px calc(env(safe-area-inset-bottom, 0px) + 18px); }
 .screen.show { display: block; }
-#start { background: var(--screen); }
-.start-wrap { max-width: 520px; margin: 0 auto; display: grid; gap: 12px; }
-.title { font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(30px, 9.5vw, 54px); line-height: 0.92; letter-spacing: -0.03em; margin: 4px 0 0; text-transform: uppercase; }
-.title .l2 { color: var(--lime); display: block; }
-.club { font-size: 14px; color: var(--muted); margin: 0; }
-.hero { position: relative; height: min(30vh, 270px); border-radius: 22px; overflow: hidden; background:
-  linear-gradient(180deg, rgba(255,255,255,0.10) 0 58%, rgba(30,11,46,0.5) 58% 100%); }
-.hero::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 42%; background: linear-gradient(90deg, transparent 0 33%, rgba(200,255,26,0.5) 33% 34%, transparent 34% 66%, rgba(200,255,26,0.5) 66% 67%, transparent 67%); }
-.hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.hero .km { position: absolute; left: 14px; bottom: 10px; font-family: var(--display); font-weight: 800; font-size: 13px; color: var(--lime); }
-.goal { font-size: 16px; line-height: 1.45; margin: 0; max-width: 60ch; }
+/* ---------- заставка: космос на один экран, без прокрутки ---------- */
+#start { padding: 0; overflow: hidden; background: #0d0420; touch-action: manipulation; }
+#start .cosmos { position: absolute; inset: 0; overflow: hidden; background:
+  radial-gradient(120% 80% at 50% 115%, #3a0f5e 0%, rgba(58,15,94,0) 60%),
+  radial-gradient(90% 60% at 50% -10%, #2a0b52 0%, rgba(42,11,82,0) 70%), #0d0420; }
+#start .neb { position: absolute; width: 90vmax; height: 90vmax; border-radius: 50%; filter: blur(60px); opacity: 0.55; mix-blend-mode: screen; animation: neb 22s ease-in-out infinite alternate; }
+#start .n1 { left: -35vmax; top: -30vmax; background: radial-gradient(circle, var(--pink) 0%, rgba(255,46,147,0) 62%); }
+#start .n2 { right: -40vmax; top: 10vh; background: radial-gradient(circle, var(--violet) 0%, rgba(108,43,217,0) 62%); animation-duration: 27s; animation-delay: -8s; }
+#start .n3 { left: -10vmax; bottom: -55vmax; background: radial-gradient(circle, rgba(200,255,26,0.7) 0%, rgba(200,255,26,0) 55%); opacity: 0.32; animation-duration: 31s; animation-delay: -15s; }
+@keyframes neb { 0% { transform: translate(0, 0) scale(1) rotate(0deg); } 50% { transform: translate(8vmax, 6vmax) scale(1.18) rotate(40deg); } 100% { transform: translate(-6vmax, 10vmax) scale(0.92) rotate(-30deg); } }
+/* неподвижная звёздная пыль под варп-звёздами */
+#start .dust { position: absolute; inset: -50%; background-image:
+  radial-gradient(1.5px 1.5px at 20px 30px, #fff, transparent), radial-gradient(1px 1px at 90px 120px, #ffd1ea, transparent),
+  radial-gradient(1.2px 1.2px at 160px 60px, #e9ffb0, transparent), radial-gradient(1px 1px at 230px 170px, #fff, transparent),
+  radial-gradient(1.5px 1.5px at 60px 210px, #d6c4ff, transparent); background-size: 260px 240px; opacity: 0.7; animation: drift 90s linear infinite; }
+#start .d2 { background-size: 410px 380px; opacity: 0.45; animation-duration: 140s; animation-direction: reverse; }
+@keyframes drift { to { transform: rotate(360deg); } }
+#heroCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.intro { position: relative; height: 100%; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; text-align: center;
+  padding: calc(env(safe-area-inset-top, 0px) + clamp(12px, 3vh, 28px)) 16px calc(env(safe-area-inset-bottom, 0px) + clamp(10px, 2.4vh, 22px)); pointer-events: none; }
+.intro > * { pointer-events: auto; }
+.intro-mid { pointer-events: none; }
+/* название: буквы DUSTY прыгают по очереди, переливаются цветами клуба, изредка «глючат» */
+.title { font-family: var(--dirt); font-weight: 400; font-synthesis: none; margin: 0; line-height: 0.86; text-transform: uppercase; }
+.title .t1 { display: flex; justify-content: center; font-size: clamp(64px, min(23vw, 15vh), 150px); letter-spacing: 0.01em; }
+.title .t1 i { font-style: normal; display: inline-block; background: linear-gradient(100deg, var(--pink) 0%, #ff8ad0 25%, var(--lime) 50%, #a78bff 75%, var(--pink) 100%); background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(255,46,147,0.55)) drop-shadow(0 4px 0 rgba(13,4,32,0.9));
+  animation: hop 2.4s cubic-bezier(.3,1.6,.5,1) infinite, shine 6s linear infinite, glitch 7s steps(1) infinite; animation-delay: calc(var(--i) * 0.12s), calc(var(--i) * -0.4s), calc(var(--i) * 0.6s); }
+@keyframes hop { 0%, 55%, 100% { transform: translateY(0) rotate(0deg) scale(1); } 20% { transform: translateY(-0.16em) rotate(-6deg) scale(1.08, 0.94); } 38% { transform: translateY(0.03em) rotate(3deg) scale(0.96, 1.05); } }
+@keyframes shine { to { background-position: 300% 0; } }
+@keyframes glitch { 0%, 92%, 100% { text-shadow: none; transform: none; } 93% { transform: translate(3px, -2px) skewX(-12deg); } 95% { transform: translate(-4px, 1px) skewX(10deg); } 97% { transform: translate(2px, 0); } }
+.title .l2 { display: inline-block; margin-top: 0.18em; font-family: var(--display); font-weight: 900; font-size: clamp(20px, min(7.4vw, 4.6vh), 46px); letter-spacing: 0.16em; color: var(--ink);
+  background: var(--lime); padding: 0.12em 0.5em 0.1em 0.66em; transform: skewX(-12deg) rotate(-2deg); box-shadow: 0 0 0 3px var(--ink), 0 0 26px rgba(200,255,26,0.7); animation: wobble 3.2s ease-in-out infinite; }
+@keyframes wobble { 0%, 100% { transform: skewX(-12deg) rotate(-2deg); } 50% { transform: skewX(-12deg) rotate(1.5deg) scale(1.04); } }
+.club { margin: clamp(6px, 1.4vh, 12px) auto 0; font-size: clamp(11.5px, 3.2vw, 14px); color: rgba(255,247,251,0.82); max-width: 34ch; text-wrap: balance; text-shadow: 0 1px 6px rgba(13,4,32,0.9); }
+/* кнопка «Старт»: пульсирует, вокруг крутятся пунктирные орбиты */
+.intro-bottom { display: grid; justify-items: center; gap: clamp(8px, 1.6vh, 14px); }
+.launch { position: relative; display: grid; place-items: center; width: clamp(150px, min(46vw, 24vh), 210px); aspect-ratio: 1; }
+.launch .orbit { position: absolute; inset: 0; border-radius: 50%; border: 2px dashed rgba(200,255,26,0.7); animation: spin 9s linear infinite; }
+.launch .o2 { inset: 10%; border: 2px dotted rgba(255,46,147,0.85); animation-duration: 5s; animation-direction: reverse; }
+.launch .orbit::after { content: ""; position: absolute; top: -6px; left: 50%; width: 11px; height: 11px; margin-left: -5px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 14px var(--lime); }
+.launch .o2::after { background: var(--pink); box-shadow: 0 0 14px var(--pink); top: auto; bottom: -6px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.btn-start { position: relative; width: 74%; aspect-ratio: 1; border: 0; border-radius: 50%; color: var(--ink); cursor: pointer;
+  background: radial-gradient(circle at 35% 30%, #f4ffb8 0%, var(--lime) 38%, #8fbf00 100%);
+  box-shadow: 0 0 0 4px var(--ink), 0 0 0 7px var(--pink), 0 0 40px 6px rgba(200,255,26,0.6), 0 0 90px 10px rgba(255,46,147,0.45);
+  animation: pulse 1.6s ease-in-out infinite; }
+.btn-start span { font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(26px, min(8vw, 4.6vh), 38px); text-transform: uppercase; letter-spacing: 0.02em; display: block; transform: rotate(-6deg); }
+.btn-start::before { content: ""; position: absolute; inset: -14%; border-radius: 50%; border: 3px solid rgba(200,255,26,0.8); animation: ping 1.6s ease-out infinite; }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@keyframes ping { 0% { transform: scale(0.8); opacity: 0.9; } 100% { transform: scale(1.35); opacity: 0; } }
+.btn-start:active { animation: none; transform: scale(0.94); }
+.btn-start:focus-visible { outline: 4px solid #fff; outline-offset: 6px; }
+.intro-links { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.intro-links .btn-sec { white-space: nowrap; min-height: 44px; padding: 8px 14px; font-size: 14px; border-color: rgba(255,255,255,0.45); background: rgba(13,4,32,0.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.intro-links .btn-sec svg { width: 18px; height: 18px; }
+.intro .note:empty { display: none; }
+/* шторки «Как играть» и «Соперники» — внутри можно листать, сам экран не листается */
+.sheet { position: absolute; inset: 0; z-index: 3; display: grid; place-items: end center; background: rgba(13,4,32,0.6); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.sheet[hidden] { display: none; }
+.sheet-card { width: min(560px, 100%); max-height: 86%; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; text-align: left; display: grid; gap: 12px;
+  background: linear-gradient(160deg, #2b0d4a, #1a0733); border-top: 3px solid var(--pink); border-radius: 22px 22px 0 0;
+  padding: 20px 18px calc(env(safe-area-inset-bottom, 0px) + 18px); animation: up .28s ease-out; }
+.sheet-card h2 { margin: 0; font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(26px, 7vw, 34px); color: var(--lime); }
+.sheet-close { justify-self: start; }
+@keyframes up { from { transform: translateY(30px); opacity: 0; } }
+.goal { font-size: 15px; line-height: 1.45; margin: 0; max-width: 60ch; }
+/* низкий экран: кнопки в одну строку, всё компактнее */
+@media (max-height: 700px) {
+  .intro-links { gap: 6px; }
+  .intro-links .btn-sec { min-height: 40px; padding: 6px 10px; font-size: 12.5px; gap: 5px; }
+  .launch { width: clamp(110px, min(40vw, 21vh), 160px); }
+  .intro-links .btn-sec svg { width: 15px; height: 15px; }
+  .intro-links .mode-tag { font-size: 10.5px; padding: 1px 5px; }
+  .club { display: none; }
+}
+/* горизонтально: название слева, планета посередине, «Старт» справа */
+@media (orientation: landscape) and (min-aspect-ratio: 4/3) {
+  .intro { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: 1fr; align-items: center; column-gap: 8px;
+    padding-left: calc(env(safe-area-inset-left, 0px) + 16px); padding-right: calc(env(safe-area-inset-right, 0px) + 16px); }
+  .intro-top { grid-column: 1; grid-row: 1; }
+  .intro-mid { grid-column: 2; grid-row: 1; align-self: stretch; justify-self: stretch; }
+  .intro-bottom { grid-column: 3; grid-row: 1; }
+  .title .t1 { font-size: clamp(44px, min(8vw, 17vh), 96px); }
+  .title .l2 { font-size: clamp(14px, min(2.6vw, 5vh), 28px); }
+  .launch { width: clamp(110px, 36vh, 170px); }
+  .intro-links { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #start .neb, #start .dust, .title .t1 i, .title .l2, .launch .orbit, .btn-start, .btn-start::before { animation: none !important; }
+}
 .how { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 14px; line-height: 1.35; margin: 0; }
 .how dt { font-weight: 700; color: var(--lime); white-space: nowrap; }
 .how dd { margin: 0; color: var(--fg); }
@@ -240,28 +320,50 @@ details.part[open] summary::after { content: " ▴"; }
 <div id="countdown"></div>
 
 <section class="screen show" id="start" aria-labelledby="gameTitle">
-  <div class="start-wrap">
-    <div>
-      <h1 class="title" id="gameTitle">Dusty<span class="l2">Marathon Run</span></h1>
-      <p class="club">Пыльные Гантели — Dusty Dumbbells Anonymous Running Club, est. 2019</p>
+  <!-- космос: туманность и звёзды — CSS, планета с героем и варп — 3D на #heroCanvas поверх -->
+  <div class="cosmos" aria-hidden="true"><i class="neb n1"></i><i class="neb n2"></i><i class="neb n3"></i><i class="dust d1"></i><i class="dust d2"></i></div>
+  <canvas id="heroCanvas" aria-label="Бегун клуба в розовой майке бежит по маленькой планете-Москве, вокруг летают гели, вода и гантели"></canvas>
+  <div class="intro">
+    <header class="intro-top">
+      <h1 class="title" id="gameTitle" aria-label="Dusty Marathon Run">
+        <span class="t1" aria-hidden="true"><i style="--i:0">D</i><i style="--i:1">U</i><i style="--i:2">S</i><i style="--i:3">T</i><i style="--i:4">Y</i></span>
+        <span class="l2" aria-hidden="true">Marathon Run</span>
+      </h1>
+      <p class="club">Пыльные Гантели · est. 2019 · 42,195 км от Краснопресненской до Кремля</p>
+    </header>
+    <div class="intro-mid" aria-hidden="true"></div>
+    <footer class="intro-bottom">
+      <div class="launch">
+        <i class="orbit o1"></i><i class="orbit o2"></i>
+        <button class="btn-start" id="btnStart"><span>Старт</span></button>
+      </div>
+      <div class="intro-links">
+        <button class="btn-sec" id="btnSoundStart" aria-pressed="false"></button>
+        <button class="btn-sec" type="button" data-sheet="howSheet">Как играть</button>
+        <button class="btn-sec" type="button" data-sheet="partSheet" id="partSummary">Соперники</button>
+      </div>
+      <p class="note" id="gfxNote"></p>
+    </footer>
+  </div>
+  <div class="sheet" id="howSheet" role="dialog" aria-modal="true" aria-labelledby="howTitle" hidden>
+    <div class="sheet-card">
+      <h2 id="howTitle">Как играть</h2>
+      <p class="goal">Пробеги марафон по московским набережным — от Краснопресненской до Кремля. Обгоняй своих, вовремя ешь гели и пей воду, и финишируй с лучшим временем.</p>
+      <dl class="how">
+        <dt>Полосы</dt><dd>кнопки ◀ ▶, свайп или стрелки</dd>
+        <dt>Прыжок</dt><dd>тап в любом месте экрана, клик или пробел — через лужи, фан-барьеры и собак. Волонтёра, фотографа и самокатчика — только обежать</dd>
+        <dt>Каденс</dt><dd>от 160 до 200 кнопками + и −: чем выше, тем быстрее. До 200 — только когда есть и гель, и питьё, и еда</dd>
+        <dt>Запасы</dt><dd>гель действует 20 с, питьё 25 с, еда 30 с, за 5 с до конца — предупреждение. Кончился гель или питьё — переходишь на шаг, пока не подберёшь. Без еды — каденс −10</dd>
+        <dt>Бустеры</dt><dd>кофеин, магний, пуэр — 5 с на каденсе 210</dd>
+        <dt>Столкновения</dt><dd>лужа сбивает каденс на 20, остальное — на 50, почти до шага; через 3 с темп вернётся</dd>
+        <dt>Время</dt><dd>секунда игры — минута марафона; быстрее 2:00:00 не пробежать</dd>
+      </dl>
+      <button class="btn-sec sheet-close" type="button" data-close>Понятно</button>
     </div>
-    <div class="hero"><canvas id="heroCanvas" aria-label="Бегун клуба в розовой майке, вид со спины"></canvas><span class="km">42,195 км</span></div>
-    <p class="goal">Пробеги марафон по московским набережным — от Краснопресненской до Кремля. Обгоняй своих, вовремя ешь гели и пей воду, и финишируй с лучшим временем.</p>
-    <dl class="how">
-      <dt>Полосы</dt><dd>кнопки ◀ ▶, свайп или стрелки</dd>
-      <dt>Прыжок</dt><dd>тап в любом месте экрана, клик или пробел — через лужи, фан-барьеры и собак. Волонтёра, фотографа и самокатчика — только обежать</dd>
-      <dt>Каденс</dt><dd>от 160 до 200 кнопками + и −: чем выше, тем быстрее. До 200 — только когда есть и гель, и питьё, и еда</dd>
-      <dt>Запасы</dt><dd>гель действует 20 с, питьё 25 с, еда 30 с. Пустой запас — каденс −10, за 5 с до конца будет предупреждение. Бустеры — кофеин, магний, пуэр — 5 с на каденсе 210</dd>
-      <dt>Столкновения</dt><dd>лужа сбивает каденс на 10, остальное — на 50, почти до шага; через 3 с темп вернётся</dd>
-      <dt>Время</dt><dd>секунда игры — минута марафона; быстрее 2:00:00 не пробежать</dd>
-    </dl>
-    <p class="note" id="gfxNote"></p>
-    <div class="actions">
-      <button class="btn-main" id="btnStart">На старт</button>
-      <button class="btn-sec" id="btnSoundStart" aria-pressed="false"></button>
-    </div>
-    <details class="part" id="partBox">
-      <summary id="partSummary">Соперники</summary>
+  </div>
+  <div class="sheet" id="partSheet" role="dialog" aria-modal="true" aria-labelledby="partTitle" hidden>
+    <div class="sheet-card part">
+      <h2 id="partTitle">Соперники</h2>
       <p id="partStatus"></p>
       <p>Можно загрузить свою выгрузку посещений с сайта Дасти (CSV или JSON). В игру попадут 100 участников клуба «Пыльные Гантели» с наибольшим числом посещённых лонгов. Файл остаётся в браузере: сохраняются только ID, имя и число посещений.</p>
       <p>Подходит одна из структур: <code>id, name, club, long_runs_attended</code> или записи посещений <code>user_id, name, club, event_id, attended</code>.</p>
@@ -273,7 +375,8 @@ details.part[open] summary::after { content: " ▴"; }
       </div>
       <p id="partError" class="err" role="alert"></p>
       <ol id="partList"></ol>
-    </details>
+      <button class="btn-sec sheet-close" type="button" data-close>Готово</button>
+    </div>
   </div>
 </section>
 
@@ -2835,19 +2938,43 @@ details.part[open] summary::after { content: " ▴"; }
     }
   }
 
-  /* ---------- превью героя для стартового экрана ---------- */
+  /* ---------- заставка без WebGL: планета-Москва, герой бежит по ней, ништяки на орбитах ---------- */
   R.drawHero = function (canvas, t) {
     const c = canvas.getContext('2d'); if (!c) return;
     const d = Math.min(G.devicePixelRatio || 1, 2);
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (canvas.width !== Math.round(w * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
+    if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
     c.setTransform(d, 0, 0, d, 0, 0);
     c.clearRect(0, 0, w, h);
-    const s = h / 2.05;
-    c.save(); c.translate(w / 2, h * 0.97); c.scale(s, s);
-    c.fillStyle = 'rgba(30,11,46,0.25)'; ell(c, 0, 0, 0.42, 0.08); c.fill();
+    const m = reduced ? 0 : 1;
+    // планета — в свободной середине экрана (.intro-mid), между названием и кнопкой «Старт»
+    const mid = document.querySelector('.intro-mid'), rc = mid && mid.getBoundingClientRect();
+    const box = rc && rc.height > 40 && rc.width > 40 ? rc : { left: 0, top: h * 0.3, width: w, height: h * 0.4 };
+    const R0 = Math.min(box.width * 0.24, box.height * 0.22), cx = box.left + box.width / 2, cy = box.top + box.height / 2 + R0 * 0.3;
+    // свечение атмосферы
+    const gl = c.createRadialGradient(cx, cy, R0 * 0.9, cx, cy, R0 * 1.5); gl.addColorStop(0, 'rgba(255,46,147,0.55)'); gl.addColorStop(1, 'rgba(255,46,147,0)');
+    c.fillStyle = gl; c.beginPath(); c.arc(cx, cy, R0 * 1.5, 0, 7); c.fill();
+    // планета: суша, вращающаяся река
+    c.save(); c.beginPath(); c.arc(cx, cy, R0, 0, 7); c.clip();
+    c.fillStyle = '#5f9a5a'; c.fillRect(cx - R0, cy - R0, R0 * 2, R0 * 2);
+    c.strokeStyle = '#3f8fc0'; c.lineWidth = R0 * 0.16; c.beginPath();
+    for (let i = 0; i <= 40; i++) { const u = i / 40, x = cx - R0 + u * R0 * 2, y = cy + R0 * 0.35 * Math.sin(u * 7 + t * 0.6 * m); i ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.stroke();
+    const sh = c.createRadialGradient(cx - R0 * 0.4, cy - R0 * 0.5, R0 * 0.2, cx, cy, R0); sh.addColorStop(0, 'rgba(255,255,255,0.15)'); sh.addColorStop(1, 'rgba(13,4,32,0.55)');
+    c.fillStyle = sh; c.fillRect(cx - R0, cy - R0, R0 * 2, R0 * 2);
+    c.restore();
+    // ништяки на орбите (эллипс)
+    const items = ['#e8365a', '#3fb7ff', '#ffd23f', '#c07a3a', LIME, VIOLET];
+    items.forEach((col, i) => {
+      const a = t * 0.6 * m + i * (Math.PI * 2 / items.length), x = cx + Math.cos(a) * R0 * 2.1, y = cy - R0 * 0.3 + Math.sin(a) * R0 * 0.55;
+      c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 16; c.beginPath(); c.arc(x, y, R0 * 0.09, 0, 7); c.fill(); c.shadowBlur = 0;
+    });
+    // герой на макушке
+    const s = R0 * 0.62;
+    c.save(); c.translate(cx, cy - R0 + 2); c.scale(s, s);
+    c.fillStyle = 'rgba(13,4,32,0.35)'; ell(c, 0, 0, 0.42, 0.08); c.fill();
     if (!shirtTex) shirtTex = R.makeShirt(440);
-    runnerBack(c, { skin: '#e9b892', hair: '#3a2a20', shirt: PINK, shorts: '#141418', shoes: '#f4f4f4' }, reduced ? 0.6 : t * 5.6, shirtTex);
+    runnerBack(c, { skin: '#e9b892', hair: '#3a2a20', shirt: PINK, shorts: '#141418', shoes: '#f4f4f4' }, reduced ? 0.6 : t * 6, shirtTex);
     c.restore();
   };
   R.refreshShirt = function () { shirtTex = R.makeShirt(440); };
@@ -5140,30 +5267,198 @@ details.part[open] summary::after { content: " ▴"; }
     }
   }
 
-  /* ---------- герой на стартовом экране ---------- */
+  /* ---------- заставка: космос ----------
+     Маленькая планета-Москва (река, Кремль, Сити, Лужники) крутится под ногами героя, вокруг летают ништяки и гантели,
+     пояс с надписью «42,195 км», варп-звёзды в цветах клуба, кометы. Холст прозрачный: туманность — CSS за ним. */
   let hero = null;
-  R.drawHero = function (canvas, t) {
-    if (!hero) {
-      const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-      const s = new THREE.Scene();
-      s.add(new THREE.HemisphereLight('#fff0fa', '#5a2a6a', 0.55));
-      const dl = new THREE.DirectionalLight('#ffffff', 0.85); dl.position.set(4, 4, 3); s.add(dl);
-      const rim = new THREE.DirectionalLight('#c8ff1a', 0.5); rim.position.set(-3, 2, -2); s.add(rim);
-      const rig = D.Chars.buildRig({ skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#121216', shoes: '#f4f4f4', cap: PINK, stripe: '#2a2a30' }, { shirtTex: D.Tex.shirt() });
-      s.add(rig.root);
-      const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 24).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#1e0b2e', transparent: true, opacity: 0.3 }));
-      shadow.position.y = 0.005; s.add(shadow);
-      const c = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-      hero = { r, s, rig, c };
+  function planetTexture() {
+    const w = 1024, h = 512, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'), r = D.rng(42195);
+    x.fillStyle = '#5f9a5a'; x.fillRect(0, 0, w, h);
+    // кварталы — пятна застройки разных цветов
+    for (let i = 0; i < 900; i++) {
+      const px = r() * w, py = h * (0.12 + r() * 0.76), s2 = 6 + r() * 16;
+      x.fillStyle = ['#d8c3a0', '#e3d2b4', '#b5523b', '#c9b08f', '#a9b6c0', '#ecc7b0', '#7f9f70'][Math.floor(r() * 7)];
+      x.fillRect(px, py, s2, s2 * (0.6 + r() * 0.8));
     }
-    const w = canvas.clientWidth, h = canvas.clientHeight;
+    // Москва-река петляет вокруг планеты
+    x.strokeStyle = '#3f8fc0'; x.lineWidth = 34; x.lineCap = 'round'; x.beginPath();
+    for (let i = 0; i <= 64; i++) { const u = i / 64, px = u * w, py = h * (0.5 + 0.16 * Math.sin(u * PI * 6) + 0.06 * Math.sin(u * PI * 14)); i ? x.lineTo(px, py) : x.moveTo(px, py); }
+    x.stroke();
+    x.strokeStyle = 'rgba(255,255,255,0.35)'; x.lineWidth = 3; x.stroke();
+    // гранитные набережные
+    x.strokeStyle = '#b8aea4'; x.lineWidth = 46; x.globalCompositeOperation = 'destination-over'; x.stroke(); x.globalCompositeOperation = 'source-over';
+    // полярные шапки — розовый и салатовый (цвета клуба)
+    const cap = (y0, col) => { const g = x.createLinearGradient(0, y0 ? h : 0, 0, y0 ? h * 0.86 : h * 0.14); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, y0 ? h * 0.86 : 0, w, h * 0.14); };
+    cap(0, '#ff2e93'); cap(1, '#c8ff1a');
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  }
+  function beltTexture() {
+    const w = 2048, h = 96, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, w, h);
+    x.font = '800 54px "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif'; x.textBaseline = 'middle';
+    const words = ['42,195 КМ', '★', 'КРАСНОПРЕСНЕНСКАЯ → КРЕМЛЬ', '★', 'ПЫЛЬНЫЕ ГАНТЕЛИ', '★', 'DUSTY DUMBBELLS', '★'];
+    let px = 20, i = 0;
+    while (px < w - 40) { const s2 = words[i % words.length]; x.fillStyle = s2 === '★' ? PINK : i % 4 === 0 ? LIME : '#ffffff'; x.fillText(s2, px, h / 2); px += x.measureText(s2).width + 30; i++; }
+    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+  }
+  function dumbbell(col) {
+    const g = new THREE.Group(), m = std(col, { roughness: 0.35, metalness: 0.4 }), bar = std('#d9d9de', { metalness: 0.8, roughness: 0.25 });
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 10).rotateZ(PI / 2), bar));
+    for (const sx of [-1, 1]) { const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 8).rotateZ(PI / 2), m); p2.position.x = sx * 0.24; g.add(p2); const p3 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 8).rotateZ(PI / 2), m); p3.position.x = sx * 0.17; g.add(p3); }
+    return g;
+  }
+  function onSphere(obj, R0, lat, lon, lift) {
+    const v = new THREE.Vector3(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon));
+    obj.position.copy(v).multiplyScalar(R0 + (lift || 0));
+    obj.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v);
+    return obj;
+  }
+  function buildIntro(canvas) {
+    const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const s = new THREE.Scene();
+    s.add(new THREE.HemisphereLight('#ffe6f6', '#2a1250', 0.75));
+    const key = new THREE.DirectionalLight('#ffffff', 0.95); key.position.set(4, 5, 6); s.add(key);
+    const rimL = new THREE.DirectionalLight(LIME, 0.8); rimL.position.set(-5, 2, -4); s.add(rimL);
+    const rimP = new THREE.DirectionalLight(PINK, 0.9); rimP.position.set(5, -1, -5); s.add(rimP);
+    const RP = 1.6;
+    const world = new THREE.Group(); s.add(world);
+    // планета
+    const planet = new THREE.Group(); world.add(planet);
+    planet.add(new THREE.Mesh(new THREE.SphereGeometry(RP, 48, 32), new THREE.MeshStandardMaterial({ map: planetTexture(), roughness: 0.85 })));
+    // ориентиры на поверхности — крутятся вместе с планетой
+    const red = std('#b8402f'), green = std('#2f6a46'), white = std('#f4f1ea'), glass = std('#7aa3c6', { metalness: 0.5, roughness: 0.2 });
+    const tower = () => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12).translate(0, 0.15, 0), red); const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 4).rotateY(PI / 4).translate(0, 0.41, 0), green); const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), new THREE.MeshBasicMaterial({ color: '#ff3b2e' })); st.position.y = 0.55; g.add(b, c2, st); return g; };
+    planet.add(onSphere(tower(), RP, 0.15, 0.3), onSphere(tower(), RP, 0.05, 0.45), onSphere(tower(), RP, 0.24, 0.42));
+    const wall = onSphere(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.05).translate(0, 0.05, 0), red), RP, 0.15, 0.38); planet.add(wall);
+    const city = new THREE.Group(); [[0, 0.7], [0.12, 0.9], [-0.1, 0.55], [0.06, 1.05], [-0.04, 0.8]].forEach(([ox, hh], i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, hh, 0.08).translate(ox, hh / 2, (i % 2) * 0.08), glass); city.add(m); });
+    planet.add(onSphere(city, RP, -0.1, 2.3));
+    const bowl = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 8, 24).rotateX(PI / 2).translate(0, 0.05, 0), white); planet.add(onSphere(bowl, RP, 0.3, 4.1));
+    const hhs = new THREE.Group(); hhs.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.22).translate(0, 0.09, 0), white)); const dm = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 8, 0, PI * 2, 0, PI / 2).translate(0, 0.18, 0), std('#e0b23c', { metalness: 0.6, roughness: 0.3 })); hhs.add(dm); planet.add(onSphere(hhs, RP, -0.25, 5.2));
+    const tr = D.rng(7);
+    for (let i = 0; i < 70; i++) { const t2 = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 6).translate(0, 0.08, 0), std(tr() < 0.5 ? '#3f7a3a' : '#5c9c54')); planet.add(onSphere(t2, RP, (tr() - 0.5) * 2.6, tr() * PI * 2)); }
+    // атмосфера: розовое свечение по краю
+    const atm = new THREE.Mesh(new THREE.SphereGeometry(RP * 1.12, 48, 32), new THREE.ShaderMaterial({
+      uniforms: { c1: { value: new THREE.Color(PINK) }, c2: { value: new THREE.Color(VIOLET) } },
+      vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 c1; uniform vec3 c2; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 3.0); gl_FragColor = vec4(mix(c2, c1, f), f * 0.95); }',
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide }));
+    world.add(atm);
+    // пояс с надписью вокруг планеты
+    const beltTex = beltTexture(); beltTex.repeat.set(2, 1);
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(RP * 1.55, RP * 1.55, 0.26, 96, 1, true), new THREE.MeshBasicMaterial({ map: beltTex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    const beltPivot = new THREE.Group(); beltPivot.rotation.set(0.38, 0, -0.32); beltPivot.add(belt); world.add(beltPivot);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(RP * 1.55, 0.012, 6, 128).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: LIME })); ring.position.y = 0.15; beltPivot.add(ring);
+    const ring2 = ring.clone(); ring2.position.y = -0.15; beltPivot.add(ring2);
+    // герой бежит по макушке планеты
+    const rig = D.Chars.buildRig({ skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#121216', shoes: '#f4f4f4', cap: PINK, stripe: '#2a2a30' }, { shirtTex: D.Tex.shirt() });
+    rig.root.scale.setScalar(0.62); rig.root.position.y = RP - 0.02; world.add(rig.root);
+    // ништяки и гантели на орбитах
+    const orbiters = [];
+    const glowTex = D.Tex.radial('rgba(255,255,255,0.9)', 'rgba(255,255,255,0)');
+    const addOrb = (obj, col, rad, tilt, speed, ph, scale) => {
+      const pivot = new THREE.Group(); pivot.rotation.set(tilt[0], tilt[1], tilt[2]); world.add(pivot);
+      const holder = new THREE.Group(); pivot.add(holder);
+      obj.scale.setScalar(scale || 1); holder.add(obj);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.75 }));
+      glow.scale.setScalar(0.9 * (scale || 1)); holder.add(glow);
+      orbiters.push({ holder, obj, rad, speed, ph, spin: 1 + Math.random() * 2 });
+    };
+    addOrb(MODEL.gel('gu'), '#e8365a', 2.7, [0.5, 0, 0.2], 0.55, 0, 1.2);
+    addOrb(MODEL.drink('water'), '#3fb7ff', 3.1, [-0.35, 0, -0.3], 0.42, 1.6, 1.2);
+    addOrb(MODEL.food('banana'), '#ffd23f', 2.9, [0.2, 0, 0.6], 0.5, 3.1, 1.3);
+    addOrb(MODEL.boost('caffeine'), '#c07a3a', 3.4, [-0.6, 0, 0.1], 0.36, 4.4, 1.2);
+    addOrb(MODEL.drink('cola'), '#c8102e', 3.3, [0.9, 0, -0.5], 0.33, 2.2, 1.1);
+    addOrb(MODEL.food('orange'), '#ff8c1a', 2.6, [-0.2, 0, 0.9], 0.6, 5.3, 1.2);
+    addOrb(dumbbell(PINK), PINK, 3.6, [0.3, 0, -0.8], 0.3, 0.8, 1.3);
+    addOrb(dumbbell(VIOLET), '#8b5cff', 3.0, [-0.9, 0, 0.4], 0.45, 3.8, 1.2);
+    addOrb(dumbbell(LIME), LIME, 3.8, [0.1, 0, 0.35], 0.27, 5.9, 1.4);
+    // варп-звёзды: линии летят на камеру; цвета клуба
+    const NS = 700, sp = new Float32Array(NS * 6), sc = new Float32Array(NS * 6), stars = [];
+    const palette = [[1, 1, 1], [1, 1, 1], [1, 0.18, 0.58], [0.78, 1, 0.1], [0.55, 0.36, 1]].map((c2) => c2);
+    for (let i = 0; i < NS; i++) {
+      const a = Math.random() * PI * 2, rr = 4 + Math.pow(Math.random(), 0.6) * 40;
+      stars.push({ x: Math.cos(a) * rr, y: Math.sin(a) * rr, z: -120 + Math.random() * 130, k: 0.5 + Math.random() });
+      const col = palette[Math.floor(Math.random() * palette.length)];
+      sc.set([col[0] * 0.15, col[1] * 0.15, col[2] * 0.15, col[0], col[1], col[2]], i * 6);
+    }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.BufferAttribute(sc, 3));
+    const lines = new THREE.LineSegments(sg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+    lines.frustumCulled = false; s.add(lines);
+    // кометы
+    const comets = [];
+    for (let i = 0; i < 3; i++) {
+      const cm = new THREE.Sprite(new THREE.SpriteMaterial({ map: D.Tex.glow(i % 2 ? LIME : PINK), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      cm.center.set(0.5, 0); s.add(cm); comets.push({ s: cm, t: -1 - i * 2.3 });
+    }
+    const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
+    return { r, s, rig, cam, world, planet, beltTex, beltPivot, orbiters, stars, sp, sg, comets, atm, RP, last: 0 };
+  }
+  R.drawHero = function (canvas, t) {
+    if (!hero) hero = buildIntro(canvas);
+    const h0 = hero, w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     const pr = Math.min(G.devicePixelRatio || 1, 2);
-    if (hero.w !== w || hero.h !== h) { hero.r.setPixelRatio(pr); hero.r.setSize(w, h, false); hero.c.aspect = w / h; hero.c.updateProjectionMatrix(); hero.w = w; hero.h = h; }
-    D.Chars.poseRun(hero.rig, reduced ? 0.8 : t * 5.4, 1, 0.13);
-    hero.rig.root.rotation.y = reduced ? 0.35 : 0.35 * Math.sin(t * 0.4);
-    hero.c.position.set(0, 1.35, 4.6); hero.c.lookAt(0, 0.95, 0);
-    hero.r.render(hero.s, hero.c);
+    if (h0.w !== w || h0.h !== h || !h0.fit || (h0.fitT = (h0.fitT || 0) + 1) % 60 === 0) {
+      h0.r.setPixelRatio(pr); h0.r.setSize(w, h, false); h0.cam.aspect = w / h; h0.w = w; h0.h = h;
+      // кадрирование: планета с поясом и героем — ровно в свободную середину экрана (.intro-mid),
+      // между названием и кнопкой «Старт», при любой ориентации и высоте экрана
+      const mid = document.querySelector('.intro-mid'), rc = mid && mid.getBoundingClientRect();
+      const box = rc && rc.height > 40 && rc.width > 40 ? rc : { left: 0, top: h * 0.25, width: w, height: h * 0.45 };
+      const fov = 40, E = 6.0; // E — высота сцены в мире: от низа пояса до макушки героя
+      const S = Math.min(box.height, box.width * 1.05) * 0.98;
+      h0.cam.fov = fov;
+      h0.dist = Math.max(6, E * h / (S * 2 * Math.tan(fov * PI / 360)));
+      h0.cam.setViewOffset(w, h, w / 2 - (box.left + box.width / 2), h / 2 - (box.top + box.height / 2), w, h);
+      h0.cam.updateProjectionMatrix();
+      h0.fit = true;
+    }
+    const dt = Math.min(0.05, Math.max(0, t - h0.last)); h0.last = t;
+    const m = reduced ? 0 : 1;
+    // камера медленно облетает сцену, держит героя со спины-сбоку
+    const az = reduced ? 0.55 : 0.55 + 0.35 * Math.sin(t * 0.18);
+    h0.cam.position.set(Math.sin(az) * h0.dist, h0.dist * 0.22 + 0.5 * Math.sin(t * 0.23) * m, Math.cos(az) * h0.dist);
+    h0.cam.lookAt(0, 0.35, 0);
+    // планета катится под ногами, пояс крутится
+    h0.planet.rotation.x += dt * 0.35 * (m || 0.02);
+    h0.beltTex.offset.x = (h0.beltTex.offset.x + dt * 0.03 * m) % 1;
+    h0.beltPivot.rotation.y += dt * 0.12 * m;
+    D.Chars.poseRun(h0.rig, reduced ? 0.8 : t * 6.2, 1.15, 0.14);
+    h0.rig.root.position.y = h0.RP - 0.02 + (reduced ? 0 : Math.abs(Math.sin(t * 6.2)) * 0.02);
+    // ништяки на орбитах
+    for (const o of h0.orbiters) {
+      const a = o.ph + t * o.speed * m;
+      o.holder.position.set(Math.cos(a) * o.rad, 0, Math.sin(a) * o.rad);
+      o.obj.rotation.set(t * o.spin * 0.7 * m, t * o.spin * m, 0.4);
+    }
+    // варп: скорость дышит, каждые ~7 с — рывок
+    const surge = reduced ? 0 : Math.pow(Math.max(0, Math.sin(t * 0.9)), 8);
+    const v = reduced ? 0 : 14 + 70 * surge;
+    const cp = h0.cam.position, fwd = new THREE.Vector3(); h0.cam.getWorldDirection(fwd);
+    const right = new THREE.Vector3().crossVectors(fwd, h0.cam.up).normalize(), up = new THREE.Vector3().crossVectors(right, fwd);
+    for (let i = 0; i < h0.stars.length; i++) {
+      const st = h0.stars[i];
+      st.z += v * st.k * dt;
+      if (st.z > 6) st.z = -120;
+      const tail = 0.08 + (v * st.k) * 0.03;
+      const px = cp.x + right.x * st.x + up.x * st.y + fwd.x * -st.z, py = cp.y + right.y * st.x + up.y * st.y + fwd.y * -st.z, pz = cp.z + right.z * st.x + up.z * st.y + fwd.z * -st.z;
+      h0.sp.set([px - fwd.x * tail * 6, py - fwd.y * tail * 6, pz - fwd.z * tail * 6, px, py, pz], i * 6);
+    }
+    h0.sg.attributes.position.needsUpdate = true;
+    // кометы пролетают по диагонали
+    for (const c of h0.comets) {
+      c.t += dt * 0.45 * m;
+      const on = c.t > 0 && c.t < 1;
+      c.s.visible = on && !reduced;
+      if (on) {
+        const p0 = new THREE.Vector3(-9, 6 - c.t * 0, -14), p1 = new THREE.Vector3(9, -2, -6);
+        c.s.position.lerpVectors(p0, p1, c.t); c.s.scale.set(0.35, 5.5, 1); c.s.material.rotation = -2.2; c.s.material.opacity = Math.sin(c.t * PI);
+      }
+      if (c.t > 1) c.t = -2 - Math.random() * 4;
+    }
+    h0.atm.material.uniforms.c1.value.set(PINK).lerp(new THREE.Color(LIME), 0.5 + 0.5 * Math.sin(t * 0.7) * m);
+    h0.r.render(h0.s, h0.cam);
   };
   R.disposeHero = function () { if (hero) { hero.r.dispose(); hero = null; } };
   R.refreshShirt = function () { D.Tex.redrawShirt(); };
@@ -5612,5 +5907,19 @@ details.part[open] summary::after { content: " ▴"; }
 
 </script>
 
+<script>
+/* Заставка: «Как играть» и «Соперники» — шторки поверх экрана (только открыть/закрыть) */
+(function () {
+  let last = null;
+  const open = (id) => { const el = document.getElementById(id); if (!el) return; last = document.activeElement; el.hidden = false; const b = el.querySelector('[data-close]'); if (b) b.focus(); };
+  const close = (el) => { el.hidden = true; if (last && last.focus) last.focus(); };
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-sheet]'); if (t) { open(t.dataset.sheet); return; }
+    const c = e.target.closest('[data-close]'); if (c) { close(c.closest('.sheet')); return; }
+    if (e.target.classList && e.target.classList.contains('sheet')) close(e.target);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.sheet:not([hidden])').forEach(close); });
+})();
+</script>
 </body>
 </html>

@@ -497,30 +497,198 @@
     }
   }
 
-  /* ---------- герой на стартовом экране ---------- */
+  /* ---------- заставка: космос ----------
+     Маленькая планета-Москва (река, Кремль, Сити, Лужники) крутится под ногами героя, вокруг летают ништяки и гантели,
+     пояс с надписью «42,195 км», варп-звёзды в цветах клуба, кометы. Холст прозрачный: туманность — CSS за ним. */
   let hero = null;
-  R.drawHero = function (canvas, t) {
-    if (!hero) {
-      const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-      const s = new THREE.Scene();
-      s.add(new THREE.HemisphereLight('#fff0fa', '#5a2a6a', 0.55));
-      const dl = new THREE.DirectionalLight('#ffffff', 0.85); dl.position.set(4, 4, 3); s.add(dl);
-      const rim = new THREE.DirectionalLight('#c8ff1a', 0.5); rim.position.set(-3, 2, -2); s.add(rim);
-      const rig = D.Chars.buildRig({ skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#121216', shoes: '#f4f4f4', cap: PINK, stripe: '#2a2a30' }, { shirtTex: D.Tex.shirt() });
-      s.add(rig.root);
-      const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 24).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#1e0b2e', transparent: true, opacity: 0.3 }));
-      shadow.position.y = 0.005; s.add(shadow);
-      const c = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-      hero = { r, s, rig, c };
+  function planetTexture() {
+    const w = 1024, h = 512, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'), r = D.rng(42195);
+    x.fillStyle = '#5f9a5a'; x.fillRect(0, 0, w, h);
+    // кварталы — пятна застройки разных цветов
+    for (let i = 0; i < 900; i++) {
+      const px = r() * w, py = h * (0.12 + r() * 0.76), s2 = 6 + r() * 16;
+      x.fillStyle = ['#d8c3a0', '#e3d2b4', '#b5523b', '#c9b08f', '#a9b6c0', '#ecc7b0', '#7f9f70'][Math.floor(r() * 7)];
+      x.fillRect(px, py, s2, s2 * (0.6 + r() * 0.8));
     }
-    const w = canvas.clientWidth, h = canvas.clientHeight;
+    // Москва-река петляет вокруг планеты
+    x.strokeStyle = '#3f8fc0'; x.lineWidth = 34; x.lineCap = 'round'; x.beginPath();
+    for (let i = 0; i <= 64; i++) { const u = i / 64, px = u * w, py = h * (0.5 + 0.16 * Math.sin(u * PI * 6) + 0.06 * Math.sin(u * PI * 14)); i ? x.lineTo(px, py) : x.moveTo(px, py); }
+    x.stroke();
+    x.strokeStyle = 'rgba(255,255,255,0.35)'; x.lineWidth = 3; x.stroke();
+    // гранитные набережные
+    x.strokeStyle = '#b8aea4'; x.lineWidth = 46; x.globalCompositeOperation = 'destination-over'; x.stroke(); x.globalCompositeOperation = 'source-over';
+    // полярные шапки — розовый и салатовый (цвета клуба)
+    const cap = (y0, col) => { const g = x.createLinearGradient(0, y0 ? h : 0, 0, y0 ? h * 0.86 : h * 0.14); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, y0 ? h * 0.86 : 0, w, h * 0.14); };
+    cap(0, '#ff2e93'); cap(1, '#c8ff1a');
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  }
+  function beltTexture() {
+    const w = 2048, h = 96, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, w, h);
+    x.font = '800 54px "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif'; x.textBaseline = 'middle';
+    const words = ['42,195 КМ', '★', 'КРАСНОПРЕСНЕНСКАЯ → КРЕМЛЬ', '★', 'ПЫЛЬНЫЕ ГАНТЕЛИ', '★', 'DUSTY DUMBBELLS', '★'];
+    let px = 20, i = 0;
+    while (px < w - 40) { const s2 = words[i % words.length]; x.fillStyle = s2 === '★' ? PINK : i % 4 === 0 ? LIME : '#ffffff'; x.fillText(s2, px, h / 2); px += x.measureText(s2).width + 30; i++; }
+    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+  }
+  function dumbbell(col) {
+    const g = new THREE.Group(), m = std(col, { roughness: 0.35, metalness: 0.4 }), bar = std('#d9d9de', { metalness: 0.8, roughness: 0.25 });
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 10).rotateZ(PI / 2), bar));
+    for (const sx of [-1, 1]) { const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 8).rotateZ(PI / 2), m); p2.position.x = sx * 0.24; g.add(p2); const p3 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 8).rotateZ(PI / 2), m); p3.position.x = sx * 0.17; g.add(p3); }
+    return g;
+  }
+  function onSphere(obj, R0, lat, lon, lift) {
+    const v = new THREE.Vector3(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon));
+    obj.position.copy(v).multiplyScalar(R0 + (lift || 0));
+    obj.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v);
+    return obj;
+  }
+  function buildIntro(canvas) {
+    const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const s = new THREE.Scene();
+    s.add(new THREE.HemisphereLight('#ffe6f6', '#2a1250', 0.75));
+    const key = new THREE.DirectionalLight('#ffffff', 0.95); key.position.set(4, 5, 6); s.add(key);
+    const rimL = new THREE.DirectionalLight(LIME, 0.8); rimL.position.set(-5, 2, -4); s.add(rimL);
+    const rimP = new THREE.DirectionalLight(PINK, 0.9); rimP.position.set(5, -1, -5); s.add(rimP);
+    const RP = 1.6;
+    const world = new THREE.Group(); s.add(world);
+    // планета
+    const planet = new THREE.Group(); world.add(planet);
+    planet.add(new THREE.Mesh(new THREE.SphereGeometry(RP, 48, 32), new THREE.MeshStandardMaterial({ map: planetTexture(), roughness: 0.85 })));
+    // ориентиры на поверхности — крутятся вместе с планетой
+    const red = std('#b8402f'), green = std('#2f6a46'), white = std('#f4f1ea'), glass = std('#7aa3c6', { metalness: 0.5, roughness: 0.2 });
+    const tower = () => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12).translate(0, 0.15, 0), red); const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 4).rotateY(PI / 4).translate(0, 0.41, 0), green); const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), new THREE.MeshBasicMaterial({ color: '#ff3b2e' })); st.position.y = 0.55; g.add(b, c2, st); return g; };
+    planet.add(onSphere(tower(), RP, 0.15, 0.3), onSphere(tower(), RP, 0.05, 0.45), onSphere(tower(), RP, 0.24, 0.42));
+    const wall = onSphere(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.05).translate(0, 0.05, 0), red), RP, 0.15, 0.38); planet.add(wall);
+    const city = new THREE.Group(); [[0, 0.7], [0.12, 0.9], [-0.1, 0.55], [0.06, 1.05], [-0.04, 0.8]].forEach(([ox, hh], i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, hh, 0.08).translate(ox, hh / 2, (i % 2) * 0.08), glass); city.add(m); });
+    planet.add(onSphere(city, RP, -0.1, 2.3));
+    const bowl = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 8, 24).rotateX(PI / 2).translate(0, 0.05, 0), white); planet.add(onSphere(bowl, RP, 0.3, 4.1));
+    const hhs = new THREE.Group(); hhs.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.22).translate(0, 0.09, 0), white)); const dm = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 8, 0, PI * 2, 0, PI / 2).translate(0, 0.18, 0), std('#e0b23c', { metalness: 0.6, roughness: 0.3 })); hhs.add(dm); planet.add(onSphere(hhs, RP, -0.25, 5.2));
+    const tr = D.rng(7);
+    for (let i = 0; i < 70; i++) { const t2 = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 6).translate(0, 0.08, 0), std(tr() < 0.5 ? '#3f7a3a' : '#5c9c54')); planet.add(onSphere(t2, RP, (tr() - 0.5) * 2.6, tr() * PI * 2)); }
+    // атмосфера: розовое свечение по краю
+    const atm = new THREE.Mesh(new THREE.SphereGeometry(RP * 1.12, 48, 32), new THREE.ShaderMaterial({
+      uniforms: { c1: { value: new THREE.Color(PINK) }, c2: { value: new THREE.Color(VIOLET) } },
+      vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 c1; uniform vec3 c2; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 3.0); gl_FragColor = vec4(mix(c2, c1, f), f * 0.95); }',
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide }));
+    world.add(atm);
+    // пояс с надписью вокруг планеты
+    const beltTex = beltTexture(); beltTex.repeat.set(2, 1);
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(RP * 1.55, RP * 1.55, 0.26, 96, 1, true), new THREE.MeshBasicMaterial({ map: beltTex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    const beltPivot = new THREE.Group(); beltPivot.rotation.set(0.38, 0, -0.32); beltPivot.add(belt); world.add(beltPivot);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(RP * 1.55, 0.012, 6, 128).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: LIME })); ring.position.y = 0.15; beltPivot.add(ring);
+    const ring2 = ring.clone(); ring2.position.y = -0.15; beltPivot.add(ring2);
+    // герой бежит по макушке планеты
+    const rig = D.Chars.buildRig({ skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#121216', shoes: '#f4f4f4', cap: PINK, stripe: '#2a2a30' }, { shirtTex: D.Tex.shirt() });
+    rig.root.scale.setScalar(0.62); rig.root.position.y = RP - 0.02; world.add(rig.root);
+    // ништяки и гантели на орбитах
+    const orbiters = [];
+    const glowTex = D.Tex.radial('rgba(255,255,255,0.9)', 'rgba(255,255,255,0)');
+    const addOrb = (obj, col, rad, tilt, speed, ph, scale) => {
+      const pivot = new THREE.Group(); pivot.rotation.set(tilt[0], tilt[1], tilt[2]); world.add(pivot);
+      const holder = new THREE.Group(); pivot.add(holder);
+      obj.scale.setScalar(scale || 1); holder.add(obj);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.75 }));
+      glow.scale.setScalar(0.9 * (scale || 1)); holder.add(glow);
+      orbiters.push({ holder, obj, rad, speed, ph, spin: 1 + Math.random() * 2 });
+    };
+    addOrb(MODEL.gel('gu'), '#e8365a', 2.7, [0.5, 0, 0.2], 0.55, 0, 1.2);
+    addOrb(MODEL.drink('water'), '#3fb7ff', 3.1, [-0.35, 0, -0.3], 0.42, 1.6, 1.2);
+    addOrb(MODEL.food('banana'), '#ffd23f', 2.9, [0.2, 0, 0.6], 0.5, 3.1, 1.3);
+    addOrb(MODEL.boost('caffeine'), '#c07a3a', 3.4, [-0.6, 0, 0.1], 0.36, 4.4, 1.2);
+    addOrb(MODEL.drink('cola'), '#c8102e', 3.3, [0.9, 0, -0.5], 0.33, 2.2, 1.1);
+    addOrb(MODEL.food('orange'), '#ff8c1a', 2.6, [-0.2, 0, 0.9], 0.6, 5.3, 1.2);
+    addOrb(dumbbell(PINK), PINK, 3.6, [0.3, 0, -0.8], 0.3, 0.8, 1.3);
+    addOrb(dumbbell(VIOLET), '#8b5cff', 3.0, [-0.9, 0, 0.4], 0.45, 3.8, 1.2);
+    addOrb(dumbbell(LIME), LIME, 3.8, [0.1, 0, 0.35], 0.27, 5.9, 1.4);
+    // варп-звёзды: линии летят на камеру; цвета клуба
+    const NS = 700, sp = new Float32Array(NS * 6), sc = new Float32Array(NS * 6), stars = [];
+    const palette = [[1, 1, 1], [1, 1, 1], [1, 0.18, 0.58], [0.78, 1, 0.1], [0.55, 0.36, 1]].map((c2) => c2);
+    for (let i = 0; i < NS; i++) {
+      const a = Math.random() * PI * 2, rr = 4 + Math.pow(Math.random(), 0.6) * 40;
+      stars.push({ x: Math.cos(a) * rr, y: Math.sin(a) * rr, z: -120 + Math.random() * 130, k: 0.5 + Math.random() });
+      const col = palette[Math.floor(Math.random() * palette.length)];
+      sc.set([col[0] * 0.15, col[1] * 0.15, col[2] * 0.15, col[0], col[1], col[2]], i * 6);
+    }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.BufferAttribute(sc, 3));
+    const lines = new THREE.LineSegments(sg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+    lines.frustumCulled = false; s.add(lines);
+    // кометы
+    const comets = [];
+    for (let i = 0; i < 3; i++) {
+      const cm = new THREE.Sprite(new THREE.SpriteMaterial({ map: D.Tex.glow(i % 2 ? LIME : PINK), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      cm.center.set(0.5, 0); s.add(cm); comets.push({ s: cm, t: -1 - i * 2.3 });
+    }
+    const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
+    return { r, s, rig, cam, world, planet, beltTex, beltPivot, orbiters, stars, sp, sg, comets, atm, RP, last: 0 };
+  }
+  R.drawHero = function (canvas, t) {
+    if (!hero) hero = buildIntro(canvas);
+    const h0 = hero, w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     const pr = Math.min(G.devicePixelRatio || 1, 2);
-    if (hero.w !== w || hero.h !== h) { hero.r.setPixelRatio(pr); hero.r.setSize(w, h, false); hero.c.aspect = w / h; hero.c.updateProjectionMatrix(); hero.w = w; hero.h = h; }
-    D.Chars.poseRun(hero.rig, reduced ? 0.8 : t * 5.4, 1, 0.13);
-    hero.rig.root.rotation.y = reduced ? 0.35 : 0.35 * Math.sin(t * 0.4);
-    hero.c.position.set(0, 1.35, 4.6); hero.c.lookAt(0, 0.95, 0);
-    hero.r.render(hero.s, hero.c);
+    if (h0.w !== w || h0.h !== h || !h0.fit || (h0.fitT = (h0.fitT || 0) + 1) % 60 === 0) {
+      h0.r.setPixelRatio(pr); h0.r.setSize(w, h, false); h0.cam.aspect = w / h; h0.w = w; h0.h = h;
+      // кадрирование: планета с поясом и героем — ровно в свободную середину экрана (.intro-mid),
+      // между названием и кнопкой «Старт», при любой ориентации и высоте экрана
+      const mid = document.querySelector('.intro-mid'), rc = mid && mid.getBoundingClientRect();
+      const box = rc && rc.height > 40 && rc.width > 40 ? rc : { left: 0, top: h * 0.25, width: w, height: h * 0.45 };
+      const fov = 40, E = 6.0; // E — высота сцены в мире: от низа пояса до макушки героя
+      const S = Math.min(box.height, box.width * 1.05) * 0.98;
+      h0.cam.fov = fov;
+      h0.dist = Math.max(6, E * h / (S * 2 * Math.tan(fov * PI / 360)));
+      h0.cam.setViewOffset(w, h, w / 2 - (box.left + box.width / 2), h / 2 - (box.top + box.height / 2), w, h);
+      h0.cam.updateProjectionMatrix();
+      h0.fit = true;
+    }
+    const dt = Math.min(0.05, Math.max(0, t - h0.last)); h0.last = t;
+    const m = reduced ? 0 : 1;
+    // камера медленно облетает сцену, держит героя со спины-сбоку
+    const az = reduced ? 0.55 : 0.55 + 0.35 * Math.sin(t * 0.18);
+    h0.cam.position.set(Math.sin(az) * h0.dist, h0.dist * 0.22 + 0.5 * Math.sin(t * 0.23) * m, Math.cos(az) * h0.dist);
+    h0.cam.lookAt(0, 0.35, 0);
+    // планета катится под ногами, пояс крутится
+    h0.planet.rotation.x += dt * 0.35 * (m || 0.02);
+    h0.beltTex.offset.x = (h0.beltTex.offset.x + dt * 0.03 * m) % 1;
+    h0.beltPivot.rotation.y += dt * 0.12 * m;
+    D.Chars.poseRun(h0.rig, reduced ? 0.8 : t * 6.2, 1.15, 0.14);
+    h0.rig.root.position.y = h0.RP - 0.02 + (reduced ? 0 : Math.abs(Math.sin(t * 6.2)) * 0.02);
+    // ништяки на орбитах
+    for (const o of h0.orbiters) {
+      const a = o.ph + t * o.speed * m;
+      o.holder.position.set(Math.cos(a) * o.rad, 0, Math.sin(a) * o.rad);
+      o.obj.rotation.set(t * o.spin * 0.7 * m, t * o.spin * m, 0.4);
+    }
+    // варп: скорость дышит, каждые ~7 с — рывок
+    const surge = reduced ? 0 : Math.pow(Math.max(0, Math.sin(t * 0.9)), 8);
+    const v = reduced ? 0 : 14 + 70 * surge;
+    const cp = h0.cam.position, fwd = new THREE.Vector3(); h0.cam.getWorldDirection(fwd);
+    const right = new THREE.Vector3().crossVectors(fwd, h0.cam.up).normalize(), up = new THREE.Vector3().crossVectors(right, fwd);
+    for (let i = 0; i < h0.stars.length; i++) {
+      const st = h0.stars[i];
+      st.z += v * st.k * dt;
+      if (st.z > 6) st.z = -120;
+      const tail = 0.08 + (v * st.k) * 0.03;
+      const px = cp.x + right.x * st.x + up.x * st.y + fwd.x * -st.z, py = cp.y + right.y * st.x + up.y * st.y + fwd.y * -st.z, pz = cp.z + right.z * st.x + up.z * st.y + fwd.z * -st.z;
+      h0.sp.set([px - fwd.x * tail * 6, py - fwd.y * tail * 6, pz - fwd.z * tail * 6, px, py, pz], i * 6);
+    }
+    h0.sg.attributes.position.needsUpdate = true;
+    // кометы пролетают по диагонали
+    for (const c of h0.comets) {
+      c.t += dt * 0.45 * m;
+      const on = c.t > 0 && c.t < 1;
+      c.s.visible = on && !reduced;
+      if (on) {
+        const p0 = new THREE.Vector3(-9, 6 - c.t * 0, -14), p1 = new THREE.Vector3(9, -2, -6);
+        c.s.position.lerpVectors(p0, p1, c.t); c.s.scale.set(0.35, 5.5, 1); c.s.material.rotation = -2.2; c.s.material.opacity = Math.sin(c.t * PI);
+      }
+      if (c.t > 1) c.t = -2 - Math.random() * 4;
+    }
+    h0.atm.material.uniforms.c1.value.set(PINK).lerp(new THREE.Color(LIME), 0.5 + 0.5 * Math.sin(t * 0.7) * m);
+    h0.r.render(h0.s, h0.cam);
   };
   R.disposeHero = function () { if (hero) { hero.r.dispose(); hero = null; } };
   R.refreshShirt = function () { D.Tex.redrawShirt(); };
