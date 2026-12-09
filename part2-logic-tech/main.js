@@ -284,13 +284,15 @@
     A.updateMusic(0); A.updateCrowd(0); A.updatePack(0);
     $('fTime').textContent = fmt(g.result);
     const gm = Math.floor(g.finishT / 60), gs = Math.floor(g.finishT % 60);
-    $('fFormula').textContent = 'Забег занял ' + gm + ' мин ' + String(gs).padStart(2, '0') + ' с игры — это ' + fmt(g.finishT * D.TIME_SCALE) + ' марафона (секунда игры = минута). Штрафы +' + fmtMS(g.penalty) + ', бонусы −' + fmtMS(g.bonus) + '.' +
+    $('fFormula').textContent = 'На трассе — ' + fmt(g.finishT * D.TIME_SCALE) + ' (' + gm + ' мин ' + String(gs).padStart(2, '0') + ' с игры: секунда идёт за минуту марафона). Итоговое время — со штрафами и бонусами.' +
       (g.recordCapped ? ' Быстрее 2:00:00 финишировать нельзя — результат упёрся в рекорд-лимит. Идеальный забег!' : '');
-    $('fPos').textContent = g.finalPos + ' из ' + g.total;
+    // вывод двумя строками: место и коротко почему (подробности — в примечании ниже)
+    $('fPos').textContent = g.finalPos + ' место из ' + g.total;
+    $('fWhy').textContent = g.clean ? 'чистый забег' : 'были замедления';
     // тройка лидеров и строка игрока со временем (время — только у игрока)
     const pd = D.podium(g), esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     const row = (e) => e.me ? '<li class="me"><i>' + e.pos + '</i><span>Ты</span><b>' + fmt(pd.me.time) + '</b></li>'
-      : '<li' + (e.star ? ' class="star"' : '') + '><i>' + e.pos + '</i><span>' + (e.star ? '★ ' : '') + esc(e.name) + '</span></li>';
+      : '<li class="p' + e.pos + (e.star ? ' star' : '') + '"><i>' + e.pos + '</i><span>' + (e.star ? '<em>★</em>' : '') + esc(e.name) + '</span></li>';
     $('fPodium').innerHTML = pd.top.map(row).join('') + (pd.me.pos > 3 ? (pd.me.pos > 4 ? '<li class="gap" aria-hidden="true">···</li>' : '') + row({ me: true, pos: pd.me.pos }) : '');
     $('fOvt').textContent = g.overtakes;
     $('fBonus').textContent = '−' + fmtMS(g.bonus);
@@ -310,11 +312,10 @@
     if (g.stats.walks) slips.push('шаг ×' + g.stats.walks);
     if (g.stats.empties) slips.push('кончался запас ×' + g.stats.empties);
     const starNote = !nSt ? '' : g.clean
-      ? ' Забег чистый, без единого замедления. Звёзд бега впереди тебя: ' + g.starsAhead + ' из ' + nSt + '.'
-      : ' Звёзды бега (' + nSt + ') бегут без ошибок и в итоге все выше: у тебя были замедления — ' + slips.join(', ') + '. Первое место — только за чистый забег.';
-    $('fNote').textContent = 'Место считается по итоговому времени с бонусами и штрафами. ' +
+      ? 'Ни одного замедления. Звёзд бега впереди тебя: ' + g.starsAhead + ' из ' + nSt + '. '
+      : 'Замедления: ' + slips.join(', ') + '. Звёзды бега бегут без ошибок, поэтому все ' + nSt + ' выше — первое место только за чистый забег. ';
+    $('fNote').textContent = starNote +
       (roster.mode === 'demo' ? 'Соперники — демонстрационный список вымышленных бегунов.' : roster.mode === 'club' ? 'Соперники — участники клуба «Пыльные Гантели».' : 'Соперники загружены из файла «' + roster.file + '».') +
-      starNote +
       ' Трасса — художественная адаптация, не GPS-копия.';
     show('finish');
     document.body.classList.remove('playing');

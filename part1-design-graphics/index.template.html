@@ -221,32 +221,74 @@ details.part[open] summary::after { content: " ▴"; }
 .card { max-width: 480px; margin: 6vh auto 0; display: grid; gap: 14px; }
 .card h2 { font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(26px, 8vw, 38px); margin: 0; line-height: 1; }
 .big-time { font-family: var(--display); font-weight: 800; font-size: clamp(44px, 15vw, 72px); color: var(--lime); line-height: 1; font-variant-numeric: tabular-nums; }
-/* финиш: тройка лидеров и строка игрока (время — только у игрока), ниже — четыре числа в ряд */
-.podium-box { background: rgba(255,255,255,0.08); border-radius: 16px; padding: 10px 6px 6px; }
-.podium-box h3 { margin: 0 8px 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
-.podium { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.podium li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 8px; border-radius: 11px; font-size: 15.5px; font-weight: 600; line-height: 1.2; }
-.podium li i { font-style: normal; font-family: var(--display); font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted); text-align: center; }
+/* ---------- финиш — в стиле сайта клуба dustydumbbells.ru (решение заказчика, 09.12.2026) ----------
+   Токены и приёмы — из assets/css/main.css и inner.css сайта: чёрный фон с пылью и тёплым заревом, кремовый текст,
+   оранжевый акцент, тяжёлые прописные заголовки вплотную (вторая строка — акцентом), метка с точкой, таблица результатов
+   с цветными местами, три плитки чисел, кнопки-пилюли. Текста мельче 14 px нет. */
+#finish { --s-bg: #070707; --s-fg: #ece6da; --s-dim: rgba(236,230,218,0.68); --s-faint: rgba(236,230,218,0.13); --s-acc: #fc4c01;
+  --s-out: cubic-bezier(.2,.8,.2,1); color: var(--s-fg); font-size: 15px; line-height: 1.5;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  /* пыль — мелкое зерно (шум SVG плиткой, без сети), под ним тёплое зарево и почти чёрная подложка */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .93  0 0 0 0 .9  0 0 0 0 .85  9 0 0 0 -5.75'/%3E%3CfeColorMatrix values='1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 .42 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 220px 220px,
+    radial-gradient(115% 46% at 92% -8%, rgba(252,76,1,0.22), rgba(252,76,1,0) 66%),
+    rgba(7,7,7,0.94); }
+#finish .card { max-width: 480px; margin: clamp(4px, 2.5vh, 26px) auto 0; display: grid; gap: 16px; }
+#finish .card > * { animation: finIn .7s var(--s-out) both; }
+#finish .card > :nth-child(2) { animation-delay: .06s; } #finish .card > :nth-child(3) { animation-delay: .12s; } #finish .card > :nth-child(4) { animation-delay: .18s; }
+#finish .card > :nth-child(5) { animation-delay: .24s; } #finish .card > :nth-child(6) { animation-delay: .30s; } #finish .card > :nth-child(n+7) { animation-delay: .36s; }
+@keyframes finIn { from { opacity: 0; transform: translateY(18px); } }
+/* строка раздела: название слева, счётчик в скобках справа — как «О нас ( 05 )» на сайте */
+#finish .fin-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; font-family: var(--text); font-size: 16px; font-weight: 500; line-height: 1.3; }
+#finish .fin-head span { font-size: 14px; font-weight: 400; letter-spacing: 0.04em; color: var(--s-dim); white-space: nowrap; }
+/* время — огромная цифра акцентом, рядом подпись прописными (как «100 минут бега») */
+.fin-time { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 4px 12px; margin-top: -4px; }
+#finish .big-time { font-family: var(--display); font-weight: 900; font-size: clamp(54px, 17vw, 88px); line-height: 0.86; letter-spacing: -0.035em; color: var(--s-acc); font-variant-numeric: tabular-nums; }
+.fin-time span { padding-bottom: 0.2em; font-size: 14px; line-height: 1.35; letter-spacing: 0.04em; text-transform: uppercase; color: var(--s-dim); }
+/* вывод двумя строками: место — кремовым, причина — акцентом */
+.fin-verdict { margin: 0; font-family: var(--dirt); font-weight: 400; font-synthesis: none; text-transform: uppercase; font-size: clamp(23px, 7.3vw, 36px); line-height: 1; letter-spacing: -0.02em; }
+.fin-verdict span { display: block; color: var(--s-acc); }
+.fin-lead { margin: 0; font-size: 15px; line-height: 1.45; color: rgba(236,230,218,0.8); }
+/* метка с точкой */
+.fin-lbl { display: flex; align-items: center; gap: 10px; margin: 6px 0 -6px; font-size: 14px; font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; color: var(--s-dim); }
+.fin-lbl::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--s-acc); }
+/* тройка лидеров и строка игрока — как таблица результатов на сайте: золото, серебро, бронза; игрок — акцентной плашкой */
+.podium { list-style: none; margin: 0; padding: 0; border: 1px solid var(--s-faint); border-radius: 16px; background: rgba(10,10,10,0.7); overflow: hidden; }
+.podium li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid rgba(236,230,218,0.06); font-size: 16px; font-weight: 500; line-height: 1.2; }
+.podium li:last-child { border-bottom: 0; }
+.podium li i { font-style: normal; font-family: var(--display); font-weight: 900; font-size: 18px; font-variant-numeric: tabular-nums; color: var(--s-dim); }
+.podium li.p1 i { color: #ffd166; } .podium li.p2 i { color: #d9d9d9; } .podium li.p3 i { color: #e0a370; }
 .podium li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.podium li.star span { color: #ffd23f; }
-.podium li.me { background: var(--lime); color: var(--ink); font-weight: 800; }
-.podium li.me i { color: var(--ink); }
-.podium li.me b { font-family: var(--display); font-weight: 800; font-variant-numeric: tabular-nums; }
-.podium li.gap { display: block; padding: 0 8px 4px 16px; font-size: 14px; line-height: 0.7; letter-spacing: 0.2em; color: var(--muted); }
-.res-grid { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 6px; }
-.res-grid div { background: rgba(255,255,255,0.08); border-radius: 12px; padding: 8px 9px; min-width: 0; }
-.res-grid b { display: block; font-family: var(--display); font-size: clamp(14px, 4.2vw, 18px); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.res-grid span { font-size: 11.5px; color: var(--muted); }
-/* кнопки финиша всегда под рукой: длинный итог листается под ними */
-#finish .actions { position: sticky; bottom: calc(-1 * env(safe-area-inset-bottom, 0px) - 18px); margin: 0 -18px calc(-1 * env(safe-area-inset-bottom, 0px) - 18px); padding: 14px 18px calc(env(safe-area-inset-bottom, 0px) + 18px);
-  background: linear-gradient(to top, rgba(30,11,46,0.98) 72%, rgba(30,11,46,0)); flex-wrap: nowrap; }
-#finish .actions .btn-main { flex: 1; }
+.podium li span em { font-style: normal; color: var(--s-acc); margin-right: 4px; }
+.podium li.me { background: var(--s-acc); color: #0a0a0a; font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em; }
+.podium li.me i { color: #0a0a0a; }
+.podium li.me b { font-family: var(--display); font-weight: 900; font-size: 18px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.podium li.gap { display: block; padding: 2px 16px 6px 27px; font-size: 14px; line-height: 1; letter-spacing: 0.3em; color: var(--s-dim); border-bottom: 0; }
+/* три плитки чисел */
+.res-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.res-grid div { padding: 14px 12px 12px; border-radius: 14px; border: 1px solid var(--s-faint); background: rgba(12,12,12,0.6); min-width: 0; }
+.res-grid b { display: block; font-family: var(--display); font-weight: 900; font-size: clamp(22px, 7vw, 32px); letter-spacing: -0.04em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.res-grid span { display: block; margin-top: 6px; font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--s-dim); line-height: 1.2; }
+#finish .res-list { margin: 0; font-size: 15px; line-height: 1.45; color: rgba(236,230,218,0.86); }
+#finish .res-list + .res-list { margin-top: -8px; }
+#finish .note { font-size: 14px; line-height: 1.45; color: var(--s-dim); }
+/* кнопки-пилюли: главная — кремовая, вторая — контуром; прилипают к низу, итог листается под ними */
+#finish .actions { position: sticky; bottom: calc(-1 * env(safe-area-inset-bottom, 0px) - 18px); margin: 0 -18px calc(-1 * env(safe-area-inset-bottom, 0px) - 18px); padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 18px);
+  background: linear-gradient(to top, rgba(7,7,7,0.98) 70%, rgba(7,7,7,0)); flex-wrap: nowrap; gap: 8px;
+  box-shadow: 0 50vh 0 50vh rgba(7,7,7,0.98); } /* под кнопками до края экрана — та же чёрная подложка, без шва */
+#finish .actions button { min-height: 56px; padding: 0 24px; border-radius: 999px; font-family: var(--text); font-size: 14px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; box-shadow: none; transition: transform .2s var(--s-out), background .3s, color .3s; }
+#finish .actions .btn-main { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: var(--s-fg); color: #0a0a0a; border: 1px solid var(--s-fg); }
+#finish .actions .btn-main svg { width: 16px; height: 16px; flex: none; }
+#finish .actions .btn-sec { background: transparent; color: var(--s-fg); border: 1px solid rgba(236,230,218,0.35); justify-content: center; }
+#finish .actions button:active { transform: scale(0.97); }
+#finish .actions .btn-main:active { background: var(--s-acc); border-color: var(--s-acc); }
+#finish .actions button:focus-visible { outline: 2px solid var(--s-acc); outline-offset: 3px; }
 @media (max-height: 700px) {
-  #finish .card { margin-top: 0; gap: 9px; }
-  #finish .big-time { font-size: 44px; }
-  .podium li { padding: 5px 8px; font-size: 14.5px; }
-  .podium-box { padding-top: 8px; }
+  #finish .card { gap: 12px; }
+  .podium li { padding: 9px 14px; }
+  .res-grid div { padding: 11px 10px 9px; }
 }
+@media (prefers-reduced-motion: reduce) { #finish .card > * { animation: none; } }
 .res-list { font-size: 13.5px; line-height: 1.5; margin: 0; color: var(--fg); }
 .note { font-size: 12.5px; color: var(--muted); margin: 0; line-height: 1.4; }
 #countdown { position: fixed; inset: 0; display: none; place-items: center; z-index: 8; pointer-events: none; font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(64px, 24vw, 140px); color: var(--lime); text-shadow: 0 4px 0 var(--ink), 0 0 30px rgba(255,46,147,0.6); }
@@ -396,15 +438,13 @@ details.part[open] summary::after { content: " ▴"; }
 
 <section class="screen" id="finish" aria-labelledby="finTitle">
   <div class="card">
-    <h2 id="finTitle">Финиш у Кремля</h2>
-    <div class="big-time" id="fTime">0:00:00</div>
-    <p class="note" id="fFormula"></p>
-    <div class="podium-box">
-      <h3>Тройка лидеров</h3>
-      <ol class="podium" id="fPodium"></ol>
-    </div>
+    <h2 class="fin-head" id="finTitle">Финиш у Кремля <span>( 42,195 км )</span></h2>
+    <div class="fin-time"><b class="big-time" id="fTime">0:00:00</b><span>итоговое<br>время</span></div>
+    <p class="fin-verdict"><b id="fPos" style="font-weight:inherit">—</b><span id="fWhy"></span></p>
+    <p class="fin-lead" id="fFormula"></p>
+    <h3 class="fin-lbl">Тройка лидеров</h3>
+    <ol class="podium" id="fPodium"></ol>
     <div class="res-grid">
-      <div><b id="fPos">—</b><span>место</span></div>
       <div><b id="fOvt">0</b><span>обгонов</span></div>
       <div><b id="fBonus">−0:00</b><span>бонусы</span></div>
       <div><b id="fPen">+0:00</b><span>штрафы</span></div>
@@ -413,7 +453,7 @@ details.part[open] summary::after { content: " ▴"; }
     <p class="res-list" id="fHits"></p>
     <p class="note" id="fNote"></p>
     <div class="actions">
-      <button class="btn-main" id="btnAgain">Бежать снова</button>
+      <button class="btn-main" id="btnAgain">Бежать снова <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
       <button class="btn-sec" id="btnMenu2">Меню</button>
     </div>
   </div>
