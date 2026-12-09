@@ -517,15 +517,17 @@ details.part[open] summary::after { content: " ▴"; }
     return out;
   };
 
-  /* Звёзды бега на последних километрах: известные бегуны России по открытым источникам (новости ВФЛА-стартов,
-     Казанский и Московский марафоны, чемпионат России 2026). Подписи — только подтверждённые факты; результатов
-     за них игра не придумывает: в место и итоговое время звёзды не входят. kind: sprint / mid / long — кого догнать проще. */
-  // секунды игры до финиша (× 60 = время марафона). Звёзды — около идеального забега героя: без столкновений и со всеми
-  // ништяками бот бежит дистанцию за ~2:09:30 (калибровка на 100 сидах), у звёзд разброс ±3,5 мин → 2:06–2:13;
-  // идеальный герой обгоняет примерно половину, первым прийти почти невозможно. Клуб — равномерно 2:30–4:00.
-  D.STAR_IDEAL_T = 129.5;
-  D.STAR_ERR_T = 3.5;
-  D.STARS_T = [D.STAR_IDEAL_T - D.STAR_ERR_T, D.STAR_IDEAL_T + D.STAR_ERR_T];
+  /* Звёзды бега — известные бегуны России по открытым источникам (новости ВФЛА-стартов, Казанский и Московский марафоны,
+     чемпионат России 2026). Подписи — только подтверждённые факты. kind: sprint / mid / long.
+     Решение заказчика (09.12.2026): звёзды — лидеры забега, бегут идеально и входят в место. Их время игра по-прежнему
+     нигде не показывает (результатов за реальных людей не придумываем) — только кто впереди, кто позади. */
+  // секунды игры до финиша (× 60 = время марафона). Идеальный герой — каденс 200 без единого замедления и все бустеры —
+  // бежит ~2:09:30…2:10; тот же чистый бег на 200 без бустеров — 2:13:06. Звёзды идут в этом коридоре: 2:10:00–2:13:00,
+  // то есть герой видит их рядом, только пока бежит без ошибок. В итоговом зачёте у звёзд, как у идеального героя,
+  // учтены и бонусы за ништяки (STAR_BONUS, секунды марафона): их итог — 2:04:30–2:07:30, чистый забег на максимуме
+  // (бот: 2:03–2:04) их обходит. Клуб — равномерно 2:30–4:00.
+  D.STARS_T = [130, 133];
+  D.STAR_BONUS = 330;
   D.CLUB_T = [150, 240];
   D.STARS = [
     { name: 'Николай Грудковский', female: false, kind: 'sprint', tag: 'чемпион России на 100 м, 2026' },
@@ -1125,7 +1127,7 @@ details.part[open] summary::after { content: " ▴"; }
   // Общий старт: все в коридоре перед стартовой аркой — впереди звёзды, за ними клуб по ожидаемому времени. С дорожкой
   // соперников вся толпа с самого старта стоит и бежит только на ней (решение заказчика, 09.12.2026: «чтобы не мешать
   // главному игроку»), три полосы игрока свободны; игрок в средней полосе, вровень с ним — середина колонны. Темп ровный: клуб равномерно финиширует за 2:30–4:00 (D.CLUB_T),
-  // звёзды — около идеального времени героя, 2:06–2:13 (D.STARS_T); в место и итоговое время звёзды не входят.
+  // звёзды — лидеры: бегут идеально, 2:10–2:13 (D.STARS_T), и входят в место (решение заказчика, 09.12.2026).
   const starLook = (r, st) => ({ skin: SKIN[Math.floor(r() * SKIN.length)], hair: HAIR[Math.floor(r() * HAIR.length)], longHair: st.female, female: st.female,
     shirt: '#ffffff', shorts: '#1e3a8a', stripe: '#ffd23f', cap: null, shoes: '#ffd23f', swim: false, sport: null, glasses: false });
   D.initRivals = function (participants, seed, rivalLane) {
@@ -1169,10 +1171,10 @@ details.part[open] summary::after { content: " ▴"; }
       cad: D.CAD.start, cadEff: D.CAD.start, gel: D.SUPPLY.gel, drink: D.SUPPLY.drink, food: D.SUPPLY.food, hr: 92,
       walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, knock: false,
       flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff',
-      objIdx: 0, overtakes: 0, position: 1 + rivals.filter((rv) => !rv.star && rv.z0 > 0).length, total: participants.length + 1,
+      objIdx: 0, overtakes: 0, position: 1 + rivals.filter((rv) => rv.z0 > 0).length, total: rivals.length + 1,
       district: 0, unlocked: {}, warn: { gel: false, drink: false, food: false }, splits: [],
       finished: false, finishT: 0, result: 0, finalPos: 0, phase: 0,
-      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0, walkSec: 0, walks: 0 },
+      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0, walkSec: 0, walks: 0, empties: 0 },
       events: []
     };
   };
@@ -1242,6 +1244,9 @@ details.part[open] summary::after { content: " ▴"; }
     g.events.push({ kind: 'hit', type: o.type, title: def.label + ' +' + def.pen + ' сек', sub: parts.join(', '), good: false });
   }
 
+  // Чистый забег: ни одного столкновения, ни шага, ни разу не кончался запас (гель, питьё, еда)
+  D.isClean = (g) => !Object.keys(g.stats.hits).length && !g.stats.walks && !g.stats.empties;
+
   D.update = function (g, dt) {
     if (g.finished) return;
     g.t += dt;
@@ -1257,7 +1262,7 @@ details.part[open] summary::after { content: " ▴"; }
       const was = g[k];
       g[k] = Math.max(0, g[k] - dt);
       if (was > D.SUPPLY_WARN && g[k] <= D.SUPPLY_WARN) g.events.push({ kind: 'warn', res: k });
-      if (was > 0 && g[k] <= 0) g.events.push({ kind: 'empty', res: k });
+      if (was > 0 && g[k] <= 0) { g.stats.empties++; g.events.push({ kind: 'empty', res: k }); }
       g.warn[k] = g[k] <= D.SUPPLY_WARN;
     }
 
@@ -1328,7 +1333,8 @@ details.part[open] summary::after { content: " ▴"; }
         // финишировавшая раньше игрока звезда (z = L) не обогнана; обогнала снова — обгон не считается
         if (!isAhead && !rv.passed && rv.z < L) { rv.passed = true; g.stats.stars++; g.events.push({ kind: 'star', title: rv.name + ' позади', sub: rv.tag }); }
         else if (isAhead && rv.passed) { rv.passed = false; g.stats.stars--; }
-      } else if (isAhead) ahead++;
+      }
+      if (isAhead) ahead++; // в место входят все: и клуб, и звёзды
       const dz = rv.z - g.pz;
       if (g.rivalLane) {
         // со старта и до финиша — только по своей дорожке (первые доли секунды расходятся из плотной колонны по местам);
@@ -1374,7 +1380,7 @@ details.part[open] summary::after { content: " ▴"; }
       }
     }
     g.position = 1 + ahead;
-    g.overtakes = g.total - g.position; // обогнанные — все участники клуба позади
+    g.overtakes = g.total - g.position; // обогнанные — все, кто позади
 
     // район и новые механики
     const di = D.findDistrict(Math.min(km, 42.19));
@@ -1405,7 +1411,11 @@ details.part[open] summary::after { content: " ▴"; }
       g.rawResult = Math.max(0, g.finishT * TS + g.penalty - g.bonus);
       g.result = D.finalTime(g.rawResult);
       g.recordCapped = g.rawResult < D.RECORD_SEC;
-      g.finalPos = 1 + g.rivals.filter((rv) => !rv.star && rv.T * TS < g.result).length;
+      // Место — по итоговому времени. Звёзды бегут без ошибок, поэтому обойти их в итоге можно только чистым забегом:
+      // было хоть одно замедление (столкновение, шаг, кончился запас) — все звёзды выше (решение заказчика, 09.12.2026)
+      g.clean = D.isClean(g);
+      g.starsAhead = g.rivals.filter((rv) => rv.star && (!g.clean || rv.T * TS - D.STAR_BONUS < g.result)).length;
+      g.finalPos = 1 + g.starsAhead + g.rivals.filter((rv) => !rv.star && rv.T * TS < g.result).length;
       g.overtakes = g.total - g.finalPos;
       g.finished = true;
       g.events.push({ kind: 'finish' });
@@ -6219,9 +6229,18 @@ details.part[open] summary::after { content: " ▴"; }
     $('fHits').textContent = 'Столкновения: ' + (ht || 'ни одного') + (g.stats.shield ? '; пейсер защитил ×' + g.stats.shield : '') + '.';
     // сколько шли пешком (секунда игры = минута марафона)
     if (g.stats.walks) $('fHits').textContent += ' Шагом: ' + g.stats.walks + ' раз, ' + Math.round(g.stats.walkSec) + ' мин марафона — вовремя бери гель и питьё.';
-    $('fNote').textContent = (g.total > 1 ? 'Место считается по итоговому времени с бонусами и штрафами. ' : 'Соперников нет — ты бежишь один. ') +
+    // звёзды — лидеры и входят в место; обойти их в итоге можно только чистым забегом
+    const nSt = g.rivals.filter((rv) => rv.star).length, slips = [];
+    const nHit = Object.values(g.stats.hits).reduce((a, b) => a + b, 0);
+    if (nHit) slips.push('столкновения ×' + nHit);
+    if (g.stats.walks) slips.push('шаг ×' + g.stats.walks);
+    if (g.stats.empties) slips.push('кончался запас ×' + g.stats.empties);
+    const starNote = !nSt ? '' : g.clean
+      ? ' Забег чистый, без единого замедления. Звёзд бега впереди тебя: ' + g.starsAhead + ' из ' + nSt + '.'
+      : ' Звёзды бега (' + nSt + ') бегут без ошибок и в итоге все выше: у тебя были замедления — ' + slips.join(', ') + '. Первое место — только за чистый забег.';
+    $('fNote').textContent = 'Место считается по итоговому времени с бонусами и штрафами. ' +
       (roster.mode === 'demo' ? 'Соперники — демонстрационный список вымышленных бегунов.' : roster.mode === 'club' ? 'Соперники — участники клуба «Пыльные Гантели».' : 'Соперники загружены из файла «' + roster.file + '».') +
-      (g.starsOn ? ' Звёзд бега позади: ' + g.stats.stars + ' из ' + D.STARS.length + ' — в место они не входят.' : '') +
+      starNote +
       ' Трасса — художественная адаптация, не GPS-копия.';
     show('finish');
     document.body.classList.remove('playing');

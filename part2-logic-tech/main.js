@@ -298,9 +298,18 @@
     $('fHits').textContent = 'Столкновения: ' + (ht || 'ни одного') + (g.stats.shield ? '; пейсер защитил ×' + g.stats.shield : '') + '.';
     // сколько шли пешком (секунда игры = минута марафона)
     if (g.stats.walks) $('fHits').textContent += ' Шагом: ' + g.stats.walks + ' раз, ' + Math.round(g.stats.walkSec) + ' мин марафона — вовремя бери гель и питьё.';
-    $('fNote').textContent = (g.total > 1 ? 'Место считается по итоговому времени с бонусами и штрафами. ' : 'Соперников нет — ты бежишь один. ') +
+    // звёзды — лидеры и входят в место; обойти их в итоге можно только чистым забегом
+    const nSt = g.rivals.filter((rv) => rv.star).length, slips = [];
+    const nHit = Object.values(g.stats.hits).reduce((a, b) => a + b, 0);
+    if (nHit) slips.push('столкновения ×' + nHit);
+    if (g.stats.walks) slips.push('шаг ×' + g.stats.walks);
+    if (g.stats.empties) slips.push('кончался запас ×' + g.stats.empties);
+    const starNote = !nSt ? '' : g.clean
+      ? ' Забег чистый, без единого замедления. Звёзд бега впереди тебя: ' + g.starsAhead + ' из ' + nSt + '.'
+      : ' Звёзды бега (' + nSt + ') бегут без ошибок и в итоге все выше: у тебя были замедления — ' + slips.join(', ') + '. Первое место — только за чистый забег.';
+    $('fNote').textContent = 'Место считается по итоговому времени с бонусами и штрафами. ' +
       (roster.mode === 'demo' ? 'Соперники — демонстрационный список вымышленных бегунов.' : roster.mode === 'club' ? 'Соперники — участники клуба «Пыльные Гантели».' : 'Соперники загружены из файла «' + roster.file + '».') +
-      (g.starsOn ? ' Звёзд бега позади: ' + g.stats.stars + ' из ' + D.STARS.length + ' — в место они не входят.' : '') +
+      starNote +
       ' Трасса — художественная адаптация, не GPS-копия.';
     show('finish');
     document.body.classList.remove('playing');
