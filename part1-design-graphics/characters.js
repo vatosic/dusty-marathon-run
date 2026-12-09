@@ -446,6 +446,7 @@
     const mt = new THREE.Matrix4(), tmp = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc3 = new THREE.Vector3();
     let total = 0;
     this.begin = () => { sets.m.n = sets.f.n = 0; total = 0; };
+    this.setShadow = (on) => { sets.m.im.castShadow = sets.f.im.castShadow = !!on; }; // тени толпы — первое, чем жертвуем на слабом телефоне
     this.full = () => total >= capacity;
     /** place: {x,y,z(three),ry,scale}; poseFn(J) */
     this.add = (place, look, poseFn) => {

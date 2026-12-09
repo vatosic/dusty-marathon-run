@@ -498,8 +498,9 @@
     let didFit = false;
     if (I.w !== w || I.h !== h || !I.fit || (I.fitN = (I.fitN + 1) % 90) === 0) { fit(canvas, w, h); didFit = true; }
     if (reduced && I.still && !didFit) return; // без анимации: один кадр, перерисовка только при смене размера
-    // качество: если кадр стабильно дольше 24 мс — снижаем разрешение и сглаживание
-    if (!I.qLock && !reduced && I.frames > 30) { I.slow = I.slow * 0.96 + (dt > 0.026 ? 1 : 0) * 0.04; if (I.slow > 0.6 && I.q < 2) { I.q++; I.slow = 0; I.frames = 0; fit(canvas, w, h); } }
+    // качество: если кадр стабильно дольше 39 мс (реже ~26 к/с) — снижаем разрешение и сглаживание; ровные 30 к/с —
+    // это режим энергосбережения iPhone, из-за него картинку не портим
+    if (!I.qLock && !reduced && I.frames > 30) { I.slow = I.slow * 0.96 + (dt > 0.039 ? 1 : 0) * 0.04; if (I.slow > 0.6 && I.q < 2) { I.q++; I.slow = 0; I.frames = 0; fit(canvas, w, h); } }
     I.frames++;
     const tt = now - I.t0;
     if (reduced) { // без анимации: фигура сразу на месте, пыль с тела не сыплется

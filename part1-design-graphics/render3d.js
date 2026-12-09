@@ -9,7 +9,11 @@
   const Z = (z) => -z;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-  let renderer, scene, camera, overlay, octx, W = 1, H = 1, dpr = 1, reduced = false, time = 0, pitch = 0.2;
+  // ступени качества (см. adapt): предел разрешения, тени толпы, тени вообще
+  const QL = [{ dpr: 9, crowdShadow: true, shadows: true }, { dpr: 1.4, crowdShadow: true, shadows: true }, { dpr: 1.4, crowdShadow: false, shadows: true },
+    { dpr: 1.15, crowdShadow: false, shadows: true }, { dpr: 1.15, crowdShadow: false, shadows: false }];
+  let qLevel = 0;
+  let renderer, scene, camera, overlay, octx, W = 1, H = 1, dpr = 1, odpr = 1, maxDpr = 1, reduced = false, time = 0, pitch = 0.2;
   let hemi, sun, world = null, crowd = null, player = null, curGame = null;
   const camState = { x: 0, y: 3.4, back: 6.9 };
   const pools = {};
@@ -54,10 +58,14 @@
   R.resize = function () {
     if (!renderer) return;
     const coarse = G.matchMedia && G.matchMedia('(pointer: coarse)').matches;
-    dpr = Math.min(G.devicePixelRatio || 1, coarse ? 1.75 : 2);
+    maxDpr = Math.min(G.devicePixelRatio || 1, coarse ? 1.75 : 2);
+    dpr = Math.min(maxDpr, QL[qLevel].dpr);
     W = G.innerWidth; H = G.innerHeight;
     renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
-    overlay.width = Math.round(W * dpr); overlay.height = Math.round(H * dpr);
+    // слой с именами и линиями скорости — в своём разрешении: оно не меняется, когда 3D-картинку огрубляем ради скорости
+    // (иначе имена уезжают от бегунов, а незатёртая часть слоя копит «шлейфы» — так было на iPhone 09.12.2026)
+    odpr = Math.min(G.devicePixelRatio || 1, 2);
+    overlay.width = Math.round(W * odpr); overlay.height = Math.round(H * odpr);
     const f = Math.min(H * 0.78, W * 1.6);
     camera.fov = 2 * Math.atan((H / 2) / f) * 180 / PI;
     camera.aspect = W / H; camera.updateProjectionMatrix();
@@ -247,18 +255,32 @@
 
   /* ---------- кадр ---------- */
   const LOOK_PLAYER = { skin: '#e2ab84' };
-  // адаптивное качество: если кадр стабильно дольше 26 мс — снижаем разрешение, затем отключаем тени
-  let ftAvg = 16, qLevel = 0, qTimer = 0, lastNow = 0;
-  function adapt() {
-    const now = performance.now();
-    if (lastNow) ftAvg += (Math.min(100, now - lastNow) - ftAvg) * 0.05;
-    lastNow = now; qTimer++;
-    if (qTimer > 120 && ftAvg > 26 && qLevel < 2) {
-      qLevel++; qTimer = 0;
-      if (qLevel === 1) { dpr = 1; renderer.setPixelRatio(1); renderer.setSize(W, H, false); }
-      if (qLevel === 2) { renderer.shadowMap.enabled = false; sun.castShadow = false; scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); }); }
+  // Адаптивное качество: если кадр стабильно дольше 26 мс — по шагу: мягче разрешение → без теней толпы → ещё мягче → без теней.
+  // Ровные 30 кадров/с при любом качестве — это ограничение системы (режим энергосбережения iPhone), а не слабый телефон:
+  // тогда возвращаем полное качество и больше не трогаем.
+  let ftAvg = 16, qTimer = 0, lastNow = 0, cap30 = 0, qLock = false, qCapped = false;
+  function setQuality(l) {
+    const q = QL[l]; qLevel = l;
+    const nd = Math.min(maxDpr, q.dpr);
+    if (nd !== dpr) { dpr = nd; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); }
+    if (crowd && crowd.setShadow) crowd.setShadow(q.crowdShadow);
+    if (renderer.shadowMap.enabled !== q.shadows) {
+      renderer.shadowMap.enabled = q.shadows; sun.castShadow = q.shadows;
+      scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); });
     }
   }
+  function adapt() {
+    const now = performance.now();
+    if (lastNow) { const ft = Math.min(100, now - lastNow); ftAvg += (ft - ftAvg) * 0.05; cap30 += ((ft > 30 && ft < 37 ? 1 : 0) - cap30) * 0.03; }
+    lastNow = now; qTimer++;
+    if (qLock || qTimer <= 120) return;
+    if (qCapped) { if (ftAvg > 42) { setQuality(QL.length - 1); qLock = true; } return; } // на полном качестве хуже 30 к/с — телефон и правда слабый
+    if (ftAvg > 26) {
+      if (qLevel < QL.length - 1) { setQuality(qLevel + 1); qTimer = 0; }
+      else if (cap30 > 0.85) { qCapped = true; setQuality(0); qTimer = 0; }
+    }
+  }
+  R._setQuality = (l) => { qLock = true; setQuality(Math.max(0, Math.min(QL.length - 1, l))); }; // для проверок в браузере
   R.quality = () => ({ level: qLevel, ft: ftAvg });
   R.render = function (g, dt, state) {
     R.prepare(g);
@@ -435,7 +457,7 @@
   }
   function drawOverlay(g, dt, labels) {
     const c = octx;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.setTransform(odpr, 0, 0, odpr, 0, 0);
     c.clearRect(0, 0, W, H);
     // имена: без плашек, лёгкая волна, ближние приоритетнее
     c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round';
@@ -447,6 +469,8 @@
       const size = clamp(H * 0.62 / dist * 0.55, 10, 17);
       c.font = '600 ' + size + 'px \"Rubik\", system-ui, -apple-system, \"Segoe UI\", sans-serif';
       const w = c.measureText(lb.name).width;
+      if (p.x < -30 || p.x > W + 30) continue; // за краем экрана — не рисуем
+      p.x = clamp(p.x, w / 2 + 6, W - w / 2 - 6); // у края (дорожка соперников слева) имя целиком остаётся на экране
       const box = { x0: p.x - w / 2 - 2, x1: p.x + w / 2 + 2, y0: p.y - size - 2, y1: p.y + 4 };
       if (boxes.some((b) => b.x0 < box.x1 && b.x1 > box.x0 && b.y0 < box.y1 && b.y1 > box.y0)) continue;
       boxes.push(box);
