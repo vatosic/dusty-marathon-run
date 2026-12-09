@@ -97,21 +97,23 @@ body.playing #hud { display: flex; }
 .warn.show { display: block; }
 
 /* ---------- управление ---------- */
-#controls { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 10px calc(env(safe-area-inset-bottom, 0px) + 10px); display: none; align-items: flex-end; justify-content: space-between; gap: 8px; z-index: 6; }
-body.playing.touch #controls { display: flex; }
-.ctl { border: 0; border-radius: 20px; background: rgba(30,11,46,0.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: #fff; display: grid; place-items: center; }
-.ctl:active, .ctl.on { background: rgba(255,46,147,0.75); }
-.ctl svg { width: 30px; height: 30px; }
-.lr { display: flex; gap: 8px; flex-shrink: 0; }
-.right-ctl { display: flex; gap: 8px; align-items: flex-end; flex-shrink: 0; }
-.lr .ctl { width: 70px; height: 70px; }
-.cadgrp { display: grid; grid-template-rows: 44px auto 44px; justify-items: center; align-items: center; gap: 2px; background: rgba(30,11,46,0.55); border-radius: 16px; padding: 4px; flex-shrink: 0; }
-.cadgrp .ctl { width: 44px; height: 44px; border-radius: 12px; font-size: 24px; font-weight: 800; background: rgba(255,255,255,0.12); }
-.cadgrp span { font-size: 11px; text-align: center; line-height: 1.1; color: var(--muted); }
-.cadgrp span b { display: block; font-family: var(--display); font-size: 15px; color: #fff; }
-.jump { flex-shrink: 0; width: 84px; height: 84px; border-radius: 50%; background: rgba(200,255,26,0.85); color: var(--ink); font-weight: 800; font-size: 13px; }
-.jump svg { width: 34px; height: 34px; }
-.jump:active { background: #fff; }
+/* внизу — только каденс: полосы — свайпом, прыжок — тапом по полю (решение заказчика, 09.12.2026). «+» — главная кнопка */
+#controls { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 10px calc(env(safe-area-inset-bottom, 0px) + 12px); display: none; justify-content: center; z-index: 6; pointer-events: none; }
+body.playing #controls { display: flex; }
+.cadgrp { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px; background: rgba(30,11,46,0.62); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); pointer-events: auto; touch-action: manipulation; }
+.ctl { border: 0; border-radius: 50%; color: #fff; display: grid; place-items: center; flex: none; transition: transform .12s ease-out, opacity .2s; }
+.ctl svg { width: 26px; height: 26px; }
+.cad-minus { width: 52px; height: 52px; background: rgba(255,255,255,0.14); }
+.cad-plus { width: 68px; height: 68px; background: var(--lime); color: var(--ink); box-shadow: 0 0 22px rgba(200,255,26,0.4); }
+.cad-plus svg { width: 32px; height: 32px; }
+.ctl:active, .ctl.on { transform: scale(0.9); }
+.cad-minus:active, .cad-minus.on { background: rgba(255,46,147,0.75); }
+.cad-plus:active, .cad-plus.on { background: #fff; }
+.ctl.lim { opacity: 0.38; }
+.cadgrp span { min-width: 64px; font-size: 11px; text-align: center; line-height: 1.1; color: var(--muted); }
+.cadgrp span b { display: block; font-family: var(--display); font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; color: #fff; }
+.cadgrp span b.low { color: #ff8fc4; } /* фактический каденс сейчас ниже выбранного — не хватает запасов, шаг или столкновение */
 #keys { position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); left: 50%; transform: translateX(-50%); display: none; gap: 14px; font-size: 12.5px; color: rgba(255,255,255,0.92); text-shadow: 0 1px 3px rgba(0,0,0,0.7); z-index: 6; white-space: nowrap; }
 body.playing:not(.touch) #keys { display: flex; }
 #keys kbd { font-family: var(--text); font-weight: 700; padding: 1px 6px; border-radius: 6px; background: rgba(30,11,46,0.6); }
@@ -235,12 +237,10 @@ details.part[open] summary::after { content: " ▴"; }
   .meters { gap: 4px; } .meter { font-size: 9.5px; }
   .stat span { font-size: 10px; white-space: nowrap; } .chip { font-size: 10.5px; padding: 2px 6px; } #chips { gap: 4px; }
   .icon-btn { width: 36px; height: 36px; }
-  .lr .ctl { width: 62px; height: 62px; } .jump { width: 76px; height: 76px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   #hud { align-items: flex-start; }
   .hud-block { max-width: 440px; }
-  .lr .ctl { width: 60px; height: 60px; } .jump { width: 72px; height: 72px; }
   .hud-block { max-width: 360px; }
 }
 @media (max-height: 640px) and (orientation: portrait) {
@@ -290,17 +290,10 @@ details.part[open] summary::after { content: " ▴"; }
 </div>
 
 <div id="controls">
-  <div class="lr">
-    <button class="ctl" data-act="left" aria-label="Влево"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <button class="ctl" data-act="right" aria-label="Вправо"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
-  </div>
-  <div class="right-ctl">
-  <div class="cadgrp">
-    <button class="ctl" data-act="cadUp" aria-label="Каденс выше">+</button>
+  <div class="cadgrp" role="group" aria-label="Каденс">
+    <button class="ctl cad-minus" id="cadMinus" data-act="cadDown" aria-label="Каденс ниже"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
     <span>каденс<b id="cCad">160</b></span>
-    <button class="ctl" data-act="cadDown" aria-label="Каденс ниже">−</button>
-  </div>
-  <button class="ctl jump" data-act="jump" aria-label="Прыжок"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></button>
+    <button class="ctl cad-plus" id="cadPlus" data-act="cadUp" aria-label="Каденс выше"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   </div>
 </div>
 <div id="keys"><span><kbd>←</kbd> <kbd>→</kbd> полосы</span><span><kbd>Пробел</kbd> прыжок</span><span><kbd>+</kbd> <kbd>−</kbd> каденс</span><span><kbd>P</kbd> пауза</span><span><kbd>M</kbd> звук</span></div>
@@ -336,9 +329,9 @@ details.part[open] summary::after { content: " ▴"; }
       <h2 id="howTitle">Как играть</h2>
       <p class="goal">Пробеги марафон по московским набережным — от Краснопресненской до Кремля. Обгоняй своих, вовремя ешь гели и пей воду, и финишируй с лучшим временем.</p>
       <dl class="how">
-        <dt>Полосы</dt><dd>кнопки ◀ ▶, свайп или стрелки</dd>
-        <dt>Прыжок</dt><dd>тап в любом месте экрана, клик или пробел — через лужи, фан-барьеры и собак. Волонтёра, фотографа и самокатчика — только обежать</dd>
-        <dt>Каденс</dt><dd>от 160 до 200 кнопками + и −: чем выше, тем быстрее. До 200 — только когда есть и гель, и питьё, и еда</dd>
+        <dt>Полосы</dt><dd>свайп влево или вправо. Соперники бегут по своей дорожке слева и не мешают</dd>
+        <dt>Прыжок</dt><dd>тап в любом месте экрана — через лужи, фан-барьеры и собак. Волонтёра, фотографа и самокатчика — только обежать</dd>
+        <dt>Каденс</dt><dd>от 160 до 200 кнопками + и − внизу экрана: чем выше, тем быстрее. До 200 — только когда есть и гель, и питьё, и еда</dd>
         <dt>Запасы</dt><dd>гель действует 20 с, питьё 25 с, еда 30 с, за 5 с до конца — предупреждение. Кончился гель или питьё — переходишь на шаг, пока не подберёшь. Без еды — каденс −10</dd>
         <dt>Бустеры</dt><dd>кофеин, магний, пуэр — 5 с на каденсе 210</dd>
         <dt>Столкновения</dt><dd>лужа сбивает каденс на 20, остальное — на 50, почти до шага; через 3 с темп вернётся</dd>
@@ -1125,8 +1118,9 @@ details.part[open] summary::after { content: " ▴"; }
   // место соперника на своей дорожке: постоянный сдвиг, чтобы шли не гуськом, а по двое
   const laneX = (r) => D.RIVAL_LANE.x + (r() - 0.5) * D.RIVAL_LANE.spread;
   const RL_MIN = D.RIVAL_LANE.left + 0.15, RL_MAX = D.RIVAL_LANE.left + 1.35; // центры бегунов на дорожке соперников
-  // Общий масс-старт: все в коридоре перед стартовой аркой — впереди звёзды, за ними клуб по ожидаемому времени,
-  // игрок в средней полосе за самыми быстрыми. Темп ровный: клуб равномерно финиширует за 2:30–4:00 (D.CLUB_T),
+  // Общий старт: все в коридоре перед стартовой аркой — впереди звёзды, за ними клуб по ожидаемому времени. С дорожкой
+  // соперников вся толпа с самого старта стоит и бежит только на ней (решение заказчика, 09.12.2026: «чтобы не мешать
+  // главному игроку»), три полосы игрока свободны; игрок в средней полосе, вровень с ним — середина колонны. Темп ровный: клуб равномерно финиширует за 2:30–4:00 (D.CLUB_T),
   // звёзды — около идеального времени героя, 2:06–2:13 (D.STARS_T); в место и итоговое время звёзды не входят.
   const starLook = (r, st) => ({ skin: SKIN[Math.floor(r() * SKIN.length)], hair: HAIR[Math.floor(r() * HAIR.length)], longHair: st.female, female: st.female,
     shirt: '#ffffff', shorts: '#1e3a8a', stripe: '#ffd23f', cap: null, shoes: '#ffd23f', swim: false, sport: null, glasses: false });
@@ -1139,14 +1133,13 @@ details.part[open] summary::after { content: " ▴"; }
     const stars = shuffle(r, D.STARS.slice()).map((st, k) => ({ id: 'star-' + (k + 1), name: st.name, tag: st.tag, star: true, look: starLook(r, st) }));
     strat(stars.length, D.STARS_T).forEach((T, i) => { stars[i].T = T; });
     const all = stars.sort((a, b) => a.T - b.T).concat(club.sort((a, b) => a.T - b.T));
-    // ряды на всю ширину дороги: две колонки на дорожке соперников и три полосы. С дорожкой соперников рядом с игроком
-    // (его полоса и правее) пусто — после старта все сбегают влево и пересекают его полосу только впереди или позади.
-    // Без неё — три полосы, свободно только место игрока
-    const cols = rivalLane ? [D.RIVAL_LANE.x - 0.35, D.RIVAL_LANE.x + 0.35, ...LANES] : LANES;
-    const gap = 1.25, front = D.START_Z - 1.5, slots = [];
+    // С дорожкой соперников — плотная колонна по трое только на ней (плечом к плечу, ряды через 0,9 м), на полосы игрока
+    // никто не заступает. Без неё (прежний режим) — три полосы игрока, свободно только его место
+    const cols = rivalLane ? [D.RIVAL_LANE.x - 0.45, D.RIVAL_LANE.x, D.RIVAL_LANE.x + 0.45] : LANES;
+    const gap = rivalLane ? 0.9 : 1.25, front = D.START_Z - 1.5, slots = [];
     for (let k = 0; slots.length < all.length; k++) {
       const z = front - k * gap;
-      cols.forEach((x, l) => { if (rivalLane ? x < LANES[1] - 0.01 || Math.abs(z) > 2.6 : x !== LANES[1] || Math.abs(z) > 0.01) slots.push({ z, x, lane: l }); });
+      cols.forEach((x, l) => { if (rivalLane || x !== LANES[1] || Math.abs(z) > 0.01) slots.push({ z, x, lane: l }); });
     }
     return all.map((rv, i) => {
       const sl = slots[i], z0 = sl.z + (r() - 0.5) * 0.3, onLane = sl.x < D.RIVAL_LANE.left + 1.5;
@@ -1335,7 +1328,7 @@ details.part[open] summary::after { content: " ▴"; }
       } else if (isAhead) ahead++;
       const dz = rv.z - g.pz;
       if (g.rivalLane) {
-        // масс-старт: со всей ширины дороги сбегают на свою дорожку и дальше бегут только по ней;
+        // со старта и до финиша — только по своей дорожке (первые доли секунды расходятся из плотной колонны по местам);
         // если игрок на их дорожке, догоняющий сзади обходит его у края дорожки
         const k = clamp((g.t - rv.fd) / rv.fdur, 0, 1); // чем дальше бежать вбок, тем дольше
         if (k < 1) rv.x = rv.x0 + (rv.laneX - rv.x0) * k * k * (3 - 2 * k);
@@ -2197,19 +2190,20 @@ details.part[open] summary::after { content: " ▴"; }
     c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(-7, 0.35, 14, 0.12);
   }
 
-  function arch(c, text, kind, t) {
+  function arch(c, text, kind, t, xl) { // xl — левый край: с дорожкой соперников арка перекрывает и её
+    xl = xl == null ? -3.4 : xl; const aw = 3.4 - xl, mx = (xl + 3.4) / 2;
     const colA = kind === 'finish' ? '#ffffff' : kind === 'start' ? VIOLET : kind === 'km' ? LIME : kind === 'luzh' ? '#ffffff' : PINK;
-    c.fillStyle = colA; c.fillRect(-3.3, -5.6, 0.35, 5.6); c.fillRect(2.95, -5.6, 0.35, 5.6);
+    c.fillStyle = colA; c.fillRect(xl + 0.1, -5.6, 0.35, 5.6); c.fillRect(2.95, -5.6, 0.35, 5.6);
     c.fillStyle = kind === 'finish' ? INK : kind === 'start' || kind === 'km' ? VIOLET : kind === 'luzh' ? '#c8102e' : PINK;
-    c.fillRect(-3.4, -5.9, 6.8, 1.25);
+    c.fillRect(xl, -5.9, aw, 1.25);
     if (kind === 'finish') {
-      for (let i = 0; i < 17; i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#fff' : INK; c.fillRect(-3.4 + i * 0.4, -4.85 + j * 0.2, 0.4, 0.2); }
-    } else { c.fillStyle = LIME; c.fillRect(-3.4, -4.7, 6.8, 0.14); }
+      for (let i = 0; i < Math.round(aw / 0.4); i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#fff' : INK; c.fillRect(xl + i * 0.4, -4.85 + j * 0.2, 0.4, 0.2); }
+    } else { c.fillStyle = LIME; c.fillRect(xl, -4.7, aw, 0.14); }
     c.fillStyle = kind === 'start' ? LIME : '#fff';
     c.font = '800 0.72px "Rubik", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(text, 0, -5.27); c.textBaseline = 'alphabetic';
+    c.fillText(text, mx, -5.27); c.textBaseline = 'alphabetic';
     if (kind === 'dusty') {
-      for (let i = 0; i < 9; i++) { const a = i / 9; c.fillStyle = i % 2 ? LIME : VIOLET; ell(c, -3.1 + a * 6.2, -5.95 - (reduced ? 0 : Math.abs(Math.sin(t * 3 + i)) * 0.1), 0.18, 0.22); c.fill(); }
+      for (let i = 0; i < 9; i++) { const a = i / 9; c.fillStyle = i % 2 ? LIME : VIOLET; ell(c, xl + 0.3 + a * (aw - 0.6), -5.95 - (reduced ? 0 : Math.abs(Math.sin(t * 3 + i)) * 0.1), 0.18, 0.22); c.fill(); }
     }
   }
 
@@ -2773,7 +2767,7 @@ details.part[open] summary::after { content: " ▴"; }
         case 'dj': at(o.x); djBooth(ctx, time, musicLevel); ctx.restore(); break;
         case 'rave': at(4.4); raveSmall(ctx, time); ctx.restore(); break;
         case 'stage': at(o.x - 1.4); raveSmall(ctx, time); ctx.restore(); break;
-        case 'arch': at(0); arch(ctx, o.text, o.kind, time); ctx.restore(); break;
+        case 'arch': at(0); arch(ctx, o.text, o.kind, time, g.rivalLane ? D.RIVAL_LANE.left - 0.45 : null); ctx.restore(); break;
         case 'item': at(o.x); itemSprite(ctx, o.type, time, o.z, o.variant); ctx.restore(); break;
         case 'hf': {
           at(o.x); shadow(ctx, 0.3);
@@ -4416,12 +4410,14 @@ details.part[open] summary::after { content: " ▴"; }
       const grp = new THREE.Group(); grp.position.z = Z(z);
       const pc = kind === 'finish' ? '#ffffff' : kind === 'start' ? VIOLET : kind === 'km' ? LIME : kind === 'luzh' ? '#ffffff' : PINK;
       const pm = std(pc);
-      for (const s of [-1, 1]) { const p = boxAt(unitBox, pm, s * 3.25 - 0.18, s * 3.25 + 0.18, 0, 5.7, -0.18, 0.18); p.position.z = 0; p.castShadow = true; grp.add(p); }
+      // с дорожкой соперников арка перекрывает и её: левая опора — на тротуаре, а не посреди их дорожки
+      const xl = RL ? roadL - 0.3 : -3.25, xr = 3.25;
+      for (const px of [xl, xr]) { const p = boxAt(unitBox, pm, px - 0.18, px + 0.18, 0, 5.7, -0.18, 0.18); p.position.z = 0; p.castShadow = true; grp.add(p); }
       const face = new THREE.MeshBasicMaterial({ map: T.text(text, kind === 'finish' ? { bg: '#1e0b2e', fg: '#ffffff', checker: true, w: 1024, h: 192 } : kind === 'start' ? { bg: VIOLET, fg: LIME, stripe: LIME, w: 1024, h: 192 }
         : kind === 'km' ? { bg: VIOLET, fg: '#ffffff', stripe: LIME, w: 1024, h: 192 } : kind === 'luzh' ? { bg: '#c8102e', fg: '#ffffff', stripe: '#ffffff', w: 1024, h: 192 } : { bg: PINK, fg: '#ffffff', stripe: LIME, w: 1024, h: 192 }) });
       const side = std(kind === 'finish' ? INK : kind === 'km' ? VIOLET : kind === 'luzh' ? '#c8102e' : pc);
-      const banner = new THREE.Mesh(new THREE.BoxGeometry(6.9, 1.3, 0.3), [side, side, side, side, face, face]);
-      banner.position.y = 5.3; banner.castShadow = true; grp.add(banner);
+      const banner = new THREE.Mesh(new THREE.BoxGeometry(xr - xl + 0.4, 1.3, 0.3), [side, side, side, side, face, face]);
+      banner.position.set((xl + xr) / 2, 5.3, 0); banner.castShadow = true; grp.add(banner);
       root.add(grp);
       return grp;
     };
@@ -6033,7 +6029,9 @@ details.part[open] summary::after { content: " ▴"; }
     meter('mHr', Math.round(g.hr), (g.hr - 60) / 1.4, g.hr > 180);
     // фактический каденс: с бустером, пустыми запасами и сбитым темпом
     meter('mCad', g.cadEff, (g.cadEff - 120) / (D.CAD.boost - 120) * 100, g.cadEff < g.cad);
-    $('cCad').textContent = g.cadEff;
+    // у кнопок — выбранный каденс (сразу видно, что «+» сработал); фактический — в плашке сверху
+    $('cCad').textContent = g.cad; $('cCad').classList.toggle('low', g.cadEff < g.cad);
+    $('cadPlus').classList.toggle('lim', g.cad >= D.CAD.max); $('cadMinus').classList.toggle('lim', g.cad <= D.CAD.min);
     $('hDistrict').textContent = D.DISTRICTS[g.district].name;
     $('hProg').style.width = (km / D.KM_TOTAL * 100) + '%';
     for (const [id, k, what] of [['wGel', 'gel', 'гель'], ['wDrink', 'drink', 'питьё'], ['wFood', 'food', 'еда']]) {

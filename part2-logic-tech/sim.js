@@ -331,8 +331,9 @@
   // место соперника на своей дорожке: постоянный сдвиг, чтобы шли не гуськом, а по двое
   const laneX = (r) => D.RIVAL_LANE.x + (r() - 0.5) * D.RIVAL_LANE.spread;
   const RL_MIN = D.RIVAL_LANE.left + 0.15, RL_MAX = D.RIVAL_LANE.left + 1.35; // центры бегунов на дорожке соперников
-  // Общий масс-старт: все в коридоре перед стартовой аркой — впереди звёзды, за ними клуб по ожидаемому времени,
-  // игрок в средней полосе за самыми быстрыми. Темп ровный: клуб равномерно финиширует за 2:30–4:00 (D.CLUB_T),
+  // Общий старт: все в коридоре перед стартовой аркой — впереди звёзды, за ними клуб по ожидаемому времени. С дорожкой
+  // соперников вся толпа с самого старта стоит и бежит только на ней (решение заказчика, 09.12.2026: «чтобы не мешать
+  // главному игроку»), три полосы игрока свободны; игрок в средней полосе, вровень с ним — середина колонны. Темп ровный: клуб равномерно финиширует за 2:30–4:00 (D.CLUB_T),
   // звёзды — около идеального времени героя, 2:06–2:13 (D.STARS_T); в место и итоговое время звёзды не входят.
   const starLook = (r, st) => ({ skin: SKIN[Math.floor(r() * SKIN.length)], hair: HAIR[Math.floor(r() * HAIR.length)], longHair: st.female, female: st.female,
     shirt: '#ffffff', shorts: '#1e3a8a', stripe: '#ffd23f', cap: null, shoes: '#ffd23f', swim: false, sport: null, glasses: false });
@@ -345,14 +346,13 @@
     const stars = shuffle(r, D.STARS.slice()).map((st, k) => ({ id: 'star-' + (k + 1), name: st.name, tag: st.tag, star: true, look: starLook(r, st) }));
     strat(stars.length, D.STARS_T).forEach((T, i) => { stars[i].T = T; });
     const all = stars.sort((a, b) => a.T - b.T).concat(club.sort((a, b) => a.T - b.T));
-    // ряды на всю ширину дороги: две колонки на дорожке соперников и три полосы. С дорожкой соперников рядом с игроком
-    // (его полоса и правее) пусто — после старта все сбегают влево и пересекают его полосу только впереди или позади.
-    // Без неё — три полосы, свободно только место игрока
-    const cols = rivalLane ? [D.RIVAL_LANE.x - 0.35, D.RIVAL_LANE.x + 0.35, ...LANES] : LANES;
-    const gap = 1.25, front = D.START_Z - 1.5, slots = [];
+    // С дорожкой соперников — плотная колонна по трое только на ней (плечом к плечу, ряды через 0,9 м), на полосы игрока
+    // никто не заступает. Без неё (прежний режим) — три полосы игрока, свободно только его место
+    const cols = rivalLane ? [D.RIVAL_LANE.x - 0.45, D.RIVAL_LANE.x, D.RIVAL_LANE.x + 0.45] : LANES;
+    const gap = rivalLane ? 0.9 : 1.25, front = D.START_Z - 1.5, slots = [];
     for (let k = 0; slots.length < all.length; k++) {
       const z = front - k * gap;
-      cols.forEach((x, l) => { if (rivalLane ? x < LANES[1] - 0.01 || Math.abs(z) > 2.6 : x !== LANES[1] || Math.abs(z) > 0.01) slots.push({ z, x, lane: l }); });
+      cols.forEach((x, l) => { if (rivalLane || x !== LANES[1] || Math.abs(z) > 0.01) slots.push({ z, x, lane: l }); });
     }
     return all.map((rv, i) => {
       const sl = slots[i], z0 = sl.z + (r() - 0.5) * 0.3, onLane = sl.x < D.RIVAL_LANE.left + 1.5;
@@ -541,7 +541,7 @@
       } else if (isAhead) ahead++;
       const dz = rv.z - g.pz;
       if (g.rivalLane) {
-        // масс-старт: со всей ширины дороги сбегают на свою дорожку и дальше бегут только по ней;
+        // со старта и до финиша — только по своей дорожке (первые доли секунды расходятся из плотной колонны по местам);
         // если игрок на их дорожке, догоняющий сзади обходит его у края дорожки
         const k = clamp((g.t - rv.fd) / rv.fdur, 0, 1); // чем дальше бежать вбок, тем дольше
         if (k < 1) rv.x = rv.x0 + (rv.laneX - rv.x0) * k * k * (3 - 2 * k);

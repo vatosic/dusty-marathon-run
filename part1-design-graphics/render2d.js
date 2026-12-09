@@ -434,19 +434,20 @@
     c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(-7, 0.35, 14, 0.12);
   }
 
-  function arch(c, text, kind, t) {
+  function arch(c, text, kind, t, xl) { // xl — левый край: с дорожкой соперников арка перекрывает и её
+    xl = xl == null ? -3.4 : xl; const aw = 3.4 - xl, mx = (xl + 3.4) / 2;
     const colA = kind === 'finish' ? '#ffffff' : kind === 'start' ? VIOLET : kind === 'km' ? LIME : kind === 'luzh' ? '#ffffff' : PINK;
-    c.fillStyle = colA; c.fillRect(-3.3, -5.6, 0.35, 5.6); c.fillRect(2.95, -5.6, 0.35, 5.6);
+    c.fillStyle = colA; c.fillRect(xl + 0.1, -5.6, 0.35, 5.6); c.fillRect(2.95, -5.6, 0.35, 5.6);
     c.fillStyle = kind === 'finish' ? INK : kind === 'start' || kind === 'km' ? VIOLET : kind === 'luzh' ? '#c8102e' : PINK;
-    c.fillRect(-3.4, -5.9, 6.8, 1.25);
+    c.fillRect(xl, -5.9, aw, 1.25);
     if (kind === 'finish') {
-      for (let i = 0; i < 17; i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#fff' : INK; c.fillRect(-3.4 + i * 0.4, -4.85 + j * 0.2, 0.4, 0.2); }
-    } else { c.fillStyle = LIME; c.fillRect(-3.4, -4.7, 6.8, 0.14); }
+      for (let i = 0; i < Math.round(aw / 0.4); i++) for (let j = 0; j < 2; j++) { c.fillStyle = (i + j) % 2 ? '#fff' : INK; c.fillRect(xl + i * 0.4, -4.85 + j * 0.2, 0.4, 0.2); }
+    } else { c.fillStyle = LIME; c.fillRect(xl, -4.7, aw, 0.14); }
     c.fillStyle = kind === 'start' ? LIME : '#fff';
     c.font = '800 0.72px "Rubik", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(text, 0, -5.27); c.textBaseline = 'alphabetic';
+    c.fillText(text, mx, -5.27); c.textBaseline = 'alphabetic';
     if (kind === 'dusty') {
-      for (let i = 0; i < 9; i++) { const a = i / 9; c.fillStyle = i % 2 ? LIME : VIOLET; ell(c, -3.1 + a * 6.2, -5.95 - (reduced ? 0 : Math.abs(Math.sin(t * 3 + i)) * 0.1), 0.18, 0.22); c.fill(); }
+      for (let i = 0; i < 9; i++) { const a = i / 9; c.fillStyle = i % 2 ? LIME : VIOLET; ell(c, xl + 0.3 + a * (aw - 0.6), -5.95 - (reduced ? 0 : Math.abs(Math.sin(t * 3 + i)) * 0.1), 0.18, 0.22); c.fill(); }
     }
   }
 
@@ -1010,7 +1011,7 @@
         case 'dj': at(o.x); djBooth(ctx, time, musicLevel); ctx.restore(); break;
         case 'rave': at(4.4); raveSmall(ctx, time); ctx.restore(); break;
         case 'stage': at(o.x - 1.4); raveSmall(ctx, time); ctx.restore(); break;
-        case 'arch': at(0); arch(ctx, o.text, o.kind, time); ctx.restore(); break;
+        case 'arch': at(0); arch(ctx, o.text, o.kind, time, g.rivalLane ? D.RIVAL_LANE.left - 0.45 : null); ctx.restore(); break;
         case 'item': at(o.x); itemSprite(ctx, o.type, time, o.z, o.variant); ctx.restore(); break;
         case 'hf': {
           at(o.x); shadow(ctx, 0.3);

@@ -228,12 +228,14 @@
       const grp = new THREE.Group(); grp.position.z = Z(z);
       const pc = kind === 'finish' ? '#ffffff' : kind === 'start' ? VIOLET : kind === 'km' ? LIME : kind === 'luzh' ? '#ffffff' : PINK;
       const pm = std(pc);
-      for (const s of [-1, 1]) { const p = boxAt(unitBox, pm, s * 3.25 - 0.18, s * 3.25 + 0.18, 0, 5.7, -0.18, 0.18); p.position.z = 0; p.castShadow = true; grp.add(p); }
+      // с дорожкой соперников арка перекрывает и её: левая опора — на тротуаре, а не посреди их дорожки
+      const xl = RL ? roadL - 0.3 : -3.25, xr = 3.25;
+      for (const px of [xl, xr]) { const p = boxAt(unitBox, pm, px - 0.18, px + 0.18, 0, 5.7, -0.18, 0.18); p.position.z = 0; p.castShadow = true; grp.add(p); }
       const face = new THREE.MeshBasicMaterial({ map: T.text(text, kind === 'finish' ? { bg: '#1e0b2e', fg: '#ffffff', checker: true, w: 1024, h: 192 } : kind === 'start' ? { bg: VIOLET, fg: LIME, stripe: LIME, w: 1024, h: 192 }
         : kind === 'km' ? { bg: VIOLET, fg: '#ffffff', stripe: LIME, w: 1024, h: 192 } : kind === 'luzh' ? { bg: '#c8102e', fg: '#ffffff', stripe: '#ffffff', w: 1024, h: 192 } : { bg: PINK, fg: '#ffffff', stripe: LIME, w: 1024, h: 192 }) });
       const side = std(kind === 'finish' ? INK : kind === 'km' ? VIOLET : kind === 'luzh' ? '#c8102e' : pc);
-      const banner = new THREE.Mesh(new THREE.BoxGeometry(6.9, 1.3, 0.3), [side, side, side, side, face, face]);
-      banner.position.y = 5.3; banner.castShadow = true; grp.add(banner);
+      const banner = new THREE.Mesh(new THREE.BoxGeometry(xr - xl + 0.4, 1.3, 0.3), [side, side, side, side, face, face]);
+      banner.position.set((xl + xr) / 2, 5.3, 0); banner.castShadow = true; grp.add(banner);
       root.add(grp);
       return grp;
     };

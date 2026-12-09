@@ -158,7 +158,9 @@
     meter('mHr', Math.round(g.hr), (g.hr - 60) / 1.4, g.hr > 180);
     // фактический каденс: с бустером, пустыми запасами и сбитым темпом
     meter('mCad', g.cadEff, (g.cadEff - 120) / (D.CAD.boost - 120) * 100, g.cadEff < g.cad);
-    $('cCad').textContent = g.cadEff;
+    // у кнопок — выбранный каденс (сразу видно, что «+» сработал); фактический — в плашке сверху
+    $('cCad').textContent = g.cad; $('cCad').classList.toggle('low', g.cadEff < g.cad);
+    $('cadPlus').classList.toggle('lim', g.cad >= D.CAD.max); $('cadMinus').classList.toggle('lim', g.cad <= D.CAD.min);
     $('hDistrict').textContent = D.DISTRICTS[g.district].name;
     $('hProg').style.width = (km / D.KM_TOTAL * 100) + '%';
     for (const [id, k, what] of [['wGel', 'gel', 'гель'], ['wDrink', 'drink', 'питьё'], ['wFood', 'food', 'еда']]) {
