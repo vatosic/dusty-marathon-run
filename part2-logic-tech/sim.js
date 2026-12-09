@@ -451,6 +451,15 @@
     g.events.push({ kind: 'hit', type: o.type, title: def.label + ' +' + def.pen + ' сек', sub: parts.join(', '), good: false });
   }
 
+  // Итог забега для экрана финиша: тройка лидеров и строка игрока. Порядок — тот же, по которому считается место
+  // (итоговое время; при замедлениях все звёзды выше игрока). Время отдаём только игрока: за реальных людей — звёзд и
+  // участников клуба — результатов не показываем, только кто на каком месте.
+  D.podium = function (g) {
+    const list = g.rivals.map((rv) => ({ name: rv.name, star: !!rv.star, r: rv.T * TS - (rv.star ? D.STAR_BONUS : 0) })).sort((a, b) => a.r - b.r);
+    list.splice(Math.min(list.length, Math.max(0, g.finalPos - 1)), 0, { me: true, r: g.result });
+    return { top: list.slice(0, 3).map((e, i) => ({ pos: i + 1, name: e.name, star: !!e.star, me: !!e.me })), me: { pos: g.finalPos, time: g.result }, total: g.total };
+  };
+
   // Чистый забег: ни одного столкновения, ни шага, ни разу не кончался запас (гель, питьё, еда)
   D.isClean = (g) => !Object.keys(g.stats.hits).length && !g.stats.walks && !g.stats.empties;
 

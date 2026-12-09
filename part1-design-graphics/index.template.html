@@ -221,10 +221,32 @@ details.part[open] summary::after { content: " ▴"; }
 .card { max-width: 480px; margin: 6vh auto 0; display: grid; gap: 14px; }
 .card h2 { font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(26px, 8vw, 38px); margin: 0; line-height: 1; }
 .big-time { font-family: var(--display); font-weight: 800; font-size: clamp(44px, 15vw, 72px); color: var(--lime); line-height: 1; font-variant-numeric: tabular-nums; }
-.res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.res-grid div { background: rgba(255,255,255,0.08); border-radius: 14px; padding: 10px 12px; }
-.res-grid b { display: block; font-family: var(--display); font-size: 20px; }
-.res-grid span { font-size: 12.5px; color: var(--muted); }
+/* финиш: тройка лидеров и строка игрока (время — только у игрока), ниже — четыре числа в ряд */
+.podium-box { background: rgba(255,255,255,0.08); border-radius: 16px; padding: 10px 6px 6px; }
+.podium-box h3 { margin: 0 8px 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.podium { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.podium li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 8px; border-radius: 11px; font-size: 15.5px; font-weight: 600; line-height: 1.2; }
+.podium li i { font-style: normal; font-family: var(--display); font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted); text-align: center; }
+.podium li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podium li.star span { color: #ffd23f; }
+.podium li.me { background: var(--lime); color: var(--ink); font-weight: 800; }
+.podium li.me i { color: var(--ink); }
+.podium li.me b { font-family: var(--display); font-weight: 800; font-variant-numeric: tabular-nums; }
+.podium li.gap { display: block; padding: 0 8px 4px 16px; font-size: 14px; line-height: 0.7; letter-spacing: 0.2em; color: var(--muted); }
+.res-grid { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 6px; }
+.res-grid div { background: rgba(255,255,255,0.08); border-radius: 12px; padding: 8px 9px; min-width: 0; }
+.res-grid b { display: block; font-family: var(--display); font-size: clamp(14px, 4.2vw, 18px); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.res-grid span { font-size: 11.5px; color: var(--muted); }
+/* кнопки финиша всегда под рукой: длинный итог листается под ними */
+#finish .actions { position: sticky; bottom: calc(-1 * env(safe-area-inset-bottom, 0px) - 18px); margin: 0 -18px calc(-1 * env(safe-area-inset-bottom, 0px) - 18px); padding: 14px 18px calc(env(safe-area-inset-bottom, 0px) + 18px);
+  background: linear-gradient(to top, rgba(30,11,46,0.98) 72%, rgba(30,11,46,0)); flex-wrap: nowrap; }
+#finish .actions .btn-main { flex: 1; }
+@media (max-height: 700px) {
+  #finish .card { margin-top: 0; gap: 9px; }
+  #finish .big-time { font-size: 44px; }
+  .podium li { padding: 5px 8px; font-size: 14.5px; }
+  .podium-box { padding-top: 8px; }
+}
 .res-list { font-size: 13.5px; line-height: 1.5; margin: 0; color: var(--fg); }
 .note { font-size: 12.5px; color: var(--muted); margin: 0; line-height: 1.4; }
 #countdown { position: fixed; inset: 0; display: none; place-items: center; z-index: 8; pointer-events: none; font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(64px, 24vw, 140px); color: var(--lime); text-shadow: 0 4px 0 var(--ink), 0 0 30px rgba(255,46,147,0.6); }
@@ -377,8 +399,12 @@ details.part[open] summary::after { content: " ▴"; }
     <h2 id="finTitle">Финиш у Кремля</h2>
     <div class="big-time" id="fTime">0:00:00</div>
     <p class="note" id="fFormula"></p>
+    <div class="podium-box">
+      <h3>Тройка лидеров</h3>
+      <ol class="podium" id="fPodium"></ol>
+    </div>
     <div class="res-grid">
-      <div><b id="fPos">—</b><span>итоговое место</span></div>
+      <div><b id="fPos">—</b><span>место</span></div>
       <div><b id="fOvt">0</b><span>обгонов</span></div>
       <div><b id="fBonus">−0:00</b><span>бонусы</span></div>
       <div><b id="fPen">+0:00</b><span>штрафы</span></div>

@@ -357,7 +357,12 @@ for (const mode of ['perfect', 'smart', 'passive']) {
   const nSt = D.STARS.length;
   let g = fin();
   ok(g.finished && g.clean && g.finalPos === 1 && g.starsAhead === 0, 'чистый забег на максимуме (итог ' + fmt(g.result) + ') — первое место, звёзды позади');
+  let pd = D.podium(g);
+  ok(pd.top.length === 3 && pd.top[0].me && pd.top[1].star && pd.top[2].star && pd.me.pos === 1 && pd.me.time === g.result, 'тройка лидеров: чистый забег — игрок первый, за ним две звезды');
   g = fin((x) => { x.stats.hits.puddle = 1; }); ok(!g.clean && g.starsAhead === nSt && g.finalPos === nSt + 1, 'одно столкновение — все звёзды выше, место ' + (nSt + 1));
+  pd = D.podium(g);
+  ok(pd.top.every((e) => e.star && !e.me && e.name) && pd.me.pos === nSt + 1 && pd.total === g.total, 'тройка лидеров: при замедлении — три звезды, игрок 21-й');
+  ok(pd.top.every((e) => !('r' in e) && !('time' in e)), 'время в тройке лидеров есть только у игрока');
   g = fin((x) => { x.stats.walks = 1; }); ok(!g.clean && g.finalPos === nSt + 1, 'переход на шаг — первым не стать');
   g = fin((x) => { x.stats.empties = 1; }); ok(!g.clean && g.finalPos === nSt + 1, 'кончался запас — первым не стать');
   g = fin((x) => { x.t = 150; x.bonus = 0; }); ok(g.clean && g.starsAhead === nSt && g.finalPos > nSt, 'чистый, но медленный забег — звёзды всё равно быстрее');

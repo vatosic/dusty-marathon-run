@@ -227,10 +227,32 @@ details.part[open] summary::after { content: " ▴"; }
 .card { max-width: 480px; margin: 6vh auto 0; display: grid; gap: 14px; }
 .card h2 { font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(26px, 8vw, 38px); margin: 0; line-height: 1; }
 .big-time { font-family: var(--display); font-weight: 800; font-size: clamp(44px, 15vw, 72px); color: var(--lime); line-height: 1; font-variant-numeric: tabular-nums; }
-.res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.res-grid div { background: rgba(255,255,255,0.08); border-radius: 14px; padding: 10px 12px; }
-.res-grid b { display: block; font-family: var(--display); font-size: 20px; }
-.res-grid span { font-size: 12.5px; color: var(--muted); }
+/* финиш: тройка лидеров и строка игрока (время — только у игрока), ниже — четыре числа в ряд */
+.podium-box { background: rgba(255,255,255,0.08); border-radius: 16px; padding: 10px 6px 6px; }
+.podium-box h3 { margin: 0 8px 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.podium { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.podium li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 8px; border-radius: 11px; font-size: 15.5px; font-weight: 600; line-height: 1.2; }
+.podium li i { font-style: normal; font-family: var(--display); font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted); text-align: center; }
+.podium li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podium li.star span { color: #ffd23f; }
+.podium li.me { background: var(--lime); color: var(--ink); font-weight: 800; }
+.podium li.me i { color: var(--ink); }
+.podium li.me b { font-family: var(--display); font-weight: 800; font-variant-numeric: tabular-nums; }
+.podium li.gap { display: block; padding: 0 8px 4px 16px; font-size: 14px; line-height: 0.7; letter-spacing: 0.2em; color: var(--muted); }
+.res-grid { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 6px; }
+.res-grid div { background: rgba(255,255,255,0.08); border-radius: 12px; padding: 8px 9px; min-width: 0; }
+.res-grid b { display: block; font-family: var(--display); font-size: clamp(14px, 4.2vw, 18px); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.res-grid span { font-size: 11.5px; color: var(--muted); }
+/* кнопки финиша всегда под рукой: длинный итог листается под ними */
+#finish .actions { position: sticky; bottom: calc(-1 * env(safe-area-inset-bottom, 0px) - 18px); margin: 0 -18px calc(-1 * env(safe-area-inset-bottom, 0px) - 18px); padding: 14px 18px calc(env(safe-area-inset-bottom, 0px) + 18px);
+  background: linear-gradient(to top, rgba(30,11,46,0.98) 72%, rgba(30,11,46,0)); flex-wrap: nowrap; }
+#finish .actions .btn-main { flex: 1; }
+@media (max-height: 700px) {
+  #finish .card { margin-top: 0; gap: 9px; }
+  #finish .big-time { font-size: 44px; }
+  .podium li { padding: 5px 8px; font-size: 14.5px; }
+  .podium-box { padding-top: 8px; }
+}
 .res-list { font-size: 13.5px; line-height: 1.5; margin: 0; color: var(--fg); }
 .note { font-size: 12.5px; color: var(--muted); margin: 0; line-height: 1.4; }
 #countdown { position: fixed; inset: 0; display: none; place-items: center; z-index: 8; pointer-events: none; font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(64px, 24vw, 140px); color: var(--lime); text-shadow: 0 4px 0 var(--ink), 0 0 30px rgba(255,46,147,0.6); }
@@ -383,8 +405,12 @@ details.part[open] summary::after { content: " ▴"; }
     <h2 id="finTitle">Финиш у Кремля</h2>
     <div class="big-time" id="fTime">0:00:00</div>
     <p class="note" id="fFormula"></p>
+    <div class="podium-box">
+      <h3>Тройка лидеров</h3>
+      <ol class="podium" id="fPodium"></ol>
+    </div>
     <div class="res-grid">
-      <div><b id="fPos">—</b><span>итоговое место</span></div>
+      <div><b id="fPos">—</b><span>место</span></div>
       <div><b id="fOvt">0</b><span>обгонов</span></div>
       <div><b id="fBonus">−0:00</b><span>бонусы</span></div>
       <div><b id="fPen">+0:00</b><span>штрафы</span></div>
@@ -1243,6 +1269,15 @@ details.part[open] summary::after { content: " ▴"; }
     g.invulnT = 1.0; g.hitT = 0.45;
     g.events.push({ kind: 'hit', type: o.type, title: def.label + ' +' + def.pen + ' сек', sub: parts.join(', '), good: false });
   }
+
+  // Итог забега для экрана финиша: тройка лидеров и строка игрока. Порядок — тот же, по которому считается место
+  // (итоговое время; при замедлениях все звёзды выше игрока). Время отдаём только игрока: за реальных людей — звёзд и
+  // участников клуба — результатов не показываем, только кто на каком месте.
+  D.podium = function (g) {
+    const list = g.rivals.map((rv) => ({ name: rv.name, star: !!rv.star, r: rv.T * TS - (rv.star ? D.STAR_BONUS : 0) })).sort((a, b) => a.r - b.r);
+    list.splice(Math.min(list.length, Math.max(0, g.finalPos - 1)), 0, { me: true, r: g.result });
+    return { top: list.slice(0, 3).map((e, i) => ({ pos: i + 1, name: e.name, star: !!e.star, me: !!e.me })), me: { pos: g.finalPos, time: g.result }, total: g.total };
+  };
 
   // Чистый забег: ни одного столкновения, ни шага, ни разу не кончался запас (гель, питьё, еда)
   D.isClean = (g) => !Object.keys(g.stats.hits).length && !g.stats.walks && !g.stats.empties;
@@ -6218,6 +6253,11 @@ details.part[open] summary::after { content: " ▴"; }
     $('fFormula').textContent = 'Забег занял ' + gm + ' мин ' + String(gs).padStart(2, '0') + ' с игры — это ' + fmt(g.finishT * D.TIME_SCALE) + ' марафона (секунда игры = минута). Штрафы +' + fmtMS(g.penalty) + ', бонусы −' + fmtMS(g.bonus) + '.' +
       (g.recordCapped ? ' Быстрее 2:00:00 финишировать нельзя — результат упёрся в рекорд-лимит. Идеальный забег!' : '');
     $('fPos').textContent = g.finalPos + ' из ' + g.total;
+    // тройка лидеров и строка игрока со временем (время — только у игрока)
+    const pd = D.podium(g), esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const row = (e) => e.me ? '<li class="me"><i>' + e.pos + '</i><span>Ты</span><b>' + fmt(pd.me.time) + '</b></li>'
+      : '<li' + (e.star ? ' class="star"' : '') + '><i>' + e.pos + '</i><span>' + (e.star ? '★ ' : '') + esc(e.name) + '</span></li>';
+    $('fPodium').innerHTML = pd.top.map(row).join('') + (pd.me.pos > 3 ? (pd.me.pos > 4 ? '<li class="gap" aria-hidden="true">···</li>' : '') + row({ me: true, pos: pd.me.pos }) : '');
     $('fOvt').textContent = g.overtakes;
     $('fBonus').textContent = '−' + fmtMS(g.bonus);
     $('fPen').textContent = '+' + fmtMS(g.penalty);

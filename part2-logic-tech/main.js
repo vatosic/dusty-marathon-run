@@ -287,6 +287,11 @@
     $('fFormula').textContent = 'Забег занял ' + gm + ' мин ' + String(gs).padStart(2, '0') + ' с игры — это ' + fmt(g.finishT * D.TIME_SCALE) + ' марафона (секунда игры = минута). Штрафы +' + fmtMS(g.penalty) + ', бонусы −' + fmtMS(g.bonus) + '.' +
       (g.recordCapped ? ' Быстрее 2:00:00 финишировать нельзя — результат упёрся в рекорд-лимит. Идеальный забег!' : '');
     $('fPos').textContent = g.finalPos + ' из ' + g.total;
+    // тройка лидеров и строка игрока со временем (время — только у игрока)
+    const pd = D.podium(g), esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const row = (e) => e.me ? '<li class="me"><i>' + e.pos + '</i><span>Ты</span><b>' + fmt(pd.me.time) + '</b></li>'
+      : '<li' + (e.star ? ' class="star"' : '') + '><i>' + e.pos + '</i><span>' + (e.star ? '★ ' : '') + esc(e.name) + '</span></li>';
+    $('fPodium').innerHTML = pd.top.map(row).join('') + (pd.me.pos > 3 ? (pd.me.pos > 4 ? '<li class="gap" aria-hidden="true">···</li>' : '') + row({ me: true, pos: pd.me.pos }) : '');
     $('fOvt').textContent = g.overtakes;
     $('fBonus').textContent = '−' + fmtMS(g.bonus);
     $('fPen').textContent = '+' + fmtMS(g.penalty);
