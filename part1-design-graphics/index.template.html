@@ -105,6 +105,10 @@ body.playing #controls { display: flex; }
 .cad-minus:active, .cad-minus.on { background: rgba(255,46,147,0.75); }
 .cad-plus:active, .cad-plus.on { background: #fff; }
 .ctl.lim { opacity: 0.38; }
+/* каденс сбит столкновением: «+» пульсирует, пока игрок не разгонится */
+.cad-plus.need { animation: cadNeed 0.7s ease-in-out infinite; }
+@keyframes cadNeed { 0%, 100% { box-shadow: 0 0 0 0 rgba(200,255,26,0.75), 0 0 22px rgba(200,255,26,0.4); } 60% { box-shadow: 0 0 0 16px rgba(200,255,26,0), 0 0 22px rgba(200,255,26,0.4); } }
+@media (prefers-reduced-motion: reduce) { .cad-plus.need { animation: none; box-shadow: 0 0 0 4px #fff; } }
 .cadgrp span { min-width: 64px; font-size: 11px; text-align: center; line-height: 1.1; color: var(--muted); }
 .cadgrp span b { display: block; font-family: var(--display); font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; color: #fff; }
 .cadgrp span b.low { color: #ff8fc4; } /* фактический каденс сейчас ниже выбранного — не хватает запасов, шаг или столкновение */
@@ -325,10 +329,10 @@ details.part[open] summary::after { content: " ▴"; }
       <dl class="how">
         <dt>Полосы</dt><dd>свайп влево или вправо. Соперники бегут по своей дорожке слева и не мешают</dd>
         <dt>Прыжок</dt><dd>тап в любом месте экрана — через лужи, фан-барьеры и собак. Волонтёра, фотографа и самокатчика — только обежать</dd>
-        <dt>Каденс</dt><dd>от 160 до 200 кнопками + и − внизу экрана: чем выше, тем быстрее. До 200 — только когда есть и гель, и питьё, и еда</dd>
+        <dt>Каденс</dt><dd>от 160 до 200 кнопками + и − внизу экрана (можно держать): чем выше, тем быстрее. До 200 — только когда есть и гель, и питьё, и еда</dd>
         <dt>Запасы</dt><dd>гель действует 20 с, питьё 25 с, еда 30 с, за 5 с до конца — предупреждение. Кончился гель или питьё — переходишь на шаг, пока не подберёшь. Без еды — каденс −10</dd>
         <dt>Бустеры</dt><dd>кофеин, магний, пуэр — 5 с на каденсе 210</dd>
-        <dt>Столкновения</dt><dd>лужа сбивает каденс на 20, остальное — на 50, почти до шага; через 3 с темп вернётся</dd>
+        <dt>Столкновения</dt><dd>любое препятствие — штраф по времени, и каденс падает до 120. Сам он не вернётся: разгоняйся кнопкой + (её можно держать). Бустер поднимает сбитый каденс до 160</dd>
         <dt>Время</dt><dd>секунда игры — минута марафона; быстрее 2:00:00 не пробежать</dd>
       </dl>
       <button class="btn-sec sheet-close" type="button" data-close>Понятно</button>

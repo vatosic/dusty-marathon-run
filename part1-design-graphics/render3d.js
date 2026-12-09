@@ -14,7 +14,7 @@
     { dpr: 1.15, crowdShadow: false, shadows: true }, { dpr: 1.15, crowdShadow: false, shadows: false }];
   let qLevel = 0;
   let renderer, scene, camera, overlay, octx, W = 1, H = 1, dpr = 1, odpr = 1, maxDpr = 1, reduced = false, time = 0, pitch = 0.2;
-  let hemi, sun, world = null, crowd = null, player = null, curGame = null;
+  let hemi, sun, world = null, crowd = null, crowdFar = null, player = null, curGame = null;
   const camState = { x: 0, y: 3.4, back: 6.9 };
   const pools = {};
   const speedLines = [];
@@ -48,6 +48,9 @@
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
     scene.add(sun); scene.add(sun.target);
     crowd = new D.Chars.Crowd(scene, 200);
+    // танцпол Лужников и рейв-точек — отдельная толпа без теней: там до сотни человек разом, и на iPhone именно эта зона
+    // просаживала кадры (тень — второй проход по всем фигурам)
+    crowdFar = new D.Chars.Crowd(scene, 140); crowdFar.setShadow(false);
     player = D.Chars.buildRig({ skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#121216', shoes: '#f4f4f4', cap: PINK, stripe: '#2a2a30' }, { shirtTex: D.Tex.shirt() });
     scene.add(player.root);
     buildFx();
@@ -258,7 +261,7 @@
   // Адаптивное качество: если кадр стабильно дольше 26 мс — по шагу: мягче разрешение → без теней толпы → ещё мягче → без теней.
   // Ровные 30 кадров/с при любом качестве — это ограничение системы (режим энергосбережения iPhone), а не слабый телефон:
   // тогда возвращаем полное качество и больше не трогаем.
-  let ftAvg = 16, qTimer = 0, lastNow = 0, cap30 = 0, qLock = false, qCapped = false;
+  let ftAvg = 16, qTimer = 0, lastNow = 0, cap30 = 0, qLock = false, qCapped = false, upTimer = 0, upNeed = 600;
   function setQuality(l) {
     const q = QL[l]; qLevel = l;
     const nd = Math.min(maxDpr, q.dpr);
@@ -273,7 +276,13 @@
     const now = performance.now();
     if (lastNow) { const ft = Math.min(100, now - lastNow); ftAvg += (ft - ftAvg) * 0.05; cap30 += ((ft > 30 && ft < 37 ? 1 : 0) - cap30) * 0.03; }
     lastNow = now; qTimer++;
-    if (qLock || qTimer <= 120) return;
+    if (qLock) return;
+    // тяжёлое место позади (кадры снова быстрые 10 с подряд) — возвращаем качество на шаг; каждый следующий возврат ждёт вдвое дольше
+    if (qLevel > 0 && !qCapped) {
+      upTimer = ftAvg < 18.5 ? upTimer + 1 : 0;
+      if (upTimer > upNeed) { setQuality(qLevel - 1); upTimer = 0; qTimer = 0; upNeed = Math.min(upNeed * 2, 7200); return; }
+    }
+    if (qTimer <= 120) return;
     if (qCapped) { if (ftAvg > 42) { setQuality(QL.length - 1); qLock = true; } return; } // на полном качестве хуже 30 к/с — телефон и правда слабый
     if (ftAvg > 26) {
       if (qLevel < QL.length - 1) { setQuality(qLevel + 1); qTimer = 0; }
@@ -311,7 +320,7 @@
     sun.target.updateMatrixWorld();
 
     poolsBegin();
-    crowd.begin();
+    crowd.begin(); crowdFar.begin();
     const labels = [];
 
     // герой
@@ -359,12 +368,13 @@
     const zFrom = g.pz - camState.back + 1, zTo = g.pz + 150;
     let lo = 0, hi = sc.fans.length;
     while (lo < hi) { const m = (lo + hi) >> 1; if (sc.fans[m].z < zFrom) lo = m + 1; else hi = m; }
-    for (let i = lo; i < sc.fans.length && sc.fans[i].z < zTo && !crowd.full(); i++) {
-      const f = sc.fans[i];
+    for (let i = lo; i < sc.fans.length && sc.fans[i].z < zTo; i++) {
+      const f = sc.fans[i], cw = f.zone ? crowdFar : crowd;
+      if (cw.full()) continue;
       if (f.zone && f.z > g.pz + 110) continue; // танцпол Лужников — только ближняя часть
       const pose = f.sign ? 'sign' : f.pose;
       const ry = 2.5 + (f.phase - 3) * 0.08;
-      crowd.add({ x: f.x, z: Z(f.z), ry }, f.look, (J) => D.Chars.posePerson(J, pose, time, f.phase));
+      cw.add({ x: f.x, z: Z(f.z), ry }, f.look, (J) => D.Chars.posePerson(J, pose, time, f.phase));
       if (f.sign && f.z < g.pz + 110) {
         const s = take('sign', () => makeObstacle('sign'));
         const tex = D.Tex.text(f.sign, { bg: (f.phase * 10 | 0) % 3 === 0 ? PINK : (f.phase * 10 | 0) % 3 === 1 ? LIME : '#ffffff', fg: (f.phase * 10 | 0) % 3 === 0 ? '#ffffff' : INK, w: 512, h: 184 });
@@ -443,7 +453,7 @@
       }
     }
     poolsEnd();
-    crowd.end();
+    crowd.end(); crowdFar.end();
 
     renderer.render(scene, camera);
     drawOverlay(g, dt, labels);

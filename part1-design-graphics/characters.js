@@ -470,7 +470,7 @@
       set.n++; total++;
     };
     this.end = () => {
-      for (const k of ['m', 'f']) { const set = sets[k]; set.im.count = set.n; set.im.visible = set.n > 0; set.im.instanceMatrix.needsUpdate = true; set.tex.needsUpdate = true; }
+      for (const k of ['m', 'f']) { const set = sets[k]; set.im.count = set.n; set.im.visible = set.n > 0; if (set.n > 0) { set.im.instanceMatrix.needsUpdate = true; set.tex.needsUpdate = true; } } // пустую толпу в видеопамять не шлём
     };
   };
 

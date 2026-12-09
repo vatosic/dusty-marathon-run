@@ -17,9 +17,10 @@
   }
   D.rng = mulberry32;
 
-  // Каденс: игрок выбирает 160…200. Каждый пустой запас (гель, питьё, еда) −10, столкновение — на 3 с минус своё значение,
-  // бустер — 5 с на 210. Скорость растёт со степенью каденса: шаг чаще и длиннее.
-  D.CAD = { min: 160, max: 200, start: 160, step: 4, ref: 180, exp: 1.8, empty: 10, boost: 210, floor: 60 };
+  // Каденс: игрок выбирает 160…200. Каждый пустой запас (гель, питьё, еда) −10, бустер — 5 с на 210.
+  // Столкновение с препятствием сбивает выбранный каденс до 120 (hit) — сам он не возвращается, поднимать обратно
+  // кнопкой «+» (решение заказчика, 09.12.2026). Скорость растёт со степенью каденса: шаг чаще и длиннее.
+  D.CAD = { min: 160, max: 200, start: 160, step: 4, hit: 120, ref: 180, exp: 1.8, empty: 10, boost: 210, floor: 60 };
   D.BASE_SPEED = 16.2;
   D.JUMP_V = 8.4; D.GRAVITY = 24;
 
@@ -27,7 +28,6 @@
   D.SUPPLY = { gel: 20, drink: 25, food: 30 };
   D.SUPPLY_WARN = 5;   // предупреждение за 5 с до конца запаса
   D.BOOST_T = 5;       // бустер: 5 с на каденсе 210
-  D.HIT_T = 3;         // столкновение сбивает каденс на 3 с, затем он возвращается к прежнему
   // Переход на шаг: кончился гель или питьё — через WALK_GRACE секунд герой выдыхается и идёт пешком
   // (каденс шага WALK_CAD, скорость WALK_SPEED), пока не подберёт то, чего не хватает. Еда по-прежнему даёт каденс −10.
   D.WALK = { supplies: ['gel', 'drink'], grace: 1.5, cad: 116, speed: 7.0, accel: 1.2 };
@@ -48,15 +48,15 @@
   };
   D.variantOf = (o) => (D.ITEMS[o.type].variants || []).find((v) => v.id === o.variant) || null;
 
-  // cad — насколько столкновение сбивает каденс; t — сколько секунд (по умолчанию D.HIT_T)
+  // pen — штраф в секундах; любое столкновение сбивает каденс до D.CAD.hit
   D.OBST = {
-    puddle:       { label: 'ЛУЖА', pen: 5, cad: 20, h: 0.14, w: 1.3, jump: true },
-    fanbarrier:   { label: 'ФАН-БАРЬЕР', pen: 8, cad: 50, h: 0.62, w: 1.3, jump: true },
-    dog:          { label: 'СОБАКА', pen: 6, cad: 50, h: 0.55, w: 0.95, jump: true },
-    photographer: { label: 'ФОТОГРАФ', pen: 7, cad: 50, h: 1.8, w: 0.7, jump: false },
-    scooter:      { label: 'САМОКАТЧИК', pen: 9, cad: 50, h: 1.7, w: 0.8, jump: false },
-    volunteer:    { label: 'ВОЛОНТЁР', pen: 7, cad: 50, h: 1.75, w: 0.75, jump: false },
-    runner:       { label: 'БЕГУН', pen: 4, cad: 20, t: 1.5, h: 1.7, w: 0.6, jump: false }
+    puddle:       { label: 'ЛУЖА', pen: 5, h: 0.14, w: 1.3, jump: true },
+    fanbarrier:   { label: 'ФАН-БАРЬЕР', pen: 8, h: 0.62, w: 1.3, jump: true },
+    dog:          { label: 'СОБАКА', pen: 6, h: 0.55, w: 0.95, jump: true },
+    photographer: { label: 'ФОТОГРАФ', pen: 7, h: 1.8, w: 0.7, jump: false },
+    scooter:      { label: 'САМОКАТЧИК', pen: 9, h: 1.7, w: 0.8, jump: false },
+    volunteer:    { label: 'ВОЛОНТЁР', pen: 7, h: 1.75, w: 0.75, jump: false },
+    runner:       { label: 'БЕГУН', pen: 4, h: 1.7, w: 0.6, jump: false }
   };
   // полоса, которую непрыгаемое препятствие перекрывает в своём ряду
   D.hardLane = (o) => (o.type === 'photographer' || o.type === 'scooter' ? o.target : o.lane);
@@ -376,7 +376,7 @@
       seed, plan, scenery: D.buildScenery(seed, { rivalLane }), rivals, rivalLane,
       t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0,
       cad: D.CAD.start, cadEff: D.CAD.start, gel: D.SUPPLY.gel, drink: D.SUPPLY.drink, food: D.SUPPLY.food, hr: 92,
-      walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, hitPen: 0, hitPenT: 0,
+      walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, knock: false,
       flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff',
       objIdx: 0, overtakes: 0, position: 1 + rivals.filter((rv) => !rv.star && rv.z0 > 0).length, total: participants.length + 1,
       district: 0, unlocked: {}, warn: { gel: false, drink: false, food: false }, splits: [],
@@ -395,15 +395,15 @@
     if (a === 'left') g.lane = Math.max(g.rivalLane ? -1 : 0, g.lane - 1); // −1 — дорожка соперников
     else if (a === 'right') g.lane = Math.min(2, g.lane + 1);
     else if (a === 'jump') { if (g.y <= 0.001) { g.vy = D.JUMP_V; g.events.push({ kind: 'jump' }); } }
-    else if (a === 'cadUp') g.cad = Math.min(D.CAD.max, g.cad + D.CAD.step);
-    else if (a === 'cadDown') g.cad = Math.max(D.CAD.min, g.cad - D.CAD.step);
+    else if (a === 'cadUp') { g.cad = Math.min(D.CAD.max, g.cad + D.CAD.step); if (g.cad >= D.CAD.min) g.knock = false; }
+    else if (a === 'cadDown') { if (g.cad > D.CAD.min) g.cad = Math.max(D.CAD.min, g.cad - D.CAD.step); } // сбитый (ниже 160) «−» не трогает
   };
 
-  // Фактический каденс: бустер — 210; иначе выбранный минус 10 за каждый пустой запас и минус сбитый столкновением темп
+  // Фактический каденс: бустер — 210; иначе выбранный (после столкновения он сбит до 120) минус 10 за каждый пустой запас
   D.speedFactors = function (g) {
     const empty = (g.gel <= 0) + (g.drink <= 0) + (g.food <= 0);
     if (g.walking) return { cad: D.WALK.cad, empty, walk: true, cadF: Math.pow(D.WALK.cad / D.CAD.ref, D.CAD.exp) };
-    const cad = g.boostT > 0 ? D.CAD.boost : Math.max(D.CAD.floor, g.cad - D.CAD.empty * empty - (g.hitPenT > 0 ? g.hitPen : 0));
+    const cad = g.boostT > 0 ? D.CAD.boost : Math.max(D.CAD.floor, g.cad - D.CAD.empty * empty);
     return { cad, empty, cadF: Math.pow(cad / D.CAD.ref, D.CAD.exp) };
   };
 
@@ -422,7 +422,8 @@
       if (o.type === 'gel') title = 'ГЕЛЬ ' + v.name + ' −' + def.bonus + ' сек';
       sub = D.SUPPLY_NAME[k] + ' на ' + D.SUPPLY[k] + ' с' + (wasEmpty ? ' · каденс +' + D.CAD.empty : '');
     } else if (o.type === 'boost') {
-      g.boostT = D.BOOST_T; g.boostKind = v.id; g.hitPen = 0; g.hitPenT = 0;
+      g.boostT = D.BOOST_T; g.boostKind = v.id;
+      if (g.cad < D.CAD.min) { g.cad = D.CAD.min; g.knock = false; } // бустер поднимает сбитый каденс до 160
       sub = D.BOOST_T + ' с на каденсе ' + D.CAD.boost;
     } else if (o.type === 'pacer') g.pacerT = 8;
     g.pickT = 0.5; g.pickColor = v ? v.color : def.color;
@@ -441,10 +442,9 @@
     o.hit = true;
     g.penalty += def.pen; g.stats.penaltySec += def.pen;
     g.stats.hits[o.type] = (g.stats.hits[o.type] || 0) + 1;
-    // темп сбит на своё значение и вернётся к прежнему через 3 с (повторное столкновение — по большему)
-    const dur = def.t || D.HIT_T;
-    g.hitPen = Math.max(g.hitPenT > 0 ? g.hitPen : 0, def.cad); g.hitPenT = Math.max(g.hitPenT, dur);
-    const parts = ['каденс −' + def.cad + ' на ' + dur + ' с'];
+    // выбранный каденс сбит до 120 и сам не вернётся — игрок разгоняется кнопкой «+»
+    g.cad = D.CAD.hit; g.knock = true;
+    const parts = ['каденс ' + D.CAD.hit + ' — разгоняйся кнопкой «+»'];
     if (g.boostT > 0) { g.boostT = 0; parts.push('бустер прерван'); }
     if (o.type === 'photographer') g.flashT = 0.4;
     g.invulnT = 1.0; g.hitT = 0.45;
@@ -460,7 +460,6 @@
     g.pacerT = Math.max(0, g.pacerT - dt); g.invulnT = Math.max(0, g.invulnT - dt); g.flashT = Math.max(0, g.flashT - dt);
     g.hitT = Math.max(0, g.hitT - dt); g.pickT = Math.max(0, g.pickT - dt);
     if (g.boostT > 0) { g.boostT = Math.max(0, g.boostT - dt); if (g.boostT === 0) g.events.push({ kind: 'boostEnd' }); }
-    if (g.hitPenT > 0) { g.hitPenT = Math.max(0, g.hitPenT - dt); if (g.hitPenT === 0) g.hitPen = 0; }
 
     // запасы тают по секундам игры; за 5 с до конца — предупреждение, на нуле — каденс −10
     for (const k of ['gel', 'drink', 'food']) {

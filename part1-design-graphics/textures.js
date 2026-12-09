@@ -14,6 +14,24 @@
     if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
     return t;
   }
+  /* Текстуры «цвет → прозрачность» (свечения, лучи, облака) считаем по точкам сами, а не градиентом canvas. Safari на iPhone
+     рисует градиенты с шумом (дизеринг), а при загрузке в WebGL цвет делится на прозрачность: там, где она почти нулевая,
+     вместо цвета выходили разноцветные точки — «шум» в облаках на iPhone 13 Pro Max, 09.12.2026. fn(u, v) → [r, g, b, a 0…1], v = 0 внизу. */
+  function fadeTex(w, h, fn) {
+    const d = new Uint8Array(w * h * 4);
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+      const c = fn((x + 0.5) / w, (y + 0.5) / h);
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = Math.round(Math.max(0, Math.min(1, c[3])) * 255);
+    }
+    const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat);
+    t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+    return t;
+  }
+  function rgba(str) {
+    const m = /rgba?\(([^)]+)\)/.exec(str);
+    if (m) { const q = m[1].split(',').map(Number); return [q[0], q[1], q[2], q.length > 3 ? q[3] : 1]; }
+    const c = new THREE.Color(str); return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255), 1];
+  }
   T.dispose = function () { cache.forEach((t) => t.dispose && t.dispose()); cache.clear(); };
 
   /* Майка героя: развёртка вокруг корпуса. u = 0.5 — центр спины. */
@@ -182,30 +200,23 @@
   T.glow = function (color) {
     const key = 'glow' + color;
     if (cache.has(key)) return cache.get(key);
-    const c = canvas(64, 256), x = c.getContext('2d');
-    const g = x.createLinearGradient(0, 256, 0, 0);
-    g.addColorStop(0, color + 'cc'); g.addColorStop(1, color + '00');
-    x.fillStyle = g; x.fillRect(0, 0, 64, 256);
-    const t = tex(c); cache.set(key, t); return t;
+    const k = rgba(color);
+    const t = fadeTex(8, 128, (u, v) => [k[0], k[1], k[2], 0.8 * (1 - v)]); // у земли ярче, кверху гаснет
+    cache.set(key, t); return t;
   };
 
   // Луч света: яркий у источника (верх развёртки), к концу гаснет; цвет задаёт материал
   T.beam = function () {
     if (cache.has('beam')) return cache.get('beam');
-    const c = canvas(64, 256), x = c.getContext('2d');
-    const g = x.createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0, 'rgba(255,255,255,0.85)'); g.addColorStop(0.35, 'rgba(255,255,255,0.32)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 64, 256);
-    const t = tex(c); cache.set('beam', t); return t;
+    const t = fadeTex(8, 128, (u, v) => { const q = 1 - v; return [255, 255, 255, q < 0.35 ? 0.85 - (0.85 - 0.32) * q / 0.35 : 0.32 * (1 - (q - 0.35) / 0.65)]; });
+    cache.set('beam', t); return t;
   };
   T.radial = function (inner, outer) {
     const key = 'rad' + inner + outer;
     if (cache.has(key)) return cache.get(key);
-    const c = canvas(128, 128), x = c.getContext('2d');
-    const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, inner); g.addColorStop(1, outer);
-    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-    const t = tex(c); cache.set(key, t); return t;
+    const a = rgba(inner), b = rgba(outer);
+    const t = fadeTex(128, 128, (u, v) => { const q = Math.min(1, Math.hypot(u - 0.5, v - 0.5) * 2); return [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q, a[3] + (b[3] - a[3]) * q]; });
+    cache.set(key, t); return t;
   };
 
   T.sky = function (top, mid, hor) {
@@ -218,14 +229,14 @@
 
   T.cloud = function () {
     if (cache.has('cloud')) return cache.get('cloud');
-    const c = canvas(256, 128), x = c.getContext('2d'); const r = D.rng(3);
-    for (let i = 0; i < 9; i++) {
-      const cx = 50 + r() * 156, cy = 60 + r() * 30, rr = 25 + r() * 30;
-      const g = x.createRadialGradient(cx, cy, 0, cx, cy, rr);
-      g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      x.fillStyle = g; x.fillRect(0, 0, 256, 128);
-    }
-    const t = tex(c); cache.set('cloud', t); return t;
+    const r = D.rng(3), blobs = [];
+    for (let i = 0; i < 9; i++) blobs.push([50 + r() * 156, 60 + r() * 30, 25 + r() * 30]);
+    const t = fadeTex(256, 128, (u, v) => { // девять мягких белых пятен, наложенных друг на друга
+      const px = u * 256, py = (1 - v) * 128; let keep = 1;
+      for (const b of blobs) { const dd = Math.hypot(px - b[0], py - b[1]); if (dd < b[2]) keep *= 1 - 0.9 * (1 - dd / b[2]); }
+      return [255, 255, 255, 1 - keep];
+    });
+    cache.set('cloud', t); return t;
   };
 
   // Силуэты ориентиров рисуются в метрах и переносятся на холст

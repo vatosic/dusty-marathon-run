@@ -162,7 +162,7 @@ const cadOf = (g) => D.speedFactors(g).cad;
   let g = rigged([]); g.cad = D.CAD.max;
   const ev = [];
   const runE = (sec) => run(g, sec, (gg) => { for (const e of gg.events) ev.push([e.kind, e.res, gg.t]); gg.events.length = 0; });
-  ok(D.CAD.start === 160 && D.CAD.min === 160 && D.CAD.max === 200, 'каденс 160…200, старт 160');
+  ok(D.CAD.start === 160 && D.CAD.min === 160 && D.CAD.max === 200 && D.CAD.hit === 120, 'каденс 160…200, старт 160, после столкновения 120');
   ok(cadOf(g) === 200, 'при полных запасах можно бежать на 200');
   runE(16);
   ok(ev.some((e) => e[0] === 'warn' && e[1] === 'gel' && Math.abs(e[2] - 15) < 0.05) && g.warn.gel && !g.warn.drink, 'предупреждение за 5 с до конца геля');
@@ -217,15 +217,17 @@ const cadOf = (g) => D.speedFactors(g).cad;
   const v = (c) => { const gg = rigged([]); gg.cad = c; gg.speed = 0; run(gg, 3); return gg.speed; };
   ok(v(200) > v(180) * 1.12 && v(180) > v(160) * 1.12, 'выше каденс — быстрее бег');
 
-  // столкновения: лужа −20, остальные −50; через 3 с — прежний каденс
-  g = rigged([mk('puddle', 12, 1)]); g.cad = 180; until(g, (gg) => gg.hitPenT > 0, 4);
-  ok(cadOf(g) === 160 && g.penalty === 5, 'лужа: каденс −20 и +5 с');
-  run(g, 2.9); ok(cadOf(g) === 160, 'лужа держит −20 почти 3 с');
-  run(g, 0.2); ok(cadOf(g) === 180, 'через 3 с — прежний каденс');
+  // столкновения: любое препятствие сбивает выбранный каденс до 120 — сам он не возвращается, поднимать кнопкой «+»
+  g = rigged([mk('puddle', 12, 1)]); g.cad = 200; until(g, (gg) => gg.knock, 4);
+  ok(g.cad === 120 && cadOf(g) === 120 && g.penalty === 5, 'лужа: каденс сбит с 200 до 120 и +5 с');
+  run(g, 6); ok(g.cad === 120 && cadOf(g) === 120 && g.knock, 'сам каденс после столкновения не возвращается');
+  D.act(g, 'cadDown'); ok(g.cad === 120, '«−» сбитый каденс не трогает');
+  D.act(g, 'cadUp'); ok(g.cad === 124 && g.knock, '«+» поднимает сбитый каденс по шагу');
+  for (let i = 0; i < 9; i++) D.act(g, 'cadUp'); ok(g.cad === 160 && !g.knock, 'десять нажатий «+» — снова 160');
+  for (let i = 0; i < 12; i++) D.act(g, 'cadUp'); ok(g.cad === 200, 'и дальше до 200');
   for (const t of ['fanbarrier', 'volunteer']) {
-    g = rigged([mk(t, 12, 1)]); g.cad = 180; until(g, (gg) => gg.hitPenT > 0, 4);
-    ok(cadOf(g) === 130 && g.stats.hits[t] === 1, t + ': каденс −50');
-    run(g, 3.05); ok(cadOf(g) === 180, t + ': через 3 с — прежний каденс');
+    g = rigged([mk(t, 12, 1)]); g.cad = 180; until(g, (gg) => gg.knock, 4);
+    ok(g.cad === 120 && cadOf(g) === 120 && g.stats.hits[t] === 1, t + ': каденс сбит до 120');
   }
   g = rigged([mk('photographer', 40, 1, { target: 1, x: 3.3 })]); run(g, 5);
   ok(g.stats.hits.photographer === 1 && g.flashT >= 0, 'фотограф выходит в полосу');
@@ -250,7 +252,7 @@ const cadOf = (g) => D.speedFactors(g).cad;
   ok(g.stats.hits.puddle === 2, 'лужа в следующем ряду засчитывается и сразу после столкновения');
   // пейсер
   g = rigged([mk('pacer', 20, 1), mk('volunteer', 60, 1)]); run(g, 7);
-  ok(g.stats.shield === 1 && !g.stats.hits.volunteer && g.penalty === 0 && g.hitPen === 0, 'пейсер поглощает столкновение');
+  ok(g.stats.shield === 1 && !g.stats.hits.volunteer && g.penalty === 0 && !g.knock && g.cad === D.CAD.start, 'пейсер поглощает столкновение');
   g = rigged([mk('pacer', 20, 1), mk('volunteer', 220, 1)]); run(g, 22);
   ok(g.stats.hits.volunteer === 1, 'защита пейсера заканчивается через 8 сек');
   // бустеры: 5 с на каденсе 210
@@ -260,11 +262,11 @@ const cadOf = (g) => D.speedFactors(g).cad;
     run(g, 4.9); ok(cadOf(g) === 210, id + ': держится почти 5 с');
     run(g, 0.2); ok(g.boostT === 0 && cadOf(g) === D.CAD.start, id + ': через 5 с — прежний каденс');
   }
-  g = rigged([mk('boost', 15, 1, { variant: 'puer' }), mk('puddle', 40, 1)]); until(g, (gg) => gg.hitPenT > 0, 5);
-  ok(g.boostT === 0 && cadOf(g) === D.CAD.start - D.OBST.puddle.cad, 'столкновение прерывает бустер');
+  g = rigged([mk('boost', 15, 1, { variant: 'puer' }), mk('puddle', 40, 1)]); until(g, (gg) => gg.knock, 5);
+  ok(g.boostT === 0 && cadOf(g) === D.CAD.hit, 'столкновение прерывает бустер и сбивает каденс до 120');
   g = rigged([mk('fanbarrier', 15, 1), mk('boost', 18, 0, { variant: 'magnesium' })]);
-  until(g, (gg) => gg.hitPenT > 0, 4); D.act(g, 'left'); until(g, (gg) => gg.boostT > 0, 3);
-  ok(g.boostT > 0 && g.hitPen === 0 && cadOf(g) === 210, 'бустер снимает сбитый темп');
+  until(g, (gg) => gg.knock, 4); D.act(g, 'left'); until(g, (gg) => gg.boostT > 0, 3);
+  ok(g.boostT > 0 && !g.knock && g.cad === D.CAD.min && cadOf(g) === 210, 'бустер поднимает сбитый каденс до 160');
   // каждый ништяк и бонус
   for (const t of Object.keys(D.ITEMS)) {
     const variant = D.ITEMS[t].variants ? D.ITEMS[t].variants[0].id : undefined;

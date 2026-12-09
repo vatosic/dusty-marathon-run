@@ -161,6 +161,7 @@
     // у кнопок — выбранный каденс (сразу видно, что «+» сработал); фактический — в плашке сверху
     $('cCad').textContent = g.cad; $('cCad').classList.toggle('low', g.cadEff < g.cad);
     $('cadPlus').classList.toggle('lim', g.cad >= D.CAD.max); $('cadMinus').classList.toggle('lim', g.cad <= D.CAD.min);
+    $('cadPlus').classList.toggle('need', !!g.knock); // каденс сбит столкновением — «+» зовёт нажать
     $('hDistrict').textContent = D.DISTRICTS[g.district].name;
     $('hProg').style.width = (km / D.KM_TOTAL * 100) + '%';
     for (const [id, k, what] of [['wGel', 'gel', 'гель'], ['wDrink', 'drink', 'питьё'], ['wFood', 'food', 'еда']]) {
@@ -173,7 +174,7 @@
     if (g.boostT > 0) chips += '<span class="chip c-caff">' + D.ITEMS.boost.variants.find((v) => v.id === g.boostKind).name + ' · ' + D.CAD.boost + ' · ' + Math.ceil(g.boostT) + ' с</span>';
     if (g.pacerT > 0) chips += '<span class="chip c-pacer">Пейсер ' + Math.ceil(g.pacerT) + ' с</span>';
     if (g.walking) chips += '<span class="chip c-walk">Идёшь шагом — нужен ' + D.WALK.supplies.filter((k) => g[k] <= 0).map((k) => D.SUPPLY_NAME[k]).join(' и ') + '</span>';
-    if (g.hitPenT > 0) chips += '<span class="chip c-slow">Темп −' + g.hitPen + ' · ' + Math.ceil(g.hitPenT) + ' с</span>';
+    if (g.knock && !g.walking) chips += '<span class="chip c-slow">Каденс сбит до ' + g.cad + ' — жми «+»</span>';
     if (chips !== lastChips || force) { $('chips').innerHTML = chips; lastChips = chips; }
   }
 
@@ -326,7 +327,14 @@
     if (handled && (state === 'run' || state === 'countdown')) e.preventDefault();
   });
   document.querySelectorAll('#controls [data-act]').forEach((b) => {
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); act(b.dataset.act); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120); });
+    // нажатие — один шаг каденса; если держать — шаги идут подряд (со 120 до 200 — около двух секунд)
+    let hold = 0, rep = 0;
+    const stop = () => { clearTimeout(hold); clearInterval(rep); hold = rep = 0; b.classList.remove('on'); };
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); stop(); act(b.dataset.act); b.classList.add('on');
+      hold = setTimeout(() => { rep = setInterval(() => { if (state === 'run') act(b.dataset.act); else stop(); }, 90); }, 260);
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, stop);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   });
   // свайпы по игровому полю

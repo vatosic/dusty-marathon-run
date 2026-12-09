@@ -111,6 +111,10 @@ body.playing #controls { display: flex; }
 .cad-minus:active, .cad-minus.on { background: rgba(255,46,147,0.75); }
 .cad-plus:active, .cad-plus.on { background: #fff; }
 .ctl.lim { opacity: 0.38; }
+/* каденс сбит столкновением: «+» пульсирует, пока игрок не разгонится */
+.cad-plus.need { animation: cadNeed 0.7s ease-in-out infinite; }
+@keyframes cadNeed { 0%, 100% { box-shadow: 0 0 0 0 rgba(200,255,26,0.75), 0 0 22px rgba(200,255,26,0.4); } 60% { box-shadow: 0 0 0 16px rgba(200,255,26,0), 0 0 22px rgba(200,255,26,0.4); } }
+@media (prefers-reduced-motion: reduce) { .cad-plus.need { animation: none; box-shadow: 0 0 0 4px #fff; } }
 .cadgrp span { min-width: 64px; font-size: 11px; text-align: center; line-height: 1.1; color: var(--muted); }
 .cadgrp span b { display: block; font-family: var(--display); font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; color: #fff; }
 .cadgrp span b.low { color: #ff8fc4; } /* фактический каденс сейчас ниже выбранного — не хватает запасов, шаг или столкновение */
@@ -331,10 +335,10 @@ details.part[open] summary::after { content: " ▴"; }
       <dl class="how">
         <dt>Полосы</dt><dd>свайп влево или вправо. Соперники бегут по своей дорожке слева и не мешают</dd>
         <dt>Прыжок</dt><dd>тап в любом месте экрана — через лужи, фан-барьеры и собак. Волонтёра, фотографа и самокатчика — только обежать</dd>
-        <dt>Каденс</dt><dd>от 160 до 200 кнопками + и − внизу экрана: чем выше, тем быстрее. До 200 — только когда есть и гель, и питьё, и еда</dd>
+        <dt>Каденс</dt><dd>от 160 до 200 кнопками + и − внизу экрана (можно держать): чем выше, тем быстрее. До 200 — только когда есть и гель, и питьё, и еда</dd>
         <dt>Запасы</dt><dd>гель действует 20 с, питьё 25 с, еда 30 с, за 5 с до конца — предупреждение. Кончился гель или питьё — переходишь на шаг, пока не подберёшь. Без еды — каденс −10</dd>
         <dt>Бустеры</dt><dd>кофеин, магний, пуэр — 5 с на каденсе 210</dd>
-        <dt>Столкновения</dt><dd>лужа сбивает каденс на 20, остальное — на 50, почти до шага; через 3 с темп вернётся</dd>
+        <dt>Столкновения</dt><dd>любое препятствие — штраф по времени, и каденс падает до 120. Сам он не вернётся: разгоняйся кнопкой + (её можно держать). Бустер поднимает сбитый каденс до 160</dd>
         <dt>Время</dt><dd>секунда игры — минута марафона; быстрее 2:00:00 не пробежать</dd>
       </dl>
       <button class="btn-sec sheet-close" type="button" data-close>Понятно</button>
@@ -804,9 +808,10 @@ details.part[open] summary::after { content: " ▴"; }
   }
   D.rng = mulberry32;
 
-  // Каденс: игрок выбирает 160…200. Каждый пустой запас (гель, питьё, еда) −10, столкновение — на 3 с минус своё значение,
-  // бустер — 5 с на 210. Скорость растёт со степенью каденса: шаг чаще и длиннее.
-  D.CAD = { min: 160, max: 200, start: 160, step: 4, ref: 180, exp: 1.8, empty: 10, boost: 210, floor: 60 };
+  // Каденс: игрок выбирает 160…200. Каждый пустой запас (гель, питьё, еда) −10, бустер — 5 с на 210.
+  // Столкновение с препятствием сбивает выбранный каденс до 120 (hit) — сам он не возвращается, поднимать обратно
+  // кнопкой «+» (решение заказчика, 09.12.2026). Скорость растёт со степенью каденса: шаг чаще и длиннее.
+  D.CAD = { min: 160, max: 200, start: 160, step: 4, hit: 120, ref: 180, exp: 1.8, empty: 10, boost: 210, floor: 60 };
   D.BASE_SPEED = 16.2;
   D.JUMP_V = 8.4; D.GRAVITY = 24;
 
@@ -814,7 +819,6 @@ details.part[open] summary::after { content: " ▴"; }
   D.SUPPLY = { gel: 20, drink: 25, food: 30 };
   D.SUPPLY_WARN = 5;   // предупреждение за 5 с до конца запаса
   D.BOOST_T = 5;       // бустер: 5 с на каденсе 210
-  D.HIT_T = 3;         // столкновение сбивает каденс на 3 с, затем он возвращается к прежнему
   // Переход на шаг: кончился гель или питьё — через WALK_GRACE секунд герой выдыхается и идёт пешком
   // (каденс шага WALK_CAD, скорость WALK_SPEED), пока не подберёт то, чего не хватает. Еда по-прежнему даёт каденс −10.
   D.WALK = { supplies: ['gel', 'drink'], grace: 1.5, cad: 116, speed: 7.0, accel: 1.2 };
@@ -835,15 +839,15 @@ details.part[open] summary::after { content: " ▴"; }
   };
   D.variantOf = (o) => (D.ITEMS[o.type].variants || []).find((v) => v.id === o.variant) || null;
 
-  // cad — насколько столкновение сбивает каденс; t — сколько секунд (по умолчанию D.HIT_T)
+  // pen — штраф в секундах; любое столкновение сбивает каденс до D.CAD.hit
   D.OBST = {
-    puddle:       { label: 'ЛУЖА', pen: 5, cad: 20, h: 0.14, w: 1.3, jump: true },
-    fanbarrier:   { label: 'ФАН-БАРЬЕР', pen: 8, cad: 50, h: 0.62, w: 1.3, jump: true },
-    dog:          { label: 'СОБАКА', pen: 6, cad: 50, h: 0.55, w: 0.95, jump: true },
-    photographer: { label: 'ФОТОГРАФ', pen: 7, cad: 50, h: 1.8, w: 0.7, jump: false },
-    scooter:      { label: 'САМОКАТЧИК', pen: 9, cad: 50, h: 1.7, w: 0.8, jump: false },
-    volunteer:    { label: 'ВОЛОНТЁР', pen: 7, cad: 50, h: 1.75, w: 0.75, jump: false },
-    runner:       { label: 'БЕГУН', pen: 4, cad: 20, t: 1.5, h: 1.7, w: 0.6, jump: false }
+    puddle:       { label: 'ЛУЖА', pen: 5, h: 0.14, w: 1.3, jump: true },
+    fanbarrier:   { label: 'ФАН-БАРЬЕР', pen: 8, h: 0.62, w: 1.3, jump: true },
+    dog:          { label: 'СОБАКА', pen: 6, h: 0.55, w: 0.95, jump: true },
+    photographer: { label: 'ФОТОГРАФ', pen: 7, h: 1.8, w: 0.7, jump: false },
+    scooter:      { label: 'САМОКАТЧИК', pen: 9, h: 1.7, w: 0.8, jump: false },
+    volunteer:    { label: 'ВОЛОНТЁР', pen: 7, h: 1.75, w: 0.75, jump: false },
+    runner:       { label: 'БЕГУН', pen: 4, h: 1.7, w: 0.6, jump: false }
   };
   // полоса, которую непрыгаемое препятствие перекрывает в своём ряду
   D.hardLane = (o) => (o.type === 'photographer' || o.type === 'scooter' ? o.target : o.lane);
@@ -1163,7 +1167,7 @@ details.part[open] summary::after { content: " ▴"; }
       seed, plan, scenery: D.buildScenery(seed, { rivalLane }), rivals, rivalLane,
       t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0,
       cad: D.CAD.start, cadEff: D.CAD.start, gel: D.SUPPLY.gel, drink: D.SUPPLY.drink, food: D.SUPPLY.food, hr: 92,
-      walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, hitPen: 0, hitPenT: 0,
+      walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, knock: false,
       flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff',
       objIdx: 0, overtakes: 0, position: 1 + rivals.filter((rv) => !rv.star && rv.z0 > 0).length, total: participants.length + 1,
       district: 0, unlocked: {}, warn: { gel: false, drink: false, food: false }, splits: [],
@@ -1182,15 +1186,15 @@ details.part[open] summary::after { content: " ▴"; }
     if (a === 'left') g.lane = Math.max(g.rivalLane ? -1 : 0, g.lane - 1); // −1 — дорожка соперников
     else if (a === 'right') g.lane = Math.min(2, g.lane + 1);
     else if (a === 'jump') { if (g.y <= 0.001) { g.vy = D.JUMP_V; g.events.push({ kind: 'jump' }); } }
-    else if (a === 'cadUp') g.cad = Math.min(D.CAD.max, g.cad + D.CAD.step);
-    else if (a === 'cadDown') g.cad = Math.max(D.CAD.min, g.cad - D.CAD.step);
+    else if (a === 'cadUp') { g.cad = Math.min(D.CAD.max, g.cad + D.CAD.step); if (g.cad >= D.CAD.min) g.knock = false; }
+    else if (a === 'cadDown') { if (g.cad > D.CAD.min) g.cad = Math.max(D.CAD.min, g.cad - D.CAD.step); } // сбитый (ниже 160) «−» не трогает
   };
 
-  // Фактический каденс: бустер — 210; иначе выбранный минус 10 за каждый пустой запас и минус сбитый столкновением темп
+  // Фактический каденс: бустер — 210; иначе выбранный (после столкновения он сбит до 120) минус 10 за каждый пустой запас
   D.speedFactors = function (g) {
     const empty = (g.gel <= 0) + (g.drink <= 0) + (g.food <= 0);
     if (g.walking) return { cad: D.WALK.cad, empty, walk: true, cadF: Math.pow(D.WALK.cad / D.CAD.ref, D.CAD.exp) };
-    const cad = g.boostT > 0 ? D.CAD.boost : Math.max(D.CAD.floor, g.cad - D.CAD.empty * empty - (g.hitPenT > 0 ? g.hitPen : 0));
+    const cad = g.boostT > 0 ? D.CAD.boost : Math.max(D.CAD.floor, g.cad - D.CAD.empty * empty);
     return { cad, empty, cadF: Math.pow(cad / D.CAD.ref, D.CAD.exp) };
   };
 
@@ -1209,7 +1213,8 @@ details.part[open] summary::after { content: " ▴"; }
       if (o.type === 'gel') title = 'ГЕЛЬ ' + v.name + ' −' + def.bonus + ' сек';
       sub = D.SUPPLY_NAME[k] + ' на ' + D.SUPPLY[k] + ' с' + (wasEmpty ? ' · каденс +' + D.CAD.empty : '');
     } else if (o.type === 'boost') {
-      g.boostT = D.BOOST_T; g.boostKind = v.id; g.hitPen = 0; g.hitPenT = 0;
+      g.boostT = D.BOOST_T; g.boostKind = v.id;
+      if (g.cad < D.CAD.min) { g.cad = D.CAD.min; g.knock = false; } // бустер поднимает сбитый каденс до 160
       sub = D.BOOST_T + ' с на каденсе ' + D.CAD.boost;
     } else if (o.type === 'pacer') g.pacerT = 8;
     g.pickT = 0.5; g.pickColor = v ? v.color : def.color;
@@ -1228,10 +1233,9 @@ details.part[open] summary::after { content: " ▴"; }
     o.hit = true;
     g.penalty += def.pen; g.stats.penaltySec += def.pen;
     g.stats.hits[o.type] = (g.stats.hits[o.type] || 0) + 1;
-    // темп сбит на своё значение и вернётся к прежнему через 3 с (повторное столкновение — по большему)
-    const dur = def.t || D.HIT_T;
-    g.hitPen = Math.max(g.hitPenT > 0 ? g.hitPen : 0, def.cad); g.hitPenT = Math.max(g.hitPenT, dur);
-    const parts = ['каденс −' + def.cad + ' на ' + dur + ' с'];
+    // выбранный каденс сбит до 120 и сам не вернётся — игрок разгоняется кнопкой «+»
+    g.cad = D.CAD.hit; g.knock = true;
+    const parts = ['каденс ' + D.CAD.hit + ' — разгоняйся кнопкой «+»'];
     if (g.boostT > 0) { g.boostT = 0; parts.push('бустер прерван'); }
     if (o.type === 'photographer') g.flashT = 0.4;
     g.invulnT = 1.0; g.hitT = 0.45;
@@ -1247,7 +1251,6 @@ details.part[open] summary::after { content: " ▴"; }
     g.pacerT = Math.max(0, g.pacerT - dt); g.invulnT = Math.max(0, g.invulnT - dt); g.flashT = Math.max(0, g.flashT - dt);
     g.hitT = Math.max(0, g.hitT - dt); g.pickT = Math.max(0, g.pickT - dt);
     if (g.boostT > 0) { g.boostT = Math.max(0, g.boostT - dt); if (g.boostT === 0) g.events.push({ kind: 'boostEnd' }); }
-    if (g.hitPenT > 0) { g.hitPenT = Math.max(0, g.hitPenT - dt); if (g.hitPenT === 0) g.hitPen = 0; }
 
     // запасы тают по секундам игры; за 5 с до конца — предупреждение, на нуле — каденс −10
     for (const k of ['gel', 'drink', 'food']) {
@@ -3002,6 +3005,24 @@ details.part[open] summary::after { content: " ▴"; }
     if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
     return t;
   }
+  /* Текстуры «цвет → прозрачность» (свечения, лучи, облака) считаем по точкам сами, а не градиентом canvas. Safari на iPhone
+     рисует градиенты с шумом (дизеринг), а при загрузке в WebGL цвет делится на прозрачность: там, где она почти нулевая,
+     вместо цвета выходили разноцветные точки — «шум» в облаках на iPhone 13 Pro Max, 09.12.2026. fn(u, v) → [r, g, b, a 0…1], v = 0 внизу. */
+  function fadeTex(w, h, fn) {
+    const d = new Uint8Array(w * h * 4);
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+      const c = fn((x + 0.5) / w, (y + 0.5) / h);
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = Math.round(Math.max(0, Math.min(1, c[3])) * 255);
+    }
+    const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat);
+    t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+    return t;
+  }
+  function rgba(str) {
+    const m = /rgba?\(([^)]+)\)/.exec(str);
+    if (m) { const q = m[1].split(',').map(Number); return [q[0], q[1], q[2], q.length > 3 ? q[3] : 1]; }
+    const c = new THREE.Color(str); return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255), 1];
+  }
   T.dispose = function () { cache.forEach((t) => t.dispose && t.dispose()); cache.clear(); };
 
   /* Майка героя: развёртка вокруг корпуса. u = 0.5 — центр спины. */
@@ -3170,30 +3191,23 @@ details.part[open] summary::after { content: " ▴"; }
   T.glow = function (color) {
     const key = 'glow' + color;
     if (cache.has(key)) return cache.get(key);
-    const c = canvas(64, 256), x = c.getContext('2d');
-    const g = x.createLinearGradient(0, 256, 0, 0);
-    g.addColorStop(0, color + 'cc'); g.addColorStop(1, color + '00');
-    x.fillStyle = g; x.fillRect(0, 0, 64, 256);
-    const t = tex(c); cache.set(key, t); return t;
+    const k = rgba(color);
+    const t = fadeTex(8, 128, (u, v) => [k[0], k[1], k[2], 0.8 * (1 - v)]); // у земли ярче, кверху гаснет
+    cache.set(key, t); return t;
   };
 
   // Луч света: яркий у источника (верх развёртки), к концу гаснет; цвет задаёт материал
   T.beam = function () {
     if (cache.has('beam')) return cache.get('beam');
-    const c = canvas(64, 256), x = c.getContext('2d');
-    const g = x.createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0, 'rgba(255,255,255,0.85)'); g.addColorStop(0.35, 'rgba(255,255,255,0.32)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 64, 256);
-    const t = tex(c); cache.set('beam', t); return t;
+    const t = fadeTex(8, 128, (u, v) => { const q = 1 - v; return [255, 255, 255, q < 0.35 ? 0.85 - (0.85 - 0.32) * q / 0.35 : 0.32 * (1 - (q - 0.35) / 0.65)]; });
+    cache.set('beam', t); return t;
   };
   T.radial = function (inner, outer) {
     const key = 'rad' + inner + outer;
     if (cache.has(key)) return cache.get(key);
-    const c = canvas(128, 128), x = c.getContext('2d');
-    const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, inner); g.addColorStop(1, outer);
-    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-    const t = tex(c); cache.set(key, t); return t;
+    const a = rgba(inner), b = rgba(outer);
+    const t = fadeTex(128, 128, (u, v) => { const q = Math.min(1, Math.hypot(u - 0.5, v - 0.5) * 2); return [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q, a[3] + (b[3] - a[3]) * q]; });
+    cache.set(key, t); return t;
   };
 
   T.sky = function (top, mid, hor) {
@@ -3206,14 +3220,14 @@ details.part[open] summary::after { content: " ▴"; }
 
   T.cloud = function () {
     if (cache.has('cloud')) return cache.get('cloud');
-    const c = canvas(256, 128), x = c.getContext('2d'); const r = D.rng(3);
-    for (let i = 0; i < 9; i++) {
-      const cx = 50 + r() * 156, cy = 60 + r() * 30, rr = 25 + r() * 30;
-      const g = x.createRadialGradient(cx, cy, 0, cx, cy, rr);
-      g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      x.fillStyle = g; x.fillRect(0, 0, 256, 128);
-    }
-    const t = tex(c); cache.set('cloud', t); return t;
+    const r = D.rng(3), blobs = [];
+    for (let i = 0; i < 9; i++) blobs.push([50 + r() * 156, 60 + r() * 30, 25 + r() * 30]);
+    const t = fadeTex(256, 128, (u, v) => { // девять мягких белых пятен, наложенных друг на друга
+      const px = u * 256, py = (1 - v) * 128; let keep = 1;
+      for (const b of blobs) { const dd = Math.hypot(px - b[0], py - b[1]); if (dd < b[2]) keep *= 1 - 0.9 * (1 - dd / b[2]); }
+      return [255, 255, 255, 1 - keep];
+    });
+    cache.set('cloud', t); return t;
   };
 
   // Силуэты ориентиров рисуются в метрах и переносятся на холст
@@ -3747,7 +3761,7 @@ details.part[open] summary::after { content: " ▴"; }
       set.n++; total++;
     };
     this.end = () => {
-      for (const k of ['m', 'f']) { const set = sets[k]; set.im.count = set.n; set.im.visible = set.n > 0; set.im.instanceMatrix.needsUpdate = true; set.tex.needsUpdate = true; }
+      for (const k of ['m', 'f']) { const set = sets[k]; set.im.count = set.n; set.im.visible = set.n > 0; if (set.n > 0) { set.im.instanceMatrix.needsUpdate = true; set.tex.needsUpdate = true; } } // пустую толпу в видеопамять не шлём
     };
   };
 
@@ -4766,7 +4780,7 @@ details.part[open] summary::after { content: " ▴"; }
     { dpr: 1.15, crowdShadow: false, shadows: true }, { dpr: 1.15, crowdShadow: false, shadows: false }];
   let qLevel = 0;
   let renderer, scene, camera, overlay, octx, W = 1, H = 1, dpr = 1, odpr = 1, maxDpr = 1, reduced = false, time = 0, pitch = 0.2;
-  let hemi, sun, world = null, crowd = null, player = null, curGame = null;
+  let hemi, sun, world = null, crowd = null, crowdFar = null, player = null, curGame = null;
   const camState = { x: 0, y: 3.4, back: 6.9 };
   const pools = {};
   const speedLines = [];
@@ -4800,6 +4814,9 @@ details.part[open] summary::after { content: " ▴"; }
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
     scene.add(sun); scene.add(sun.target);
     crowd = new D.Chars.Crowd(scene, 200);
+    // танцпол Лужников и рейв-точек — отдельная толпа без теней: там до сотни человек разом, и на iPhone именно эта зона
+    // просаживала кадры (тень — второй проход по всем фигурам)
+    crowdFar = new D.Chars.Crowd(scene, 140); crowdFar.setShadow(false);
     player = D.Chars.buildRig({ skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#121216', shoes: '#f4f4f4', cap: PINK, stripe: '#2a2a30' }, { shirtTex: D.Tex.shirt() });
     scene.add(player.root);
     buildFx();
@@ -5010,7 +5027,7 @@ details.part[open] summary::after { content: " ▴"; }
   // Адаптивное качество: если кадр стабильно дольше 26 мс — по шагу: мягче разрешение → без теней толпы → ещё мягче → без теней.
   // Ровные 30 кадров/с при любом качестве — это ограничение системы (режим энергосбережения iPhone), а не слабый телефон:
   // тогда возвращаем полное качество и больше не трогаем.
-  let ftAvg = 16, qTimer = 0, lastNow = 0, cap30 = 0, qLock = false, qCapped = false;
+  let ftAvg = 16, qTimer = 0, lastNow = 0, cap30 = 0, qLock = false, qCapped = false, upTimer = 0, upNeed = 600;
   function setQuality(l) {
     const q = QL[l]; qLevel = l;
     const nd = Math.min(maxDpr, q.dpr);
@@ -5025,7 +5042,13 @@ details.part[open] summary::after { content: " ▴"; }
     const now = performance.now();
     if (lastNow) { const ft = Math.min(100, now - lastNow); ftAvg += (ft - ftAvg) * 0.05; cap30 += ((ft > 30 && ft < 37 ? 1 : 0) - cap30) * 0.03; }
     lastNow = now; qTimer++;
-    if (qLock || qTimer <= 120) return;
+    if (qLock) return;
+    // тяжёлое место позади (кадры снова быстрые 10 с подряд) — возвращаем качество на шаг; каждый следующий возврат ждёт вдвое дольше
+    if (qLevel > 0 && !qCapped) {
+      upTimer = ftAvg < 18.5 ? upTimer + 1 : 0;
+      if (upTimer > upNeed) { setQuality(qLevel - 1); upTimer = 0; qTimer = 0; upNeed = Math.min(upNeed * 2, 7200); return; }
+    }
+    if (qTimer <= 120) return;
     if (qCapped) { if (ftAvg > 42) { setQuality(QL.length - 1); qLock = true; } return; } // на полном качестве хуже 30 к/с — телефон и правда слабый
     if (ftAvg > 26) {
       if (qLevel < QL.length - 1) { setQuality(qLevel + 1); qTimer = 0; }
@@ -5063,7 +5086,7 @@ details.part[open] summary::after { content: " ▴"; }
     sun.target.updateMatrixWorld();
 
     poolsBegin();
-    crowd.begin();
+    crowd.begin(); crowdFar.begin();
     const labels = [];
 
     // герой
@@ -5111,12 +5134,13 @@ details.part[open] summary::after { content: " ▴"; }
     const zFrom = g.pz - camState.back + 1, zTo = g.pz + 150;
     let lo = 0, hi = sc.fans.length;
     while (lo < hi) { const m = (lo + hi) >> 1; if (sc.fans[m].z < zFrom) lo = m + 1; else hi = m; }
-    for (let i = lo; i < sc.fans.length && sc.fans[i].z < zTo && !crowd.full(); i++) {
-      const f = sc.fans[i];
+    for (let i = lo; i < sc.fans.length && sc.fans[i].z < zTo; i++) {
+      const f = sc.fans[i], cw = f.zone ? crowdFar : crowd;
+      if (cw.full()) continue;
       if (f.zone && f.z > g.pz + 110) continue; // танцпол Лужников — только ближняя часть
       const pose = f.sign ? 'sign' : f.pose;
       const ry = 2.5 + (f.phase - 3) * 0.08;
-      crowd.add({ x: f.x, z: Z(f.z), ry }, f.look, (J) => D.Chars.posePerson(J, pose, time, f.phase));
+      cw.add({ x: f.x, z: Z(f.z), ry }, f.look, (J) => D.Chars.posePerson(J, pose, time, f.phase));
       if (f.sign && f.z < g.pz + 110) {
         const s = take('sign', () => makeObstacle('sign'));
         const tex = D.Tex.text(f.sign, { bg: (f.phase * 10 | 0) % 3 === 0 ? PINK : (f.phase * 10 | 0) % 3 === 1 ? LIME : '#ffffff', fg: (f.phase * 10 | 0) % 3 === 0 ? '#ffffff' : INK, w: 512, h: 184 });
@@ -5195,7 +5219,7 @@ details.part[open] summary::after { content: " ▴"; }
       }
     }
     poolsEnd();
-    crowd.end();
+    crowd.end(); crowdFar.end();
 
     renderer.render(scene, camera);
     drawOverlay(g, dt, labels);
@@ -6058,6 +6082,7 @@ details.part[open] summary::after { content: " ▴"; }
     // у кнопок — выбранный каденс (сразу видно, что «+» сработал); фактический — в плашке сверху
     $('cCad').textContent = g.cad; $('cCad').classList.toggle('low', g.cadEff < g.cad);
     $('cadPlus').classList.toggle('lim', g.cad >= D.CAD.max); $('cadMinus').classList.toggle('lim', g.cad <= D.CAD.min);
+    $('cadPlus').classList.toggle('need', !!g.knock); // каденс сбит столкновением — «+» зовёт нажать
     $('hDistrict').textContent = D.DISTRICTS[g.district].name;
     $('hProg').style.width = (km / D.KM_TOTAL * 100) + '%';
     for (const [id, k, what] of [['wGel', 'gel', 'гель'], ['wDrink', 'drink', 'питьё'], ['wFood', 'food', 'еда']]) {
@@ -6070,7 +6095,7 @@ details.part[open] summary::after { content: " ▴"; }
     if (g.boostT > 0) chips += '<span class="chip c-caff">' + D.ITEMS.boost.variants.find((v) => v.id === g.boostKind).name + ' · ' + D.CAD.boost + ' · ' + Math.ceil(g.boostT) + ' с</span>';
     if (g.pacerT > 0) chips += '<span class="chip c-pacer">Пейсер ' + Math.ceil(g.pacerT) + ' с</span>';
     if (g.walking) chips += '<span class="chip c-walk">Идёшь шагом — нужен ' + D.WALK.supplies.filter((k) => g[k] <= 0).map((k) => D.SUPPLY_NAME[k]).join(' и ') + '</span>';
-    if (g.hitPenT > 0) chips += '<span class="chip c-slow">Темп −' + g.hitPen + ' · ' + Math.ceil(g.hitPenT) + ' с</span>';
+    if (g.knock && !g.walking) chips += '<span class="chip c-slow">Каденс сбит до ' + g.cad + ' — жми «+»</span>';
     if (chips !== lastChips || force) { $('chips').innerHTML = chips; lastChips = chips; }
   }
 
@@ -6223,7 +6248,14 @@ details.part[open] summary::after { content: " ▴"; }
     if (handled && (state === 'run' || state === 'countdown')) e.preventDefault();
   });
   document.querySelectorAll('#controls [data-act]').forEach((b) => {
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); act(b.dataset.act); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120); });
+    // нажатие — один шаг каденса; если держать — шаги идут подряд (со 120 до 200 — около двух секунд)
+    let hold = 0, rep = 0;
+    const stop = () => { clearTimeout(hold); clearInterval(rep); hold = rep = 0; b.classList.remove('on'); };
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); stop(); act(b.dataset.act); b.classList.add('on');
+      hold = setTimeout(() => { rep = setInterval(() => { if (state === 'run') act(b.dataset.act); else stop(); }, 90); }, 260);
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, stop);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   });
   // свайпы по игровому полю
