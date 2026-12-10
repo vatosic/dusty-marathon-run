@@ -331,39 +331,45 @@
   // место соперника на своей дорожке: постоянный сдвиг, чтобы шли не гуськом, а по двое
   const laneX = (r) => D.RIVAL_LANE.x + (r() - 0.5) * D.RIVAL_LANE.spread;
   const RL_MIN = D.RIVAL_LANE.left + 0.15, RL_MAX = D.RIVAL_LANE.left + 1.35; // центры бегунов на дорожке соперников
-  // Общий старт: все в коридоре перед стартовой аркой — впереди звёзды, за ними клуб по ожидаемому времени. С дорожкой
-  // соперников вся толпа с самого старта стоит и бежит только на ней (решение заказчика, 09.12.2026: «чтобы не мешать
-  // главному игроку»), три полосы игрока свободны; игрок в средней полосе, вровень с ним — середина колонны. Темп ровный: клуб равномерно финиширует за 2:30–4:00 (D.CLUB_T),
-  // звёзды — лидеры: бегут идеально, 2:10–2:13 (D.STARS_T), и входят в место (решение заказчика, 09.12.2026).
+  // Звёзды — лидеры: стартуют колонной перед игроком, бегут идеально, 2:10–2:13 (D.STARS_T), и входят в место.
+  // Клуб растянут по всей трассе (D.CLUB_PACE, D.CLUB_REF_T — решение заказчика, 10.12.2026): у каждого свой темп и своя
+  // фора, игрок догоняет участников по одному от старта до финиша — сперва новичков, под конец сильнейших.
+  // С дорожкой соперников все бегут только по ней (решение заказчика, 09.12.2026), три полосы игрока свободны.
   const starLook = (r, st) => ({ skin: SKIN[Math.floor(r() * SKIN.length)], hair: HAIR[Math.floor(r() * HAIR.length)], longHair: st.female, female: st.female,
     shirt: '#ffffff', shorts: '#1e3a8a', stripe: '#ffd23f', cap: null, shoes: '#ffd23f', swim: false, sport: null, glasses: false });
   D.initRivals = function (participants, seed, rivalLane) {
     const r = mulberry32(seed ^ 0x51ed27);
     // равномерно по слоям: у каждого свой слой [a + k·w, a + (k+1)·w), внутри — случайно
     const strat = (n, ab) => shuffle(r, [...Array(n).keys()]).map((k) => ab[0] + (ab[1] - ab[0]) * (k + r()) / n);
-    const club = participants.map((p) => ({ id: p.id, name: p.name, look: D.randomLook(r, false) }));
-    strat(club.length, D.CLUB_T).forEach((T, i) => { club[i].T = T; });
     const stars = shuffle(r, D.STARS.slice()).map((st, k) => ({ id: 'star-' + (k + 1), name: st.name, tag: st.tag, star: true, look: starLook(r, st) }));
     strat(stars.length, D.STARS_T).forEach((T, i) => { stars[i].T = T; });
-    const all = stars.sort((a, b) => a.T - b.T).concat(club.sort((a, b) => a.T - b.T));
-    // С дорожкой соперников — плотная колонна по трое только на ней (плечом к плечу, ряды через 0,9 м), на полосы игрока
-    // никто не заступает. Без неё (прежний режим) — три полосы игрока, свободно только его место
+    stars.sort((a, b) => a.T - b.T);
+    // звёзды — колонна по трое перед игроком на дорожке соперников (без неё — на полосах игрока, его место свободно)
     const cols = rivalLane ? [D.RIVAL_LANE.x - 0.45, D.RIVAL_LANE.x, D.RIVAL_LANE.x + 0.45] : LANES;
     const gap = rivalLane ? 0.9 : 1.25, front = D.START_Z - 1.5, slots = [];
-    for (let k = 0; slots.length < all.length; k++) {
+    for (let k = 0; slots.length < stars.length; k++) {
       const z = front - k * gap;
       cols.forEach((x, l) => { if (rivalLane || x !== LANES[1] || Math.abs(z) > 0.01) slots.push({ z, x, lane: l }); });
     }
-    return all.map((rv, i) => {
-      const sl = slots[i], z0 = sl.z + (r() - 0.5) * 0.3, onLane = sl.x < D.RIVAL_LANE.left + 1.5;
-      const lx = onLane ? sl.x + (r() - 0.5) * 0.2 : laneX(r);
-      return Object.assign(rv, { z0, v: (L - z0) / (rv.T - TAU), y: 0, lane: rivalLane ? Math.floor(r() * 3) : sl.lane, laneX: lx,
-        x0: sl.x, fd: 0.1 + r() * 0.6, fdur: 0.6 + Math.abs(lx - sl.x) * 0.35, x: sl.x, z: z0, ahead: z0 > 0, passed: false, phase: r() * 6.28, dodge: 0 });
+    stars.forEach((rv, i) => {
+      const sl = slots[i], z0 = sl.z + (r() - 0.5) * 0.3, lx = rivalLane ? sl.x + (r() - 0.5) * 0.2 : laneX(r);
+      Object.assign(rv, { z0, v: (L - z0) / (rv.T - TAU), lane: rivalLane ? Math.floor(r() * 3) : sl.lane, laneX: lx, x0: sl.x, fd: 0.1 + r() * 0.6, fdur: 0.6 + Math.abs(lx - sl.x) * 0.35 });
     });
+    // клуб: кому какой темп — случайно в каждом забеге. k-й по силе бежит в темпе p от опорного игрока и получает фору,
+    // с которой опорный игрок догонит его на доле f дистанции: z0 = f·L·(1 − p). Новички — в начале, сильнейшие — у финиша
+    const club = shuffle(r, participants.map((p) => ({ id: p.id, name: p.name, look: D.randomLook(r, false) })));
+    const n = club.length, vRef = L / D.CLUB_REF_T, zMin = D.START_Z + 3;
+    club.forEach((rv, k) => {
+      const f = 0.004 + 0.97 * (k + 0.15 + r() * 0.7) / n, p = D.CLUB_PACE[0] + (D.CLUB_PACE[1] - D.CLUB_PACE[0]) * (k + r()) / n;
+      const z0 = Math.max(zMin + k * 0.9, f * L * (1 - p)), v = p * vRef, // самые первые — сразу за стартовой аркой, не ближе
+        lx = rivalLane ? clamp(laneX(r), RL_MIN, RL_MAX) : LANES[Math.floor(r() * 3)];
+      Object.assign(rv, { z0, v, T: (L - z0) / v, run: true, lane: rivalLane ? Math.floor(r() * 3) : LANES.indexOf(lx), laneX: lx, x0: lx, fd: 0, fdur: 0.01 });
+    });
+    return stars.concat(club.sort((a, b) => a.T - b.T)).map((rv) => Object.assign(rv, { y: 0, x: rv.x0, z: rv.z0, ahead: rv.z0 > 0, passed: false, phase: r() * 6.28, dodge: 0 }));
   };
-  // все разгоняются со старта, как игрок (за ~1/3 с), и финишируют ровно через T
+  // звёзды разгоняются со старта, как игрок (за ~1/3 с); клуб уже на трассе и бежит ровно (run). Каждый финиширует ровно через T
   const TAU = 1 / 3;
-  D.rivalZ = (rv, t) => Math.min(L, rv.z0 + rv.v * (t - TAU + TAU * Math.exp(-t / TAU)));
+  D.rivalZ = (rv, t) => Math.min(L, rv.z0 + rv.v * (rv.run ? t : t - TAU + TAU * Math.exp(-t / TAU)));
 
   /* ---------------- Состояние забега ---------------- */
   // соперники бегут по своей дорожке слева (игрок может на неё заходить); opts.rivalLane = false — прежний режим,
@@ -553,7 +559,7 @@
       if (isAhead) ahead++; // в место входят все: и клуб, и звёзды
       const dz = rv.z - g.pz;
       if (g.rivalLane) {
-        // со старта и до финиша — только по своей дорожке (первые доли секунды расходятся из плотной колонны по местам);
+        // со старта и до финиша — только по своей дорожке (звёзды первые доли секунды расходятся из колонны по местам);
         // если игрок на их дорожке, догоняющий сзади обходит его у края дорожки
         const k = clamp((g.t - rv.fd) / rv.fdur, 0, 1); // чем дальше бежать вбок, тем дольше
         if (k < 1) rv.x = rv.x0 + (rv.laneX - rv.x0) * k * k * (3 - 2 * k);
