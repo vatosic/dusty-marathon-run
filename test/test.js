@@ -100,10 +100,10 @@ ok(D.findDistrict(6.9) === 0 && D.findDistrict(7) === 1 && D.findDistrict(24) ==
 // 3b. Встроенный список клуба и звёзды бега
 {
   const club = D.clubParticipants();
-  ok(club.length === 100 && new Set(club.map((p) => p.name)).size === 100, 'клуб: 100 уникальных имён');
+  ok(club.length === 149 && new Set(club.map((p) => p.name)).size === 149 && club.length > D.CLUB_FIELD, 'клуб: 149 уникальных имён — больше, чем мест на трассе');
   ok(club.every((p) => p.count === null && /^club-\d{3}$/.test(p.id) && p.name.length <= 24 && !/[@\d]/.test(p.name)), 'клуб: без ID сайта, счётчиков и контактов');
   ok(!club.some((p) => /EVENT/i.test(p.name)), 'клуб: служебный аккаунт исключён');
-  ok(D.STARS.length === 20 && new Set(D.STARS.map((st) => st.name)).size === 20 && D.STARS.every((st) => st.tag && ['sprint', 'mid', 'long'].includes(st.kind)), 'звёзды: 20 с подписями');
+  ok(D.STARS.length === 21 && new Set(D.STARS.map((st) => st.name)).size === 21 && D.STARS.some((st) => st.name === 'Элиуд Кипчоге') && D.STARS.every((st) => st.tag && ['sprint', 'mid', 'long'].includes(st.kind)), 'звёзды: 21 с подписями, среди них Элиуд Кипчоге');
   // каждый старт — заново: порядок клуба на трассе и звёзд в колонне случайный, при том же сиде — тот же
   {
     const order = (seed) => { const rv = D.initRivals(club, seed, true); return [rv.filter((x) => !x.star).sort((a, b) => a.z0 - b.z0).map((x) => x.name).join('|'), rv.filter((x) => x.star).sort((a, b) => b.z0 - a.z0).map((x) => x.name).join('|'), rv.filter((x) => x.star).sort((a, b) => a.T - b.T).map((x) => x.name).join('|')]; };
@@ -116,13 +116,26 @@ ok(D.findDistrict(6.9) === 0 && D.findDistrict(7) === 1 && D.findDistrict(24) ==
       const f = st.reduce((q, x) => (x.z0 > q.z0 ? x : q)).name, l = st.reduce((q, x) => (x.T < q.T ? x : q)).name, c = cl.reduce((q, x) => (x.z0 < q.z0 ? x : q)).name;
       front[f] = 1; lead[l] = 1; first[c] = 1;
     }
-    ok(Object.keys(front).length === 20 && Object.keys(lead).length === 20 && Object.keys(first).length >= 90, `за 400 стартов впереди колонны и лидером побывала каждая звезда, первым на трассе — ${Object.keys(first).length} из 100 участников`);
+    ok(Object.keys(front).length === D.STARS.length && Object.keys(lead).length === D.STARS.length && Object.keys(first).length >= 120, `за 400 стартов впереди колонны и лидером побывала каждая звезда, первым на трассе — ${Object.keys(first).length} из ${club.length} участников`);
+    // на каждый старт — случайные 120 из всего списка; короткий список выходит целиком
+    const field = (seed) => D.initRivals(club, seed, true).filter((x) => !x.star).map((x) => x.name);
+    const f1 = field(201), f2 = field(202), seen = new Set();
+    for (let sd = 1; sd <= 120; sd++) for (const nm of field(sd * 104729)) seen.add(nm);
+    ok(f1.length === D.CLUB_FIELD && new Set(f1).size === D.CLUB_FIELD && f1.some((nm) => !f2.includes(nm)), 'на старт выходят 120 из 149, состав от старта к старту разный');
+    ok(seen.size === club.length, 'за 120 стартов на трассе побывал каждый из списка');
+    ok(D.initRivals(club.slice(0, 40), 7, true).filter((x) => !x.star).length === 40, 'список короче 120 выходит на трассу целиком');
+    // над бегуном — только фамилия; однофамильцам — инициал; полное имя остаётся для итогов
+    const lb = D.surnameLabels(['Иван Петров', 'Anna Назарян', 'Дарья Ковальчук', 'Михаил Ковальчук', 'Леонид Ш.', 'Марк Ли', 'Мария Ли', 'Быстрый', 'Алексей Иванов', 'Александр Иванов']);
+    ok(lb.join('|') === 'Петров|Назарян|Д. Ковальчук|М. Ковальчук|Леонид Ш.|Марк Ли|Мария Ли|Быстрый|Алексей Иванов|Александр Иванов', 'подписи: фамилия, инициал однофамильцам, короткая фамилия — имя целиком: ' + lb.join(', '));
+    const all = D.initRivals(club, 9, true);
+    ok(all.every((x) => x.label && x.name.includes(x.label.replace(/^.\. /, ''))) && new Set(club.map((p) => p.label)).size === club.length, 'у каждого соперника есть подпись, в клубе подписи не повторяются');
+    ok(all.find((x) => x.name === 'Элиуд Кипчоге').label === 'Кипчоге' && all.filter((x) => !x.star && x.label === x.name).length <= 3, 'на трассе: «Кипчоге», у клуба — фамилии');
   }
   // старт: звёзды — колонной перед игроком; клуб растянут по всей трассе, от новичков до сильнейших
   for (const [seed, lane] of [[3, true], [4, true], [5, false]]) {
     const rv = D.initRivals(club, seed, lane), cl = rv.filter((x) => !x.star), st = rv.filter((x) => x.star);
     const L = D.WORLD_LEN, tag = `(сид ${seed}${lane ? ', своя дорожка' : ''})`, vRef = L / D.CLUB_REF_T;
-    ok(cl.length === 100 && st.length === 20, 'на трассе 100 участников и 20 звёзд ' + tag);
+    ok(cl.length === D.CLUB_FIELD && st.length === D.STARS.length, 'на трассе 120 участников и все звёзды ' + tag);
     ok(st.every((x) => x.z0 < D.START_Z && x.z0 > 0 && !x.run), 'звёзды — в стартовом коридоре перед игроком ' + tag);
     ok(cl.every((x) => x.run && x.z0 > D.START_Z && x.z0 < L * 0.3), 'клуб уже на трассе: у каждого своя фора ' + tag);
     ok(cl.every((x) => x.v / vRef >= D.CLUB_PACE[0] - 1e-9 && x.v / vRef <= D.CLUB_PACE[1] + 1e-9), 'темп клуба — в коридоре CLUB_PACE ' + tag);
@@ -131,12 +144,14 @@ ok(D.findDistrict(6.9) === 0 && D.findDistrict(7) === 1 && D.findDistrict(24) ==
     const km = cl.map((x) => ({ km: vRef * x.z0 / (vRef - x.v) / L * 42.195, pace: x.v / vRef })).sort((a, b) => a.km - b.km);
     const buckets = [0, 0, 0, 0, 0, 0];
     for (const x of km) buckets[Math.min(5, Math.floor(x.km / 7.04))]++;
-    ok(buckets.every((b) => b >= 9 && b <= 26), `обгоны клуба — по всей дистанции, без пустых участков (по 7 км): ${buckets} ` + tag);
+    ok(buckets.every((b) => b >= 11 && b <= 31), `обгоны клуба — по всей дистанции, без пустых участков (по 7 км): ${buckets} ` + tag);
     const gapsKm = km.slice(1).map((x, i) => x.km - km[i].km);
-    ok(Math.max(...gapsKm) < 2.6 && gapsKm.filter((d) => d < 0.2).length >= 8 && gapsKm.filter((d) => d > 0.7).length >= 8, `промежутки случайные: есть и группы, и разрывы, но не длиннее 2,6 км (макс ${Math.max(...gapsKm).toFixed(2)}) ` + tag);
-    ok(km[0].km < 1.5 && km[99].km > 40 && km[99].km < 42.195, `первого догоняет сразу (${km[0].km.toFixed(1)} км), последнего — у финиша (${km[99].km.toFixed(1)} км) ` + tag);
+    ok(Math.max(...gapsKm) < 2.6 && gapsKm.filter((d) => d < 0.17).length >= 8 && gapsKm.filter((d) => d > 0.6).length >= 8, `промежутки случайные: есть и группы, и разрывы, но не длиннее 2,6 км (макс ${Math.max(...gapsKm).toFixed(2)}) ` + tag);
+    const last = km[km.length - 1].km;
+    ok(km[0].km < 1.5 && last > 40 && last < 42.195, `первого догоняет сразу (${km[0].km.toFixed(1)} км), последнего — у финиша (${last.toFixed(1)} км) ` + tag);
     const avg = (a) => a.reduce((q, x) => q + x.pace, 0) / a.length;
-    ok(avg(km.slice(0, 20)) < avg(km.slice(40, 60)) && avg(km.slice(40, 60)) < avg(km.slice(80)), 'сначала новички, под конец сильнейшие ' + tag);
+    const q = Math.floor(km.length / 5);
+    ok(avg(km.slice(0, q)) < avg(km.slice(2 * q, 3 * q)) && avg(km.slice(2 * q, 3 * q)) < avg(km.slice(4 * q)), 'сначала новички, под конец сильнейшие ' + tag);
     ok(rv.every((x) => Math.abs(D.rivalZ(x, x.T) - L) < 1e-6 && D.rivalZ(x, x.T * 0.99) < L), 'каждый финиширует ровно в своё время ' + tag);
     ok(!rv.some((x) => Math.abs(x.z0) < (lane ? 2.4 : 0.8) && Math.abs(x.x) < 0.6), 'место игрока на старте свободно ' + tag);
     if (lane) ok(rv.every((x) => x.x0 >= D.RIVAL_LANE.left && x.x0 <= -2.45 && x.laneX >= D.RIVAL_LANE.left && x.laneX <= -2.45), 'все соперники с самого старта на своей дорожке слева, полосы игрока свободны ' + tag);
@@ -405,7 +420,7 @@ for (const mode of ['perfect', 'smart', 'passive']) {
   const behind = g.rivals.filter((rv) => rv.star && rv.z < D.WORLD_LEN).length;
   ok(starEvents >= g.stats.stars && g.stats.stars === behind && (mode !== 'perfect' || behind >= 4), `обгоны звёзд засчитаны (${mode}: ${g.stats.stars})`);
   const nSt = D.STARS.length, clubFaster = g.rivals.filter((rv) => !rv.star && rv.T * D.TIME_SCALE < g.result).length;
-  ok(g.total === 101 + nSt && g.finalPos === 1 + g.starsAhead + clubFaster, `звёзды входят в место (${mode}: ${g.finalPos} из ${g.total})`);
+  ok(g.total === D.CLUB_FIELD + 1 + nSt && g.finalPos === 1 + g.starsAhead + clubFaster, `звёзды входят в место (${mode}: ${g.finalPos} из ${g.total})`);
   ok(D.isClean(g) === g.clean && (g.clean || g.starsAhead === nSt), `были замедления — все звёзды в итоге выше (${mode}: чисто ${g.clean}, звёзд впереди ${g.starsAhead})`);
 }
 

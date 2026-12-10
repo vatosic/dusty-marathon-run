@@ -1,10 +1,12 @@
 """Встроенный список соперников из выгрузки заказов DDLONG → part2-logic-tech/club.js
 
-    python3 part2-logic-tech/club_roster.py выгрузка.xlsx [--short]
+    python3 part2-logic-tech/club_roster.py выгрузка.xlsx [--short]        собрать список заново (первые 100)
+    python3 part2-logic-tech/club_roster.py --add добавка.csv [--short]     дописать людей к уже собранному списку
 
-Берёт первые 100 аккаунтов клуба «Пыльные Гантели» в порядке выгрузки (заказы по убыванию, затем ID),
-пропуская служебные. В club.js попадают только имя и фамилия (с --short — «Имя Ф.»):
-без ID сайта, без числа заказов, без других полей. Сам файл выгрузки в репозиторий не кладём.
+Берёт аккаунты клуба «Пыльные Гантели» в порядке выгрузки (заказы по убыванию, затем ID), пропуская служебные.
+В club.js попадают только имя и фамилия (с --short — «Имя Ф.»): без ID сайта, без числа заказов, без других полей.
+--add: те же колонки (ID, Имя, Фамилия, Клуб, Заказов); кто уже есть в club.js (то же имя), второй раз не добавляется.
+Сами файлы выгрузки в репозиторий не кладём.
 """
 import csv, json, os, re, sys
 
@@ -29,12 +31,9 @@ def is_dusty(club):
     return 'пыльные гантели' in c or 'dusty dumbbells' in c
 
 
-def main():
-    args = [a for a in sys.argv[1:] if not a.startswith('--')]
-    short = '--short' in sys.argv
-    if len(args) != 1:
-        sys.exit(__doc__)
-    rows = rows_of(args[0])
+def names_of(path, short, limit=None):
+    """→ (имена в порядке выгрузки, дата среза)"""
+    rows = rows_of(path)
     head = next(i for i, r in enumerate(rows) if r[:4] == ['ID', 'Имя', 'Фамилия', 'Клуб'])
     snap = next((m for r in rows[:head] for c in r for m in [re.search(r'Срез (\d{4})-(\d\d)-(\d\d)', c)] if m), None)
     date = '.'.join(reversed(snap.groups())) if snap else ''  # «Срез 2026-10-28» → 28.10.2026
@@ -48,9 +47,15 @@ def main():
         people.append((-orders, int(r[0]), first, last))
     people.sort()
     names = []
-    for _, _, first, last in people[:LIMIT]:
+    for _, _, first, last in people[:limit]:
+        if len(last) == 1:
+            last += '.'  # фамилия одной буквой — это сокращение: «Леонид Ш.»
         name = first + (' ' + last[0] + '.' if short and last else ' ' + last if last else '')
         names.append(re.sub(r'\s+', ' ', name).strip()[:24])
+    return names, date
+
+
+def write(names, date):
     assert len(set(names)) == len(names), 'одинаковые имена — нужна ручная проверка'
     body = ',\n'.join('    ' + json.dumps(n, ensure_ascii=False) for n in names)
     with open(OUT, 'w', encoding='utf-8') as f:
@@ -63,8 +68,28 @@ def main():
                 '  const D = G.DUSTY;\n'
                 '  D.CLUB_ROSTER_DATE = ' + json.dumps(date) + '; // срез выгрузки\n'
                 '  D.CLUB_ROSTER_NAMES = [\n' + body + '\n  ];\n'
-                '  D.clubParticipants = () => D.CLUB_ROSTER_NAMES.map((name, i) => ({ id: \'club-\' + String(i + 1).padStart(3, \'0\'), name, count: null }));\n'
+                '  // label — подпись над бегуном: только фамилия (правило — D.surnameLabels в data.js)\n'
+                '  D.clubParticipants = () => { const lb = D.surnameLabels(D.CLUB_ROSTER_NAMES); return D.CLUB_ROSTER_NAMES.map((name, i) => ({ id: \'club-\' + String(i + 1).padStart(3, \'0\'), name, label: lb[i], count: null })); };\n'
                 '})(typeof globalThis !== \'undefined\' ? globalThis : window);\n')
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    short = '--short' in sys.argv
+    if len(args) != 1:
+        sys.exit(__doc__)
+    if '--add' in sys.argv:
+        src = open(OUT, encoding='utf-8').read()
+        names = json.loads('[' + re.search(r'D\.CLUB_ROSTER_NAMES = \[(.*?)\n  \];', src, re.S).group(1) + ']')
+        date = re.search(r'D\.CLUB_ROSTER_DATE = "([^"]*)"', src).group(1)
+        new, _ = names_of(args[0], short)
+        dup = [n for n in new if n in names]
+        names += [n for n in new if n not in names]
+        write(names, date)
+        print('wrote', OUT, len(names), 'names; added', len(new) - len(dup), '; already in the list:', ', '.join(dup) or '—')
+        return
+    names, date = names_of(args[0], short, LIMIT)
+    write(names, date)
     print('wrote', OUT, len(names), 'names', '(short)' if short else '(full)')
 
 

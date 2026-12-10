@@ -603,6 +603,9 @@ details.part[open] summary::after { content: " ▴"; }
      Темпы намеренно заметно ниже опорного (48–76 %): так в кадре одновременно два-три десятка человек, а не вся сотня,
      и обгоны растянуты по дистанции у игроков любого уровня (проверено расчётом для 2:10…3:10). */
   D.CLUB_REF_T = 139;
+  // На трассу выходит не весь список: если участников больше, каждый старт — случайные CLUB_FIELD из всех
+  // (решение заказчика, 10.12.2026: 120 из ~150 — в каждом забеге новый состав)
+  D.CLUB_FIELD = 120;
   D.CLUB_PACE = [0.48, 0.76];
   D.STARS = [
     { name: 'Николай Грудковский', female: false, kind: 'sprint', tag: 'чемпион России на 100 м, 2026' },
@@ -624,8 +627,20 @@ details.part[open] summary::after { content: " ▴"; }
     { name: 'Степан Киселёв', female: false, kind: 'long', tag: 'победитель Московского и Казанского марафонов' },
     { name: 'Ринас Ахмадеев', female: false, kind: 'long', tag: 'призёр Московского полумарафона 2026' },
     { name: 'Дмитрий Неделин', female: false, kind: 'long', tag: 'чемпион России по марафону 2025' },
-    { name: 'Владимир Никитин', female: false, kind: 'long', tag: 'рекордсмен России в марафоне' }
+    { name: 'Владимир Никитин', female: false, kind: 'long', tag: 'рекордсмен России в марафоне' },
+    // добавлен по просьбе заказчика (10.12.2026); skin, hair — внешность звезды, если случайная не подходит
+    { name: 'Элиуд Кипчоге', female: false, kind: 'long', tag: 'двукратный олимпийский чемпион в марафоне', skin: '#70482f', hair: '#1c1c1c' }
   ];
+
+  /* Подпись над бегуном — только фамилия (решение заказчика, 10.12.2026): короче, не закрывает дорогу. Имя в списке —
+     «Имя Фамилия», фамилия — последнее слово. Однофамильцам добавляем инициал («Д. Ковальчук»), а если и он совпал или
+     фамилия короче трёх букв («Леонид Ш.»), — имя целиком. Полное имя остаётся в итогах и сообщениях. */
+  D.surnameLabels = function (names) {
+    const sur = names.map((n) => { const w = String(n).trim().split(/\s+/), s = w[w.length - 1]; return w.length > 1 && s.replace(/[^A-Za-zА-Яа-яЁё]/g, '').length >= 3 ? s : null; });
+    const count = (arr) => arr.reduce((q, s) => { if (s) q[s] = (q[s] || 0) + 1; return q; }, {});
+    const c1 = count(sur), ini = names.map((n, i) => (sur[i] && c1[sur[i]] > 1 ? String(n).trim()[0] + '. ' + sur[i] : sur[i])), c2 = count(ini);
+    return names.map((n, i) => (!ini[i] || c2[ini[i]] > 1 ? String(n).trim() : ini[i]));
+  };
 
   const normClub = (s) => String(s == null ? '' : s)
     .toLowerCase().replace(/ё/g, 'е').replace(/[«»"'“”„]/g, ' ')
@@ -752,7 +767,7 @@ details.part[open] summary::after { content: " ▴"; }
 <script>
 /* part2-logic-tech/club.js */
 /* DUSTY Marathon Run — встроенный список соперников: участники клуба «Пыльные Гантели».
-   Сгенерировано club_roster.py из выгрузки заказов DDLONG; первые 100 аккаунтов по числу заказов
+   Сгенерировано club_roster.py из выгрузки заказов DDLONG; первые 149 аккаунтов по числу заказов
    (заказы — это регистрации, не подтверждённые посещения). Только имена: без ID, контактов и счётчиков. */
 (function (G) {
   'use strict';
@@ -858,9 +873,59 @@ details.part[open] summary::after { content: " ▴"; }
     "Артём Лаврентьев",
     "Олеся Винке",
     "Алена Вольфович",
-    "Михаил Мещеряков"
+    "Михаил Мещеряков",
+    "Марат Аюпов",
+    "Ира Кулик",
+    "Михаил Соседов",
+    "Сергей Севостьянов",
+    "Леонид Ш.",
+    "Дмитрий Кочетков",
+    "Евгений Козарев",
+    "Александр Ерофеев",
+    "Ольга Шинкарчук",
+    "Дмитрий Кочнев",
+    "Анна Можарова",
+    "Наталья Федотова",
+    "Сергей Бахарев",
+    "Олеся Копылова",
+    "Алексей Захаров",
+    "Мария Шардакова",
+    "Anton Ionov",
+    "Владимир Елькин",
+    "Николай Омельченко",
+    "Елена Бостан",
+    "Алла Слизова",
+    "Александр Степачев",
+    "Татьяна Смирнова",
+    "Павел Любимов",
+    "Андрей Громов",
+    "Артур Гильманшин",
+    "Дарья Мамаева",
+    "Владимир Захаренко",
+    "Александр Кирьян",
+    "Равиль Сиразов",
+    "Ангелина Богдан",
+    "Ирина Баландина",
+    "Наталья Зарудная",
+    "Катя Демидова",
+    "Михаил Ковальчук",
+    "Казбек Омарбагаев",
+    "Павел Осеньчугов",
+    "Асия Салихова",
+    "Марина Гордейчук",
+    "Кирилл Силаев",
+    "Виктор Исаков",
+    "Наталья Мозохина",
+    "Данила Шлапаков",
+    "Илья Двинских",
+    "Ксения Макорина",
+    "Elena Kralevich",
+    "Светлана Варнавина",
+    "Искандер Шакиров",
+    "Артём Черепанов"
   ];
-  D.clubParticipants = () => D.CLUB_ROSTER_NAMES.map((name, i) => ({ id: 'club-' + String(i + 1).padStart(3, '0'), name, count: null }));
+  // label — подпись над бегуном: только фамилия (правило — D.surnameLabels в data.js)
+  D.clubParticipants = () => { const lb = D.surnameLabels(D.CLUB_ROSTER_NAMES); return D.CLUB_ROSTER_NAMES.map((name, i) => ({ id: 'club-' + String(i + 1).padStart(3, '0'), name, label: lb[i], count: null })); };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 </script>
@@ -1203,13 +1268,14 @@ details.part[open] summary::after { content: " ▴"; }
   // Клуб растянут по всей трассе (D.CLUB_PACE, D.CLUB_REF_T — решение заказчика, 10.12.2026): у каждого свой темп и своя
   // фора, игрок догоняет участников по одному от старта до финиша — сперва новичков, под конец сильнейших.
   // С дорожкой соперников все бегут только по ней (решение заказчика, 09.12.2026), три полосы игрока свободны.
-  const starLook = (r, st) => ({ skin: SKIN[Math.floor(r() * SKIN.length)], hair: HAIR[Math.floor(r() * HAIR.length)], longHair: st.female, female: st.female,
+  const starLook = (r, st) => ({ skin: st.skin || SKIN[Math.floor(r() * SKIN.length)], hair: st.hair || HAIR[Math.floor(r() * HAIR.length)], longHair: st.female, female: st.female,
     shirt: '#ffffff', shorts: '#1e3a8a', stripe: '#ffd23f', cap: null, shoes: '#ffd23f', swim: false, sport: null, glasses: false });
   D.initRivals = function (participants, seed, rivalLane) {
     const r = mulberry32(seed ^ 0x51ed27);
     // равномерно по слоям: у каждого свой слой [a + k·w, a + (k+1)·w), внутри — случайно
     const strat = (n, ab) => shuffle(r, [...Array(n).keys()]).map((k) => ab[0] + (ab[1] - ab[0]) * (k + r()) / n);
-    const stars = shuffle(r, D.STARS.slice()).map((st, k) => ({ id: 'star-' + (k + 1), name: st.name, tag: st.tag, star: true, look: starLook(r, st) }));
+    const starLb = D.surnameLabels(D.STARS.map((st) => st.name));
+    const stars = shuffle(r, D.STARS.map((st, i) => Object.assign({ label: starLb[i] }, st))).map((st, k) => ({ id: 'star-' + (k + 1), name: st.name, label: st.label, tag: st.tag, star: true, look: starLook(r, st) }));
     // каждый старт — заново: кто из звёзд в каком темпе и на каком месте в колонне, решает случай (не «быстрые спереди»)
     stars.forEach((st) => { st.T = D.STARS_T[0] + (D.STARS_T[1] - D.STARS_T[0]) * r(); });
     // звёзды — колонна по трое перед игроком на дорожке соперников (без неё — на полосах игрока, его место свободно)
@@ -1228,7 +1294,8 @@ details.part[open] summary::after { content: " ▴"; }
     // тройкой, где-то разрыв (промежуток — от 0,3 до ~4 средних). k-й по счёту бежит в темпе p от опорного игрока и получает
     // фору, с которой опорный игрок догонит его на доле f дистанции: z0 = f·L·(1 − p). Новички — в начале, сильнейшие — у
     // финиша, но соседи по темпу перемешаны
-    const club = shuffle(r, participants.map((p) => ({ id: p.id, name: p.name, look: D.randomLook(r, false) })));
+    // если в списке людей больше, чем мест на трассе, — на этот старт выходят случайные D.CLUB_FIELD из всего списка
+    const club = shuffle(r, participants.slice()).slice(0, D.CLUB_FIELD).map((p) => ({ id: p.id, name: p.name, label: p.label || p.name, look: D.randomLook(r, false) }));
     const n = club.length, vRef = L / D.CLUB_REF_T, zMin = D.START_Z + 3;
     const gaps = club.map(() => 0.3 - 0.7 * Math.log(1 - r() * 0.985)), fs = []; let acc = 0;
     for (const gp of gaps) { acc += gp; fs.push(acc); }
@@ -2895,7 +2962,7 @@ details.part[open] summary::after { content: " ▴"; }
           at(o.x, o.y); ctx.globalAlpha = a * clamp((dz - (cam.back - 1.2)) / 1.5, 0, 1); shadow(ctx, 0.32);
           runnerBack(ctx, o.look, o.phase, null, { bib: true });
           ctx.restore();
-          if (dz < 70 && o.z > g.pz - 1) labels.push({ x: PX(o.x, dz), y: PY(2.05 + (o.y || 0), dz), s, name: o.star ? '★ ' + o.name : o.name, star: o.star, a, id: o.id });
+          if (dz < 70 && o.z > g.pz - 1) labels.push({ x: PX(o.x, dz), y: PY(2.05 + (o.y || 0), dz), s, name: (o.star ? '★ ' : '') + (o.label || o.name), star: o.star, a, id: o.id });
           break;
         }
         case 'pacer': {
@@ -5231,7 +5298,7 @@ details.part[open] summary::after { content: " ▴"; }
       const rv = vis[i];
       crowd.add({ x: rv.x, y: rv.y || 0, z: Z(rv.z) }, rv.look, (J) => D.Chars.poseRun(J, rv.phase, 0.8 + rv.v / 60, 0.12));
       const dz = rv.z - g.pz;
-      if (i < 12 && dz > -0.5 && dz < 70) labels.push({ x: rv.x, y: 2.1, z: rv.z, name: rv.star ? '★ ' + rv.name : rv.name, star: rv.star, dz });
+      if (i < 12 && dz > -0.5 && dz < 70) labels.push({ x: rv.x, y: 2.1, z: rv.z, name: (rv.star ? '★ ' : '') + (rv.label || rv.name), star: rv.star, dz }); // над бегуном — только фамилия
     }
 
     // болельщики, гуляющие, диджей
@@ -6065,13 +6132,13 @@ details.part[open] summary::after { content: " ▴"; }
   function renderRoster() {
     const n = roster.participants.length;
     $('partSummary').innerHTML = roster.mode === 'demo' ? 'Соперники: <span class="mode-tag">демо-режим</span>'
-      : roster.mode === 'club' ? 'Соперники: <span class="mode-tag real">клуб, ' + n + '</span>'
+      : roster.mode === 'club' ? 'Соперники: <span class="mode-tag real">клуб, ' + Math.min(n, D.CLUB_FIELD) + '</span>'
       : 'Соперники: <span class="mode-tag real">загружено ' + n + '</span>';
     const st = roster.stats;
     $('partStatus').textContent = roster.mode === 'demo'
       ? 'Сейчас на трассе 100 вымышленных бегунов с шуточными прозвищами. Это не настоящие участники и не рейтинг клуба.'
       : roster.mode === 'club'
-      ? 'На трассе ' + n + ' участников клуба «Пыльные Гантели» — первые по числу заказов на лонги DDLONG (выгрузка ' + D.CLUB_ROSTER_DATE + '; заказ — это регистрация, а не подтверждённое посещение). Порядок на старте и темп в каждом забеге случайные. Ближе к финишу на трассу выходят звёзды бега России.'
+      ? 'В списке ' + n + ' участников клуба «Пыльные Гантели» — первые по числу заказов на лонги DDLONG (выгрузка ' + D.CLUB_ROSTER_DATE + '; заказ — это регистрация, а не подтверждённое посещение). ' + (n > D.CLUB_FIELD ? 'На каждый старт выходят случайные ' + D.CLUB_FIELD + ' из них; ' : 'На трассу выходят все; ') + 'место на трассе и темп в каждом забеге тоже случайные. Впереди всех — звёзды бега.'
       : 'Из файла «' + roster.file + '»: строк ' + (st ? st.rows : '?') + ', записей клуба ' + (st ? st.clubRows : '?') + ', уникальных участников ' + (st ? st.unique : '?') + '. В забеге — первые ' + n + ' по числу посещённых лонгов.' +
         (st && st.mode === 'events' && !st.attendedKnown ? ' В файле нет колонки attended, поэтому посещения не отделены от регистраций.' : '') +
         (st && st.skippedNoId ? ' Пропущено строк без ID: ' + st.skippedNoId + '.' : '');

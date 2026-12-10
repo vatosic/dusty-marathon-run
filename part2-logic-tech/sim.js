@@ -335,13 +335,14 @@
   // Клуб растянут по всей трассе (D.CLUB_PACE, D.CLUB_REF_T — решение заказчика, 10.12.2026): у каждого свой темп и своя
   // фора, игрок догоняет участников по одному от старта до финиша — сперва новичков, под конец сильнейших.
   // С дорожкой соперников все бегут только по ней (решение заказчика, 09.12.2026), три полосы игрока свободны.
-  const starLook = (r, st) => ({ skin: SKIN[Math.floor(r() * SKIN.length)], hair: HAIR[Math.floor(r() * HAIR.length)], longHair: st.female, female: st.female,
+  const starLook = (r, st) => ({ skin: st.skin || SKIN[Math.floor(r() * SKIN.length)], hair: st.hair || HAIR[Math.floor(r() * HAIR.length)], longHair: st.female, female: st.female,
     shirt: '#ffffff', shorts: '#1e3a8a', stripe: '#ffd23f', cap: null, shoes: '#ffd23f', swim: false, sport: null, glasses: false });
   D.initRivals = function (participants, seed, rivalLane) {
     const r = mulberry32(seed ^ 0x51ed27);
     // равномерно по слоям: у каждого свой слой [a + k·w, a + (k+1)·w), внутри — случайно
     const strat = (n, ab) => shuffle(r, [...Array(n).keys()]).map((k) => ab[0] + (ab[1] - ab[0]) * (k + r()) / n);
-    const stars = shuffle(r, D.STARS.slice()).map((st, k) => ({ id: 'star-' + (k + 1), name: st.name, tag: st.tag, star: true, look: starLook(r, st) }));
+    const starLb = D.surnameLabels(D.STARS.map((st) => st.name));
+    const stars = shuffle(r, D.STARS.map((st, i) => Object.assign({ label: starLb[i] }, st))).map((st, k) => ({ id: 'star-' + (k + 1), name: st.name, label: st.label, tag: st.tag, star: true, look: starLook(r, st) }));
     // каждый старт — заново: кто из звёзд в каком темпе и на каком месте в колонне, решает случай (не «быстрые спереди»)
     stars.forEach((st) => { st.T = D.STARS_T[0] + (D.STARS_T[1] - D.STARS_T[0]) * r(); });
     // звёзды — колонна по трое перед игроком на дорожке соперников (без неё — на полосах игрока, его место свободно)
@@ -360,7 +361,8 @@
     // тройкой, где-то разрыв (промежуток — от 0,3 до ~4 средних). k-й по счёту бежит в темпе p от опорного игрока и получает
     // фору, с которой опорный игрок догонит его на доле f дистанции: z0 = f·L·(1 − p). Новички — в начале, сильнейшие — у
     // финиша, но соседи по темпу перемешаны
-    const club = shuffle(r, participants.map((p) => ({ id: p.id, name: p.name, look: D.randomLook(r, false) })));
+    // если в списке людей больше, чем мест на трассе, — на этот старт выходят случайные D.CLUB_FIELD из всего списка
+    const club = shuffle(r, participants.slice()).slice(0, D.CLUB_FIELD).map((p) => ({ id: p.id, name: p.name, label: p.label || p.name, look: D.randomLook(r, false) }));
     const n = club.length, vRef = L / D.CLUB_REF_T, zMin = D.START_Z + 3;
     const gaps = club.map(() => 0.3 - 0.7 * Math.log(1 - r() * 0.985)), fs = []; let acc = 0;
     for (const gp of gaps) { acc += gp; fs.push(acc); }

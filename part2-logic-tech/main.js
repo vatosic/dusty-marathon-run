@@ -39,13 +39,13 @@
   function renderRoster() {
     const n = roster.participants.length;
     $('partSummary').innerHTML = roster.mode === 'demo' ? 'Соперники: <span class="mode-tag">демо-режим</span>'
-      : roster.mode === 'club' ? 'Соперники: <span class="mode-tag real">клуб, ' + n + '</span>'
+      : roster.mode === 'club' ? 'Соперники: <span class="mode-tag real">клуб, ' + Math.min(n, D.CLUB_FIELD) + '</span>'
       : 'Соперники: <span class="mode-tag real">загружено ' + n + '</span>';
     const st = roster.stats;
     $('partStatus').textContent = roster.mode === 'demo'
       ? 'Сейчас на трассе 100 вымышленных бегунов с шуточными прозвищами. Это не настоящие участники и не рейтинг клуба.'
       : roster.mode === 'club'
-      ? 'На трассе ' + n + ' участников клуба «Пыльные Гантели» — первые по числу заказов на лонги DDLONG (выгрузка ' + D.CLUB_ROSTER_DATE + '; заказ — это регистрация, а не подтверждённое посещение). Порядок на старте и темп в каждом забеге случайные. Ближе к финишу на трассу выходят звёзды бега России.'
+      ? 'В списке ' + n + ' участников клуба «Пыльные Гантели» — первые по числу заказов на лонги DDLONG (выгрузка ' + D.CLUB_ROSTER_DATE + '; заказ — это регистрация, а не подтверждённое посещение). ' + (n > D.CLUB_FIELD ? 'На каждый старт выходят случайные ' + D.CLUB_FIELD + ' из них; ' : 'На трассу выходят все; ') + 'место на трассе и темп в каждом забеге тоже случайные. Впереди всех — звёзды бега.'
       : 'Из файла «' + roster.file + '»: строк ' + (st ? st.rows : '?') + ', записей клуба ' + (st ? st.clubRows : '?') + ', уникальных участников ' + (st ? st.unique : '?') + '. В забеге — первые ' + n + ' по числу посещённых лонгов.' +
         (st && st.mode === 'events' && !st.attendedKnown ? ' В файле нет колонки attended, поэтому посещения не отделены от регистраций.' : '') +
         (st && st.skippedNoId ? ' Пропущено строк без ID: ' + st.skippedNoId + '.' : '');
