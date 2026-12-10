@@ -342,8 +342,8 @@
     // равномерно по слоям: у каждого свой слой [a + k·w, a + (k+1)·w), внутри — случайно
     const strat = (n, ab) => shuffle(r, [...Array(n).keys()]).map((k) => ab[0] + (ab[1] - ab[0]) * (k + r()) / n);
     const stars = shuffle(r, D.STARS.slice()).map((st, k) => ({ id: 'star-' + (k + 1), name: st.name, tag: st.tag, star: true, look: starLook(r, st) }));
-    strat(stars.length, D.STARS_T).forEach((T, i) => { stars[i].T = T; });
-    stars.sort((a, b) => a.T - b.T);
+    // каждый старт — заново: кто из звёзд в каком темпе и на каком месте в колонне, решает случай (не «быстрые спереди»)
+    stars.forEach((st) => { st.T = D.STARS_T[0] + (D.STARS_T[1] - D.STARS_T[0]) * r(); });
     // звёзды — колонна по трое перед игроком на дорожке соперников (без неё — на полосах игрока, его место свободно)
     const cols = rivalLane ? [D.RIVAL_LANE.x - 0.45, D.RIVAL_LANE.x, D.RIVAL_LANE.x + 0.45] : LANES;
     const gap = rivalLane ? 0.9 : 1.25, front = D.START_Z - 1.5, slots = [];
@@ -351,16 +351,21 @@
       const z = front - k * gap;
       cols.forEach((x, l) => { if (rivalLane || x !== LANES[1] || Math.abs(z) > 0.01) slots.push({ z, x, lane: l }); });
     }
+    shuffle(r, slots);
     stars.forEach((rv, i) => {
       const sl = slots[i], z0 = sl.z + (r() - 0.5) * 0.3, lx = rivalLane ? sl.x + (r() - 0.5) * 0.2 : laneX(r);
       Object.assign(rv, { z0, v: (L - z0) / (rv.T - TAU), lane: rivalLane ? Math.floor(r() * 3) : sl.lane, laneX: lx, x0: sl.x, fd: 0.1 + r() * 0.6, fdur: 0.6 + Math.abs(lx - sl.x) * 0.35 });
     });
-    // клуб: кому какой темп — случайно в каждом забеге. k-й по силе бежит в темпе p от опорного игрока и получает фору,
-    // с которой опорный игрок догонит его на доле f дистанции: z0 = f·L·(1 − p). Новички — в начале, сильнейшие — у финиша
+    // клуб: каждый старт — заново. Кто на каком месте — случайно; и сами промежутки случайные: где-то бегут парой или
+    // тройкой, где-то разрыв (промежуток — от 0,3 до ~4 средних). k-й по счёту бежит в темпе p от опорного игрока и получает
+    // фору, с которой опорный игрок догонит его на доле f дистанции: z0 = f·L·(1 − p). Новички — в начале, сильнейшие — у
+    // финиша, но соседи по темпу перемешаны
     const club = shuffle(r, participants.map((p) => ({ id: p.id, name: p.name, look: D.randomLook(r, false) })));
     const n = club.length, vRef = L / D.CLUB_REF_T, zMin = D.START_Z + 3;
+    const gaps = club.map(() => 0.3 - 0.7 * Math.log(1 - r() * 0.985)), fs = []; let acc = 0;
+    for (const gp of gaps) { acc += gp; fs.push(acc); }
     club.forEach((rv, k) => {
-      const f = 0.004 + 0.97 * (k + 0.15 + r() * 0.7) / n, p = D.CLUB_PACE[0] + (D.CLUB_PACE[1] - D.CLUB_PACE[0]) * (k + r()) / n;
+      const f = 0.004 + 0.97 * fs[k] / (acc + gaps[0] * 0.5), p = D.CLUB_PACE[0] + (D.CLUB_PACE[1] - D.CLUB_PACE[0]) * clamp((k + 0.5 + (r() - 0.5) * 14) / n, 0, 1);
       const z0 = Math.max(zMin + k * 0.9, f * L * (1 - p)), v = p * vRef, // самые первые — сразу за стартовой аркой, не ближе
         lx = rivalLane ? clamp(laneX(r), RL_MIN, RL_MAX) : LANES[Math.floor(r() * 3)];
       Object.assign(rv, { z0, v, T: (L - z0) / v, run: true, lane: rivalLane ? Math.floor(r() * 3) : LANES.indexOf(lx), laneX: lx, x0: lx, fd: 0, fdur: 0.01 });
