@@ -36,7 +36,7 @@
   файлом внутрь приложения iOS): Three.js r149 вшивается из `part1-design-graphics/vendor/three.min.js`, шрифты — из
   `part1-design-graphics/fonts/*.woff2` (base64 в `<style>`), тело человека — из `part1-design-graphics/human.js`.
   Внешних ссылок (CDN, Google Fonts, картинки по URL) в игру не добавлять — сборка падает, если они есть в шапке.
-  Звук тоже внутри файла (`shouts.js`). Чужие материалы и их лицензии — `THIRD-PARTY.md`. Файл ~2,9 МБ.
+  Звук тоже внутри файла (`shouts.js`). Чужие материалы и их лицензии — `THIRD-PARTY.md`. Файл ~3,2 МБ.
 - `.github/workflows/pages.yml` — при пуше в `main`: `node test/test.js` → сборка → публикация `dist/` на GitHub Pages.
   В PR в `main` — только тесты и сборка.
 - Слияние в `main` делает Claude сам, не дожидаясь заказчика и без PR (решение заказчика, 08.12.2026): работа в ветке →

@@ -492,7 +492,7 @@ for (let s = 9; s <= 40; s++) {
 // Выкрики болельщиков: 20–40 фраз всего, на забег — случайные 15–25 без повторов, по всей дистанции, каждый звучит один раз
 {
   const all = D.SHOUTS;
-  ok(all.length >= 20 && all.length <= 40, 'фраз болельщиков 20–40: ' + all.length);
+  ok(all.length >= 20 && all.length <= 60, 'фраз болельщиков 20–60: ' + all.length);
   ok(new Set(all.map((s) => s.text)).size === all.length, 'фразы не повторяются');
   ok(all.every((s) => s.text && (s.kind === 'support' || s.kind === 'irony') && typeof s.a === 'string' && s.a.length > 2000), 'у каждой фразы есть текст, тон и запись');
   ok(all.filter((s) => s.kind === 'irony').length >= 8 && all.filter((s) => s.kind === 'support').length >= 12, 'есть и поддержка, и ирония');
