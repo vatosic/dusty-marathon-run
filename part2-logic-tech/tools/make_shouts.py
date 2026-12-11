@@ -1,58 +1,81 @@
 """Голосовые выкрики болельщиков и ликование толпы для заставки → part2-logic-tech/shouts.js
 
-    python3 part2-logic-tech/tools/make_shouts.py --voices <папка с голосами Piper> [--work <папка для черновиков>] [--asr <папка с моделью распознавания>] [--fresh]
+    python3 part2-logic-tech/tools/make_shouts.py --model <папка с моделью> [--work <папка для черновиков>] [--asr <папка с моделью распознавания>] [--fresh]
 
-Нужны: pip install piper-tts, ffmpeg (с фильтрами rubberband, asoftclip) и два голоса Piper — ru_RU-denis-medium и
-ru_RU-dmitri-medium (обучены на данных с лицензией CC0; голоса irina — лицензия неизвестна — и ruslan — CC BY-NC-SA —
-не брать). Голоса лежат в выпусках github.com/k2-fsa/sherpa-onnx (tts-models) и в rhasspy/piper-voices; в репозиторий
-их не кладём. Скрипт озвучивает фразы, делает из чтения выкрик (выше, плотнее, с «улицей»), а из десятков наложенных
-голосов — ликование толпы для заставки; всё складывает в shouts.js (mp3 в base64 — игра работает без сети).
-С --asr (pip install sherpa-onnx, модель sherpa-onnx-small-zipformer-ru из выпусков k2-fsa/sherpa-onnx, asr-models) каждая
-фраза синтезируется до восьми раз и остаётся самая разборчивая. Фразы меняются здесь же, в PHRASES: порядок — это номера в D.SHOUTS, после правок перегенерировать файл.
+Голоса — Qwen3-TTS VoiceDesign (huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign, лицензия Apache-2.0): голос не
+копируется с человека, а придумывается моделью по словесному описанию («парень лет 25, орёт через улицу, смеётся») —
+поэтому болельщики разные и кричат по-живому, а не читают, как диктор (так читал Piper — заказчик попросил заменить,
+11.12.2026). Чужие голоса реальных людей не клонировать, модели с некоммерческими лицензиями не брать.
+Нужны: pip install torch qwen-tts soundfile numpy (хватает процессора: 10–20 с на фразу), ffmpeg с фильтром rubberband;
+модель (~4,3 ГБ) скачать в папку: huggingface_hub.snapshot_download('Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign', local_dir=...).
+В репозиторий модель не кладём. Скрипт озвучивает фразы разными болельщиками (FANS), группы собирает из нескольких
+голосов, из сотен наложенных возгласов делает ликование толпы для заставки; всё складывает в shouts.js (mp3 в base64 —
+игра работает без сети). С --asr (pip install sherpa-onnx, модель sherpa-onnx-small-zipformer-ru из выпусков
+k2-fsa/sherpa-onnx, asr-models) каждая фраза синтезируется до восьми раз и остаётся самая разборчивая — без проверки
+модель иногда глотает или путает слова. Фразы меняются здесь же, в PHRASES: порядок — это номера в D.SHOUTS, после
+правок перегенерировать файл.
 """
 import base64, json, os, random, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'shouts.js')
-VOICES = {'d': 'denis', 'm': 'dmitri'}
+# Болельщики: описание голоса для модели (по-английски — так она слушается точнее). Каждый синтез — новый человек.
+FANS = {
+    'guy': 'Male, around 25, energetic voice.',
+    'dude': 'Male, in his forties, low and slightly hoarse voice.',
+    'lad': 'Male, around 19, bright cheeky voice.',
+    'gramps': 'Male, around 60, deep warm gravelly voice.',
+    'girl': 'Female, mid twenties, bright ringing voice.',
+    'woman': 'Female, around 35, warm strong voice.',
+    'lass': 'Female, around 20, high lively voice.',
+}
+# как кричит: поддержка — от души, ирония — со смехом
+MOOD = {
+    'support': 'A marathon spectator shouting loudly across the street to cheer a runner on: excited, cheerful, heartfelt, '
+               'raw and unpolished like a real fan, not an announcer.',
+    'irony': 'A marathon spectator yelling loudly from the roadside, teasing the runner: playful, sarcastic, laughing while '
+             'shouting, casual street speech, not an announcer.',
+    'crowd': 'Cheering wildly in a stadium crowd, screaming with joy at the top of the lungs, drawn-out vowels.',
+}
+GROUP = ('guy', 'girl', 'dude', 'lass')  # кто кричит хором
 
-# (текст, тон, голос, высота). Голос: d, m — один человек; 'g' — кричат группой. Высота: 1 — как есть, выше — моложе и звонче.
-# Пятым элементом — на каких километрах фраза уместна («Финиш уже близко!» на первом километре не кричат).
+# (текст, тон, кто кричит). Кто: ключ из FANS — один человек; 'g' — кричат группой.
+# Четвёртым элементом — на каких километрах фраза уместна («Финиш уже близко!» на первом километре не кричат).
 PHRASES = [
-    ('Давай, давай, давай!', 'support', 'g', 1.0),
-    ('Не сдавайся!', 'support', 'd', 1.06),
-    ('Молодец! Красавчик!', 'support', 'm', 1.22),
-    ('Ещё чуть-чуть!', 'support', 'd', 1.25),
-    ('Терпи, терпи!', 'support', 'm', 0.96),
-    ('Ты можешь!', 'support', 'd', 1.0),
-    ('Беги, беги, беги!', 'support', 'd', 1.12),
-    ('Держи темп!', 'support', 'm', 1.04),
-    ('Хорошо идёшь!', 'support', 'd', 0.94),
-    ('Работаем, работаем!', 'support', 'm', 1.0),
-    ('Не останавливайся!', 'support', 'd', 1.2),
-    ('Пыльные, вперёд!', 'support', 'g', 1.05),
-    ('Гантели, давай!', 'support', 'g', 0.98),
-    ('Красиво бежишь!', 'support', 'm', 1.24),
-    ('Дыши, дыши!', 'support', 'd', 1.0),
-    ('Вперёд, к Кремлю!', 'support', 'm', 1.08),
-    ('Мы в тебя верим!', 'support', 'g', 1.15),
-    ('Улыбайся, тебя снимают!', 'support', 'd', 1.22),
-    ('Воду пей!', 'support', 'm', 0.95),
-    ('Финиш уже близко!', 'support', 'd', 1.1, (36, 42.2)),
-    ('Бег — не твоё, можешь сойти!', 'irony', 'm', 1.0),
-    ('Ты это сам выбрал!', 'irony', 'd', 1.0),
-    ('И ты за это заплатил?', 'irony', 'm', 1.2),
-    ('Быстрее, пицца остывает!', 'irony', 'd', 1.24),
-    ('Такси вызвать?', 'irony', 'm', 0.95),
-    ('Осталось всего ничего, километров тридцать!', 'irony', 'd', 1.0, (9, 14)),
-    ('Кенийцы уже в душе!', 'irony', 'm', 1.06, (25, 42.2)),
-    ('Это не пробежка, это марафон!', 'irony', 'd', 0.95),
-    ('Пешком было бы быстрее!', 'irony', 'm', 1.22),
-    ('Зато медаль красивая!', 'irony', 'd', 1.2, (20, 42.2)),
-    ('Диван по тебе скучает!', 'irony', 'm', 1.0),
-    ('Улыбнись, ты сам записался!', 'irony', 'd', 1.08),
-    ('Не пешком — уже молодец!', 'irony', 'm', 1.1),
-    ('Беги, как будто опаздываешь на работу!', 'irony', 'd', 1.0),
+    ('Давай, давай, давай!', 'support', 'g'),
+    ('Не сдавайся!', 'support', 'guy'),
+    ('Молодец! Красавчик!', 'support', 'girl'),
+    ('Ещё чуть-чуть!', 'support', 'dude'),
+    ('Терпи, терпи!', 'support', 'woman'),
+    ('Ты можешь!', 'support', 'lad'),
+    ('Беги, беги, беги!', 'support', 'lass'),
+    ('Держи темп!', 'support', 'gramps'),
+    ('Хорошо идёшь!', 'support', 'girl'),
+    ('Работаем, работаем!', 'support', 'guy'),
+    ('Не останавливайся!', 'support', 'woman'),
+    ('Пыльные, вперёд!', 'support', 'g'),
+    ('Гантели, давай!', 'support', 'g'),
+    ('Красиво бежишь!', 'support', 'dude'),
+    ('Дыши, дыши!', 'support', 'lass'),
+    ('Вперёд, к Кремлю!', 'support', 'lad'),
+    ('Мы в тебя верим!', 'support', 'g'),
+    ('Улыбайся, тебя снимают!', 'support', 'gramps'),
+    ('Воду пей!', 'support', 'girl'),
+    ('Финиш уже близко!', 'support', 'guy', (36, 42.2)),
+    ('Бег — не твоё, можешь сойти!', 'irony', 'woman'),
+    ('Ты это сам выбрал!', 'irony', 'dude'),
+    ('И ты за это заплатил?', 'irony', 'lass'),
+    ('Быстрее, пицца остывает!', 'irony', 'lad'),
+    ('Такси вызвать?', 'irony', 'girl'),
+    ('Осталось всего ничего, километров тридцать!', 'irony', 'gramps', (9, 14)),
+    ('Кенийцы уже в душе!', 'irony', 'woman', (25, 42.2)),
+    ('Это не пробежка, это марафон!', 'irony', 'guy'),
+    ('Пешком было бы быстрее!', 'irony', 'lass'),
+    ('Зато медаль красивая!', 'irony', 'dude', (20, 42.2)),
+    ('Диван по тебе скучает!', 'irony', 'girl'),
+    ('Улыбнись, ты сам записался!', 'irony', 'lad'),
+    ('Не пешком — уже молодец!', 'irony', 'woman'),
+    ('Беги, как будто опаздываешь на работу!', 'irony', 'gramps'),
 ]
 # возгласы для ликования толпы на заставке (накладываются десятками)
 CROWD = ['Ура-а-а!', 'Да-а-а!', 'О-о-о-о!', 'Э-э-эй!', 'У-у-у-у!', 'А-а-а-а!', 'Давай!', 'Молодцы!', 'Вперёд!', 'Браво!', 'Красавцы!', 'Пыльные!']
@@ -62,17 +85,48 @@ def run(cmd, **kw):
     return subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
 
 
-def tts(vdir, voice, text, path, length=0.86, nw=0.9):
-    m = os.path.join(vdir, 'vits-piper-ru_RU-%s-medium' % voice, 'ru_RU-%s-medium.onnx' % voice)
-    run([sys.executable, '-m', 'piper', '-m', m, '-c', m + '.json', '-f', path, '--length-scale', str(length), '--noise-scale', '0.8', '--noise-w-scale', str(nw)], input=text.encode('utf-8'))
+class Tts:
+    """Синтез: Qwen3-TTS VoiceDesign. Голос и манера — словами (FANS + MOOD), на каждую попытку — свой сид."""
+
+    def __init__(self, d):
+        import torch
+        from qwen_tts import Qwen3TTSModel
+        self.torch = torch
+        self.m = Qwen3TTSModel.from_pretrained(d, device_map='cpu', dtype=torch.float32)
+
+    def say(self, text, fan, mood, path, seed):
+        import soundfile as sf
+        self.torch.manual_seed(seed)
+        # потолок длины (12,5 шага модели на секунду звука): иначе она иногда тянет фразу или бормочет после неё
+        wavs, sr = self.m.generate_voice_design(text=text, language='Russian', instruct=FANS[fan] + ' ' + MOOD[mood],
+                                                max_new_tokens=int(12.5 * (2.5 + 0.14 * len(text))))
+        sf.write(path, wavs[0], sr)
 
 
-# из спокойного чтения — выкрик: обрезать тишину, поднять голос, добавить верх, выровнять громкость. Сильное сжатие и
-# перегруз не ставить: проверено распознаванием речи — слова перестают разбираться
-def shout_fx(pitch):
-    return ('silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=-1:stop_threshold=-45dB:stop_duration=0.25,'
-            'rubberband=pitch=%.3f:formant=shifted,highpass=f=170,equalizer=f=2700:t=q:w=0.9:g=7,equalizer=f=900:t=q:w=1:g=2,'
-            'acompressor=threshold=-22dB:ratio=4:attack=8:release=120:makeup=4,alimiter=limit=0.92') % pitch
+# голос уже кричит сам — высоту и тембр не трогаем: только обрезать тишину, убрать низ, чуть поднять разборчивость и
+# выровнять громкость. Сильное сжатие и перегруз не ставить: проверено распознаванием речи — слова перестают разбираться
+def shout_fx(pitch=1.0):
+    return ('silenceremove=start_periods=1:start_threshold=-42dB:stop_periods=-1:stop_threshold=-42dB:stop_duration=0.25,'
+            + ('rubberband=pitch=%.3f:formant=preserved,' % pitch if pitch != 1 else '') +
+            'highpass=f=150,equalizer=f=2700:t=q:w=0.9:g=4,'
+            'acompressor=threshold=-20dB:ratio=3:attack=8:release=120:makeup=3,alimiter=limit=0.92')
+
+
+def level(src, dst, rms=0.16):
+    """Одна громкость у всех выкриков: среднеквадратичный уровень к общему, пики — не выше 0,92."""
+    import wave
+    import numpy as np
+    with wave.open(src, 'rb') as w:
+        sr = w.getframerate()
+        x = np.frombuffer(w.readframes(w.getnframes()), dtype='<i2').astype(np.float32) / 32768
+    x *= rms / (np.sqrt(np.mean(x * x)) + 1e-6)
+    x = np.tanh(x / 0.92) * 0.92 if np.max(np.abs(x)) > 0.92 else x
+    n = int(sr * 0.03)
+    x[-n:] *= np.linspace(1, 0, n)
+    with wave.open(dst, 'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes((x * 32767).astype('<i2').tobytes())
+    return len(x) / sr
 
 
 def mp3(src, dst, af=None, rate=24000, br='48k'):
@@ -103,59 +157,71 @@ class Asr:
 
 def main():
     a = sys.argv[1:]
-    vdir = a[a.index('--voices') + 1]
-    work = a[a.index('--work') + 1] if '--work' in a else os.path.join(vdir, '_shouts')
+    mdir = a[a.index('--model') + 1]
+    work = a[a.index('--work') + 1] if '--work' in a else os.path.join(mdir, '_shouts')
     os.makedirs(work, exist_ok=True)
     rnd = random.Random(2019)
     asr = Asr(a[a.index('--asr') + 1]) if '--asr' in a else None
+    tries = 8 if asr else 1
+    model = []
     items = []
 
-    def render(i, text, voice, pitch, n):
-        out = os.path.join(work, 's%02d_try%d.mp3' % (i, n))
-        if voice == 'g':  # группа кричит хором: одна запись и её копии выше и ниже с малой задержкой (слоги совпадают —
-            # слова разборчивы), второй голос тихо подмешан для плотности
-            parts = []
-            for v, lvl in (('d', 1.0), ('m', 0.3)):
-                raw = os.path.join(work, 's%02d_%s_raw.wav' % (i, v))
-                tts(vdir, VOICES[v], text, raw, 0.9, 0.3)
-                for k, (pt, d) in enumerate([(pitch, 0), (pitch * 1.26, 18), (pitch * 0.9, 34), (pitch * 1.12, 9)] if v == 'd' else [(pitch * 1.05, 22)]):
-                    w = os.path.join(work, 's%02d_%s%d.wav' % (i, v, k))
-                    run(['ffmpeg', '-y', '-i', raw, '-af', shout_fx(pt) + ',volume=%.2f' % lvl + (',adelay=%d' % d if d else ''), '-ar', '24000', '-ac', '1', w])
-                    parts.append(w)
-            cmd = ['ffmpeg', '-y']
-            for w in parts:
-                cmd += ['-i', w]
-            mix = os.path.join(work, 's%02d_mix.wav' % i)
-            run(cmd + ['-filter_complex', 'amix=inputs=%d:duration=longest:normalize=0,volume=0.5,alimiter=limit=0.92' % len(parts), mix])
-            mp3(mix, out)
-        else:
-            raw = os.path.join(work, 's%02d_raw.wav' % i)
-            tts(vdir, VOICES[voice], text, raw)
-            mp3(raw, out, shout_fx(pitch))
-        return out
+    def voice(text, fan, mood, stem, seed):
+        """Один человек кричит фразу: → (wav с обработкой и общей громкостью, длительность)."""
+        if not model:
+            model.append(Tts(mdir))
+        raw, fx, out = stem + '_raw.wav', stem + '_fx.wav', stem + '.wav'
+        model[0].say(text, fan, mood, raw, seed)
+        run(['ffmpeg', '-y', '-i', raw, '-af', shout_fx(), '-ar', '24000', '-ac', '1', '-c:a', 'pcm_s16le', fx])
+        return out, level(fx, out)
 
-    for i, (text, kind, voice, pitch, *km) in enumerate(PHRASES):
+    def best(text, fan, mood, stem, seed, n=tries):
+        """Синтез каждый раз другой: до n попыток, остаётся та, что лучше всех распознаётся. → (оценка, wav, длительность)"""
+        top = (-1, None, 0)
+        for k in range(n):
+            w, d = voice(text, fan, mood, '%s_try%d' % (stem, k), seed + k)
+            sc = asr.score(w, text) if asr else 1
+            if d > 1.2 + 0.16 * len(text):  # затянул или добавил лишнего
+                sc -= 0.3
+            if sc > top[0]:
+                top = (sc, w, d)
+            if sc >= 0.93:
+                break
+        return top
+
+    for i, (text, kind, fan, *km) in enumerate(PHRASES):
         out = os.path.join(work, 's%02d.mp3' % i)
         if not os.path.exists(out) or '--fresh' in a:
-            # синтез каждый раз чуть другой: делаем до восьми попыток и берём ту, что лучше всех распознаётся
-            # (с четвёртой попытки — другой голос и высота ближе к обычной)
-            best = (-1, None)
-            for n in range(8 if asr else 1):
-                v = voice if n < 4 or voice == 'g' else ('m' if voice == 'd' else 'd')
-                cand = render(i, text, v, pitch if n < 4 else 1 + (pitch - 1) * 0.4, n)
-                sc = asr.score(cand, text) if asr else 1
-                if sc > best[0]:
-                    best = (sc, cand)
-                if sc >= 0.93:
-                    break
-            os.replace(best[1], out)
-            print(i, text, os.path.getsize(out), 'разборчивость %.2f' % best[0] if asr else '')
+            stem = os.path.join(work, 's%02d' % i)
+            if fan == 'g':
+                # группа кричит хором: самый разборчивый — «ведёт», с ним в слог его же запись выше и ниже (другой
+                # рост — другой человек), остальные живые голоса — тише: у каждого свой ритм, громче — слова сливаются
+                got = [best(text, f, kind, '%s_%s' % (stem, f), 1000 * i + 100 * j, max(1, tries // 2)) for j, f in enumerate(GROUP)]
+                got.sort(key=lambda g: -g[0])
+                cmd = ['ffmpeg', '-y']
+                flt = ['[0]asplit=3[v0][lo][hi]', '[lo]rubberband=pitch=0.85:formant=shifted,volume=0.6,adelay=22[v1]',
+                       '[hi]rubberband=pitch=1.16:formant=shifted,volume=0.5,adelay=12[v2]']
+                for j, (sc, w, d) in enumerate(got):
+                    cmd += ['-i', w]
+                    if j:
+                        flt.append('[%d]rubberband=tempo=%.3f,volume=0.22,adelay=%d[v%d]' % (j, min(1.3, max(0.77, d / got[0][2])), 15 * j, j + 2))
+                got = got + got[:2]
+                mix = stem + '_mix.wav'
+                run(cmd + ['-filter_complex', ';'.join(flt) + ';' + ''.join('[v%d]' % j for j in range(len(got))) +
+                           'amix=inputs=%d:duration=longest:normalize=0,alimiter=limit=0.92' % len(got), '-ar', '24000', '-ac', '1', '-c:a', 'pcm_s16le', mix])
+                level(mix, stem + '.wav')
+                sc = asr.score(stem + '.wav', text) if asr else 1
+            else:
+                sc, w, d = best(text, fan, kind, stem, 1000 * i)
+                os.replace(w, stem + '.wav')
+            mp3(stem + '.wav', out)
+            print(i, text, fan, os.path.getsize(out), 'разборчивость %.2f' % sc if asr else '', flush=True)
         items.append(dict({'text': text, 'kind': kind}, **({'km': list(km[0])} if km else {}), a=base64.b64encode(open(out, 'rb').read()).decode('ascii')))
 
     L = 14.0
     crowd = os.path.join(work, 'crowd.mp3')
     if not os.path.exists(crowd) or '--fresh' in a:
-        # ликование толпы для заставки: сотни возгласов двумя голосами на разной высоте и длине, вразнобой, волнами —
+        # ликование толпы для заставки: сотни возгласов разных людей на разной высоте, вразнобой, волнами —
         # как трибуна; сверху свист и дружные хлопки, эхо площади. круг — 14 секунд; в файле он с запасом по полсекунды с краёв (mp3 добавляет
         # тишину в начале и конце), игра крутит ровно 14 секунд из середины — D.INTRO_CROWD_LOOP
         import wave
@@ -169,18 +235,22 @@ def main():
 
         clips = []
         k = 0
+        fans = list(FANS)
         for text in CROWD:
-            for v in 'dm':
-                for ls in (1.15, 1.7):
-                    raw = os.path.join(work, 'c%03d_raw.wav' % k)
-                    tts(vdir, VOICES[v], text, raw, ls)
-                    for p in (0.84, 0.95, 1.07, 1.2, 1.34, 1.5):
-                        w = os.path.join(work, 'c%03d_%d.wav' % (k, int(p * 100)))
-                        run(['ffmpeg', '-y', '-i', raw, '-af', shout_fx(p), '-ar', str(sr), '-ac', '1', '-c:a', 'pcm_s16le', w])
-                        x = load(w)
-                        if len(x) > sr * 0.25:
-                            clips.append(x / (np.sqrt(np.mean(x * x)) + 1e-6))
-                    k += 1
+            for j in range(3):  # каждый возглас — три разных человека
+                raw = os.path.join(work, 'c%03d_raw.wav' % k)
+                if not os.path.exists(raw):
+                    if not model:
+                        model.append(Tts(mdir))
+                    model[0].say(text, fans[(k * 3 + j) % len(fans)], 'crowd', raw, 5000 + k)
+                for p in (0.89, 1.0, 1.12):
+                    w = os.path.join(work, 'c%03d_%d.wav' % (k, int(p * 100)))
+                    run(['ffmpeg', '-y', '-i', raw, '-af', shout_fx(p), '-ar', str(sr), '-ac', '1', '-c:a', 'pcm_s16le', w])
+                    x = load(w)
+                    if len(x) > sr * 0.25:
+                        clips.append(x / (np.sqrt(np.mean(x * x)) + 1e-6))
+                k += 1
+                print('crowd clip', k, text, flush=True)
         mix = np.zeros(N, dtype=np.float32)
         swell = lambda t: 0.5 + 0.5 * (0.5 - 0.5 * np.cos(2 * np.pi * (t / L * 2 - 0.15)))  # две волны за круг
         for _ in range(620):
@@ -228,7 +298,8 @@ def main():
 
     with open(OUT, 'w', encoding='utf-8') as f:
         f.write('/* DUSTY Marathon Run — голоса: выкрики болельщиков (D.SHOUTS) и ликование толпы для заставки (D.INTRO_CROWD).\n'
-                '   Сгенерировано tools/make_shouts.py: синтез речи Piper (голоса denis и dmitri, данные CC0), mp3 в base64.\n'
+                '   Сгенерировано tools/make_shouts.py: синтез речи Qwen3-TTS VoiceDesign (Apache-2.0; голоса придуманы моделью по\n'
+                '   описанию, с живых людей не скопированы), mp3 в base64.\n'
                 '   Руками не править: фразы — в PHRASES того же скрипта. */\n'
                 '(function (G) {\n  \'use strict\';\n  const D = G.DUSTY;\n  D.SHOUTS = [\n' +
                 ',\n'.join('    ' + json.dumps(it, ensure_ascii=False) for it in items) +
