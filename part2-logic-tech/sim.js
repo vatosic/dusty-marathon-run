@@ -378,15 +378,63 @@
   const TAU = 1 / 3;
   D.rivalZ = (rv, t) => Math.min(L, rv.z0 + rv.v * (rv.run ? t : t - TAU + TAU * Math.exp(-t / TAU)));
 
+  /* ---------------- Выкрики болельщиков ---------------- */
+  // Заказчик, 11.12.2026: настоящие выкрики, когда герой пробегает мимо болельщиков, — на забег случайные 15–25 фраз
+  // из всех (D.SHOUTS, shouts.js), по всей дистанции. Каждая фраза за забег звучит один раз. Кричит конкретный
+  // болельщик у дороги (sc.fans); там, где играет техно Дасти (Лужники и точки поддержки), выкриков нет — не слышно.
+  D.SHOUT_RUN = [15, 25];
+  D.planShouts = function (sc, seed) {
+    const all = D.SHOUTS || [];
+    if (!all.length) return [];
+    const r = mulberry32(seed ^ 0x5a0b17), L = D.WORLD_LEN, kz = D.kmToZ;
+    const n = Math.min(all.length, D.SHOUT_RUN[0] + Math.floor(r() * (D.SHOUT_RUN[1] - D.SHOUT_RUN[0] + 1)));
+    const ids = all.map((_, i) => i);
+    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)), t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
+    const loud = (z) => (z > kz(D.TRACK_KM[0]) - 90 && z < kz(D.TRACK_KM[1]) + 90) || D.RAVE_KM.some((k) => Math.abs(z - kz(k)) < 130);
+    const z0 = 25, z1 = L - 15;
+    const fans = sc.fans.filter((f) => !f.zone && f.pose !== 'dance' && f.z > z0 && f.z < z1 && !loud(f.z));
+    const picked = [];
+    let gap = 40;
+    const free = (f) => picked.every((q) => Math.abs(q.z - f.z) >= gap);
+    // по одному на каждый из n равных отрезков дистанции — выкрики идут от старта до финиша, а не кучей
+    const slot = (z1 - z0) / n;
+    for (let i = 0; i < n; i++) {
+      const target = z0 + (i + 0.15 + 0.7 * r()) * slot;
+      let best = null;
+      for (const f of fans) if (Math.abs(f.z - target) < slot / 2 && free(f) && (!best || Math.abs(f.z - target) < Math.abs(best.z - target))) best = f;
+      if (best) picked.push(best);
+    }
+    // отрезки, попавшие в музыку, добираем болельщиками из тихих мест
+    for (let tries = 0; picked.length < n && fans.length > picked.length && tries < 6000; tries++) {
+      const f = fans[Math.floor(r() * fans.length)];
+      if (!picked.includes(f) && free(f)) picked.push(f);
+      if (tries % 600 === 599) gap *= 0.75;
+    }
+    picked.sort((a, b) => a.z - b.z);
+    // фразы: случайные из всех, без повторов. У некоторых есть свои километры (km: «Финиш уже близко!» — только под
+    // конец): такая встаёт на подходящее место, а если его в этом забеге нет — вместо неё берётся запасная
+    const chosen = ids.slice(0, picked.length), spare = ids.slice(picked.length).filter((id) => !all[id].km);
+    const at = new Array(picked.length).fill(-1), fits = (id, f) => { const k = D.zToKm(f.z); return k >= all[id].km[0] && k <= all[id].km[1]; };
+    const rest = [];
+    for (const id of chosen) {
+      if (!all[id].km) { rest.push(id); continue; }
+      const places = picked.map((f, i) => i).filter((i) => at[i] < 0 && fits(id, picked[i]));
+      if (places.length) at[places[Math.floor(r() * places.length)]] = id;
+      else if (spare.length) rest.push(spare.pop());
+    }
+    for (let i = 0; i < at.length; i++) if (at[i] < 0 && rest.length) at[i] = rest.shift();
+    return picked.map((f, i) => ({ z: f.z, x: f.x, id: at[i], text: at[i] < 0 ? '' : all[at[i]].text, kind: at[i] < 0 ? '' : all[at[i]].kind })).filter((sh) => sh.id >= 0);
+  };
+
   /* ---------------- Состояние забега ---------------- */
   // соперники бегут по своей дорожке слева (игрок может на неё заходить); opts.rivalLane = false — прежний режим,
   // где соперники бегут по полосам игрока
   D.newGame = function (participants, seed, opts) {
     const rivalLane = !(opts && opts.rivalLane === false);
     seed = seed >>> 0;
-    const plan = D.buildPlan(seed), rivals = D.initRivals(participants, seed, rivalLane);
+    const plan = D.buildPlan(seed), rivals = D.initRivals(participants, seed, rivalLane), scenery = D.buildScenery(seed, { rivalLane });
     return {
-      seed, plan, scenery: D.buildScenery(seed, { rivalLane }), rivals, rivalLane,
+      seed, plan, scenery, rivals, rivalLane, shouts: D.planShouts(scenery, seed), shoutIdx: 0,
       t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0,
       cad: D.CAD.start, cadEff: D.CAD.start, gel: D.SUPPLY.gel, drink: D.SUPPLY.drink, food: D.SUPPLY.food, hr: 92,
       walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, knock: false,
@@ -610,6 +658,12 @@
     }
     g.position = 1 + ahead;
     g.overtakes = g.total - g.position; // обогнанные — все, кто позади
+
+    // болельщик, мимо которого пробегает герой, кричит свою фразу (чуть заранее — герой слышит её, пока бежит мимо)
+    while (g.shoutIdx < g.shouts.length && g.pz >= g.shouts[g.shoutIdx].z - 6) {
+      const sh = g.shouts[g.shoutIdx++];
+      g.events.push({ kind: 'shout', id: sh.id, text: sh.text });
+    }
 
     // район и новые механики
     const di = D.findDistrict(Math.min(km, 42.19));

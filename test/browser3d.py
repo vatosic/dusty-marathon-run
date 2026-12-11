@@ -11,7 +11,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     ctx = b.new_context(viewport={'width':w,'height':h}, device_scale_factor=1, is_mobile=w<h, has_touch=w<h)
     pg = ctx.new_page()
-    pg.on('console', lambda m: errs.append(m.type+': '+m.text) if m.type in ('error','warning') and 'ERR_NAME' not in m.text else None)
+    pg.on('console', lambda m: errs.append(m.type+': '+m.text) if m.type in ('error','warning') and 'ERR_NAME' not in m.text and 'AudioContext was not allowed to start' not in m.text else None)  # звук включён по умолчанию, браузер ждёт первого касания — это ожидаемо
     pg.on('pageerror', lambda e: errs.append('pageerror: '+str(e)))
     pg.goto(url); time.sleep(2.0)
     pg.screenshot(path=f'shots/{w}_start.png')

@@ -1,10 +1,13 @@
-/* DUSTY Marathon Run — звук: синтез Web Audio. Оригинальный техно-сет DJ KIM у точек Дасти и в Лужниках,
-   шаги и дыхание героя, гул, аплодисменты и возгласы болельщиков */
+/* DUSTY Marathon Run — звук (Web Audio). Синтез: техно-сет DJ KIM у точек Дасти и в Лужниках, шаги героя и бегунов
+   рядом, свистки, колокольчики и гудки болельщиков. Записанные голоса (shouts.js): выкрики болельщиков, мимо которых
+   пробегает герой, и ликование толпы — на заставке, на старте и на финише. Постоянного шума (гула) в игре нет. */
 (function (G) {
   'use strict';
   const D = G.DUSTY;
   const A = (D.Audio = {});
-  let ctx = null, master = null, sfx = null, music = null, pump = null, noise = null, amb = null, bedGain = null, dub = null;
+  let ctx = null, master = null, sfx = null, music = null, pump = null, noise = null, amb = null, dub = null;
+  let steps = null, pack = null, voices = null, crowdGain = null, crowdBuf = null, crowdSrc = null, roar = 0;
+  const shoutBuf = [];
   let enabled = false, paused = false, nextStep = 0, step = 0, musicLevel = 0, ambT = 0;
   const BPM = D.BPM, STEP = 60 / BPM / 4;
 
@@ -27,19 +30,46 @@
     const fb = ctx.createGain(); fb.gain.value = 0.38;
     const dl = ctx.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 2200;
     dub.connect(dl); dl.connect(fb); fb.connect(dub); dl.connect(music);
-    // болельщики: непрерывный гул толпы (шум в полосах голоса, медленно «дышит»)
+    // болельщики: свистки, колокольчики, гудки (синтез) — без постоянного гула
     amb = ctx.createGain(); amb.gain.value = 1; amb.connect(master);
-    const bedBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), bd = bedBuf.getChannelData(0);
-    let lp = 0;
-    for (let i = 0; i < bd.length; i++) { lp += (Math.random() * 2 - 1 - lp) * 0.3; bd[i] = lp * 2; }
-    const bed = ctx.createBufferSource(); bed.buffer = bedBuf; bed.loop = true;
-    bedGain = ctx.createGain(); bedGain.gain.value = 0;
-    const sway = ctx.createGain(); sway.gain.value = 1;
-    const lfo = ctx.createOscillator(), lfoG = ctx.createGain(); lfo.frequency.value = 0.23; lfoG.gain.value = 0.3; lfo.connect(lfoG); lfoG.connect(sway.gain);
-    for (const [fq, q] of [[480, 0.9], [1500, 1.3]]) { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fq; f.Q.value = q; bed.connect(f); f.connect(sway); }
-    sway.connect(bedGain); bedGain.connect(amb); bed.start(); lfo.start();
+    // шаги героя — по центру, шаги бегунов — слева (их дорожка слева от героя)
+    steps = ctx.createGain(); steps.gain.value = 0.9; steps.connect(master);
+    pack = ctx.createGain(); pack.gain.value = 0.9;
+    if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = -0.5; pack.connect(pn); pn.connect(master); } else pack.connect(master);
+    // выкрики болельщиков: записанные голоса + короткое уличное эхо (отражение от домов набережной)
+    voices = ctx.createGain(); voices.gain.value = 1; voices.connect(master);
+    const slap = ctx.createDelay(0.5); slap.delayTime.value = 0.12;
+    const slapF = ctx.createBiquadFilter(); slapF.type = 'lowpass'; slapF.frequency.value = 2600;
+    const slapG = ctx.createGain(); slapG.gain.value = 0.22;
+    voices.connect(slap); slap.connect(slapF); slapF.connect(slapG); slapG.connect(master);
+    // ликование толпы (запись по кругу): заставка, старт, финиш
+    crowdGain = ctx.createGain(); crowdGain.gain.value = roar * 0.55; crowdGain.connect(master);
+    load();
     return true;
   }
+
+  // Записанные голоса лежат в shouts.js (mp3 в base64); раскодируем один раз, пока идёт заставка
+  function bytes(b64) {
+    const bin = G.atob(b64), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u.buffer;
+  }
+  function decode(b64, done) {
+    try { const pr = ctx.decodeAudioData(bytes(b64), done, () => {}); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* не раскодировалось — играем без этого звука */ }
+  }
+  function load() {
+    (D.SHOUTS || []).forEach((sh, i) => decode(sh.a, (b) => { shoutBuf[i] = b; }));
+    if (D.INTRO_CROWD) decode(D.INTRO_CROWD, (b) => {
+      crowdBuf = b;
+      // mp3 добавляет тишину по краям: крутим ровно круг из середины записи (D.INTRO_CROWD_LOOP) — шва не слышно
+      const lp = D.INTRO_CROWD_LOOP || [0, b.duration];
+      crowdSrc = ctx.createBufferSource(); crowdSrc.buffer = b; crowdSrc.loop = true;
+      crowdSrc.loopStart = lp[0]; crowdSrc.loopEnd = Math.min(lp[1], b.duration);
+      crowdSrc.connect(crowdGain); crowdSrc.start(0, lp[0]);
+    });
+  }
+  A.ready = () => ({ shouts: shoutBuf.filter(Boolean).length, crowd: !!crowdBuf, state: ctx ? ctx.state : 'none' }); // для самопроверки
+  A._nodes = () => ({ ctx, master });
 
   A.isEnabled = () => enabled;
   A.supported = () => !!(G.AudioContext || G.webkitAudioContext);
@@ -49,13 +79,18 @@
     enabled = !!on;
     if (enabled) {
       if (!ensure()) { enabled = false; return false; }
-      if (!paused) { ctx.resume(); master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(0.9, ctx.currentTime); }
+      if (!paused) { resume(); master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(0.9, ctx.currentTime); }
     } else if (ctx) {
       master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(0, ctx.currentTime);
       ctx.suspend();
     }
     return enabled;
   };
+
+  function resume() { try { const pr = ctx.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* подождём касания */ } }
+  // Звук включён по умолчанию, но браузер и iOS дают ему начаться только после первого касания: это вызывается из
+  // любого касания или нажатия. Заодно возвращает звук после звонка или сворачивания приложения.
+  A.unlock = function () { if (enabled && !paused && ctx && ctx.state !== 'running') resume(); };
 
   A.setPaused = function (p) {
     paused = p;
@@ -67,7 +102,7 @@
       master.gain.linearRampToValueAtTime(0, t + 0.15);
       setTimeout(() => { if (paused && ctx) ctx.suspend(); }, 180);
     } else if (enabled) {
-      ctx.resume();
+      resume();
       master.gain.setValueAtTime(0, t); master.gain.linearRampToValueAtTime(0.9, t + 0.2);
     }
   };
@@ -189,52 +224,73 @@
     }
   };
 
-  // Шаг героя — три слоя, как у настоящей кроссовки: глухой удар пяткой (низкий тон + шум под 300 Гц),
-  // хлопок передней части стопы через 35–60 мс и короткий шорох подошвы по асфальту. Каждый шаг немного другой.
-  // На тартане Лужников — мягче и глуше. walk 0…1 — переход на шаг: удар тише и медленнее, слышно шарканье.
-  // Дыхание: два шага вдох, два — выдох, громче с пульсом; на шаге — тяжёлое и медленное.
+  // Шаг героя. Динамик телефона почти не воспроизводит звук ниже 250–300 Гц, поэтому шаг собран из того, что он
+  // воспроизводит: удар стопы — короткий падающий тон 210→95 Гц треугольником (его обертоны слышны), шлепок подошвы
+  // в полосе около 1 кГц и через 45–65 мс — передняя часть стопы чуть выше. Левая и правая нога и каждый шаг немного
+  // разные. На тартане Лужников — мягче и ниже. walk 0…1 — переход на шаг: тише, реже, с шарканьем и тяжёлым дыханием.
   A.step = function (track, hr, n, walk) {
     if (!live()) return;
     walk = walk || 0;
-    const t = ctx.currentTime + 0.003, side = n % 2, k = Math.max(0, Math.min(1, (hr - 95) / 90));
-    const vary = 0.85 + Math.random() * 0.3, pitch = (track ? 72 : 92) * (side ? 1.08 : 1) * (0.94 + Math.random() * 0.12);
-    const loud = (track ? 0.6 : 1) * (1 - 0.45 * walk) * vary;
-    // пятка
-    tone(pitch, t, 0.09, 'sine', 0.3 * loud, sfx, 40);
-    hiss(t, 0.05, 0.22 * loud, track ? 220 : 320, sfx, 'lowpass');
-    // передняя часть стопы — чуть позже (на шаге — позже и тише)
-    const roll = (walk > 0.5 ? 0.11 : 0.04) + Math.random() * 0.02;
-    hiss(t + roll, 0.03, (track ? 0.05 : 0.11) * loud, track ? 1100 : 1700 + side * 220, sfx, 'bandpass');
-    // шорох подошвы, на шаге — шарканье
-    hiss(t + roll * 0.5, 0.06 + walk * 0.12, (track ? 0.012 : 0.03 + walk * 0.03) * vary, track ? 2600 : 4200, sfx, 'highpass');
-    if (side === 0) {
-      const inhale = (n >> 1) % 2 === 0, slow = 1 + walk * 0.9;
-      const dur = (inhale ? 0.28 : 0.34) * slow, vol = (0.014 + 0.05 * k) * (1 + walk * 0.8);
+    const t = ctx.currentTime + 0.003, side = n % 2, vary = 0.85 + Math.random() * 0.3;
+    const loud = (track ? 0.75 : 1) * (1 - 0.4 * walk) * vary;
+    tone((track ? 170 : 210) * (side ? 1.07 : 1) * (0.95 + Math.random() * 0.1), t, 0.075, 'triangle', 0.5 * loud, steps, track ? 80 : 95);
+    hiss(t, 0.04, 0.5 * loud, (track ? 700 : 1050) + side * 140, steps, 'bandpass');
+    const roll = (walk > 0.5 ? 0.11 : 0.045) + Math.random() * 0.02;
+    hiss(t + roll, 0.028, (track ? 0.14 : 0.24) * loud, (track ? 1500 : 2300) + side * 250, steps, 'bandpass');
+    if (walk > 0.3) hiss(t + roll * 0.5, 0.14, 0.05 * walk, 3200, steps, 'highpass'); // шарканье
+    if (walk > 0.5 && side === 0) { // на шаге слышно дыхание: два шага вдох, два — выдох
+      const inhale = (n >> 1) % 2 === 0, dur = inhale ? 0.42 : 0.5, vol = 0.05 * walk;
       const s = ctx.createBufferSource(); s.buffer = noise; s.playbackRate.value = 0.75 + Math.random() * 0.1;
-      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = inhale ? 1500 : 950 - walk * 200; f.Q.value = 0.9;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = inhale ? 1500 : 800; f.Q.value = 0.9;
       const gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(vol, t + dur * 0.35); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      s.connect(f); f.connect(gn); gn.connect(sfx); s.start(t, Math.random() * 0.1); s.stop(t + Math.min(dur, 0.48) + 0.02);
+      s.connect(f); f.connect(gn); gn.connect(steps); s.start(t, Math.random() * 0.1); s.stop(t + Math.min(dur, 0.48) + 0.02);
     }
   };
 
-  // Шаги группы: соперники рядом — частая россыпь мягких ударов, чем больше людей, тем гуще
+  // Шаги бегунов рядом: те же удар и шлепок, тише и слева (дорожка соперников); чем больше людей, тем чаще
   let packT = 0;
   A.updatePack = function (n, track) {
     if (!ctx) return;
     const t = ctx.currentTime;
     if (!live() || !n) { packT = 0; return; }
     if (packT < t) packT = t;
-    const rate = Math.min(14, n * 2.9); // шагов в секунду от всех вокруг
+    const rate = Math.min(11, n * 2.9); // шагов в секунду от всех вокруг
     while (packT < t + 0.15) {
-      const dist = 0.35 + Math.random() * 0.65, vol = (track ? 0.05 : 0.09) * dist / Math.sqrt(Math.max(1, n / 3));
-      tone((track ? 70 : 88) * (0.9 + Math.random() * 0.25), packT, 0.06, 'sine', vol, sfx, 42);
-      hiss(packT + 0.03, 0.025, vol * 0.5, track ? 1000 : 1600 + Math.random() * 600, sfx, 'bandpass');
+      const near = 0.35 + Math.random() * 0.65, vol = (track ? 0.2 : 0.28) * near / Math.sqrt(Math.max(1, n / 3));
+      tone((track ? 160 : 200) * (0.9 + Math.random() * 0.25), packT, 0.06, 'triangle', vol, pack, 90);
+      hiss(packT + 0.004, 0.03, vol * 0.9, (track ? 650 : 950) + Math.random() * 500, pack, 'bandpass');
       packT += (0.5 + Math.random()) / rate;
     }
   };
 
-  // Болельщики. Голоса синтезируются формантами: «у-у-у!», «о-о-о!», короткое «эй!». Вокруг — аплодисменты,
-  // свистки, коровий колокольчик и гудок. Громкость и густота — от уровня 0…1 (где больше людей — громче).
+  // Выкрик болельщика, мимо которого пробегает герой: записанная фраза D.SHOUTS[i]. Звучит справа (болельщики стоят
+  // справа, у реки), сначала ближе к центру и громче, к концу уходит вправо-назад и стихает — герой пробежал мимо.
+  A.shout = function (i) {
+    const b = shoutBuf[i];
+    if (!live() || !b) return false;
+    const t = ctx.currentTime + 0.01, s = ctx.createBufferSource(), gn = ctx.createGain();
+    s.buffer = b; s.playbackRate.value = 0.97 + Math.random() * 0.07;
+    const d = b.duration / s.playbackRate.value;
+    gn.gain.setValueAtTime(0.55, t); gn.gain.linearRampToValueAtTime(1, t + Math.min(0.3, d * 0.3));
+    gn.gain.setValueAtTime(1, t + d * 0.65); gn.gain.linearRampToValueAtTime(0.55, t + d);
+    s.connect(gn);
+    if (ctx.createStereoPanner) {
+      const pn = ctx.createStereoPanner(); pn.pan.setValueAtTime(0.2, t); pn.pan.linearRampToValueAtTime(0.85, t + d);
+      gn.connect(pn); pn.connect(voices);
+    } else gn.connect(voices);
+    s.start(t);
+    return true;
+  };
+
+  // Ликование толпы (запись D.INTRO_CROWD по кругу): уровень 0…1. Заставка, отсчёт на старте, финишная прямая.
+  A.roar = function (level) {
+    if (level === roar) return;
+    roar = level;
+    if (ctx) crowdGain.gain.setTargetAtTime(level * 0.55, ctx.currentTime, 0.5);
+  };
+
+  // Болельщики (синтез). Разовые реакции — возгласы голосами-формантами «у-у-у!», «о-о-о!» и хлопки; вдоль трассы —
+  // свистки, коровий колокольчик и гудок: чем больше людей рядом (уровень 0…1), тем чаще.
   const VOWEL = { u: [320, 800, 2500], o: [480, 900, 2600], a: [760, 1250, 2700], e: [520, 1800, 2600] };
   function voice(t0, dur, f0, vowel, vol, rise) {
     const o = ctx.createOscillator(); o.type = 'sawtooth';
@@ -252,9 +308,9 @@
       voice(t0 + Math.random() * 0.3, 0.4 + Math.random() * 0.7, f0, ['u', 'o', 'e', 'a'][Math.floor(Math.random() * 4)], vol, 1.2 + Math.random() * 0.3);
     }
   }
-  // волна аплодисментов: десятки хлопков за ~1,5 с
+  // хлопки: отдельные, не сплошной шум — полтора десятка за секунду
   function applause(t0, level, len) {
-    const n = Math.floor((20 + 60 * level) * len);
+    const n = Math.floor((8 + 10 * level) * len);
     for (let i = 0; i < n; i++) hiss(t0 + Math.random() * len, 0.01 + Math.random() * 0.02, (0.05 + 0.08 * Math.random()) * (0.5 + level), 900 + Math.random() * 1800, amb, 'bandpass');
   }
   function whistle(t0, level) {
@@ -278,19 +334,6 @@
       o.connect(gn); gn.connect(f); o.start(t0); o.stop(t0 + dur + 0.02);
     }
   }
-  // кричалка «Да-вай! Да-вай!»: группа голосов в унисон, под хлопки в такт
-  function chant(t0, level) {
-    const beat = 0.34, voices = 5 + Math.floor(level * 6);
-    for (let rep = 0; rep < 2; rep++) {
-      const b0 = t0 + rep * beat * 2.2;
-      for (let v = 0; v < voices; v++) {
-        const f0 = (v % 2 ? 175 : 290) * (0.94 + Math.random() * 0.12), d = Math.random() * 0.03;
-        voice(b0 + d, beat * 0.55, f0, 'a', 0.02 + 0.02 * level, 1.05);
-        voice(b0 + beat + d, beat * 0.9, f0 * 1.12, 'a', 0.024 + 0.024 * level, 1.15);
-      }
-      for (const off of [0, beat]) for (let c = 0; c < voices; c++) hiss(b0 + off + Math.random() * 0.02, 0.02, 0.07 + 0.05 * level, 1300 + Math.random() * 600, amb, 'bandpass');
-    }
-  }
   // разовые реакции: «дай пять», обгон звезды, снова бегом — радостный возглас и аплодисменты
   A.cheer = function (level) {
     if (!live()) return;
@@ -307,22 +350,17 @@
       voice(t + Math.random() * 0.1, 0.6 + Math.random() * 0.3, f0 * 1.25, 'o', 0.018 + 0.02 * level, 0.72);
     }
   };
-  let chantT = 0;
   A.updateCrowd = function (level) {
     if (!ctx) return;
     const t = ctx.currentTime;
-    bedGain.gain.setTargetAtTime(live() ? 0.08 + level * 0.26 : 0, t, 0.5);
     if (!live() || level < 0.02) { ambT = 0; return; }
     if (ambT < t) ambT = t;
-    const dt = 1 / 50;
+    const dt = 1 / 20;
     while (ambT < t + 0.15) {
-      // непрерывные хлопки, возгласы, изредка свисток, колокольчик, гудок и кричалка
-      if (Math.random() < level * 0.95) hiss(ambT + Math.random() * dt, 0.008 + Math.random() * 0.018, 0.05 + 0.09 * Math.random() * level, 800 + Math.random() * 1900, amb, 'bandpass');
-      if (Math.random() < level * dt * 0.7) cheer(ambT, level);
-      if (Math.random() < level * dt * 0.12) whistle(ambT, level);
-      if (Math.random() < level * dt * 0.08) cowbell(ambT, level);
-      if (Math.random() < level * level * dt * 0.05) horn(ambT, level);
-      if (level > 0.45 && ambT > chantT && Math.random() < level * dt * 0.1) { chant(ambT, level); chantT = ambT + 5; }
+      const at = ambT + Math.random() * dt;
+      if (Math.random() < level * dt * 0.16) whistle(at, level);
+      if (Math.random() < level * dt * 0.14) cowbell(at, level);
+      if (Math.random() < level * level * dt * 0.05) horn(at, level);
       ambT += dt;
     }
   };

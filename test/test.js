@@ -1,6 +1,7 @@
 /* Проверка игровых правил: node test/test.js */
 require('../part2-logic-tech/data.js');
 require('../part2-logic-tech/club.js');
+require('../part2-logic-tech/shouts.js');
 require('../part2-logic-tech/sim.js');
 const D = globalThis.DUSTY;
 let fails = 0, passes = 0;
@@ -487,6 +488,43 @@ for (let s = 9; s <= 40; s++) {
   let steps = 0;
   while (!g.finished && steps < 60 * 900) { D.update(g, 1 / 60); steps++; g.events.length = 0; }
   ok(g.finished && g.result > 4 * 3600, `без управления дольше 4:00:00 (seed ${s}: ${fmt(g.result || 0)})`);
+}
+// Выкрики болельщиков: 20–40 фраз всего, на забег — случайные 15–25 без повторов, по всей дистанции, каждый звучит один раз
+{
+  const all = D.SHOUTS;
+  ok(all.length >= 20 && all.length <= 40, 'фраз болельщиков 20–40: ' + all.length);
+  ok(new Set(all.map((s) => s.text)).size === all.length, 'фразы не повторяются');
+  ok(all.every((s) => s.text && (s.kind === 'support' || s.kind === 'irony') && typeof s.a === 'string' && s.a.length > 2000), 'у каждой фразы есть текст, тон и запись');
+  ok(all.filter((s) => s.kind === 'irony').length >= 8 && all.filter((s) => s.kind === 'support').length >= 12, 'есть и поддержка, и ирония');
+  ok(typeof D.INTRO_CROWD === 'string' && D.INTRO_CROWD.length > 50000 && D.INTRO_CROWD_LOOP[1] - D.INTRO_CROWD_LOOP[0] > 8, 'запись толпы для заставки на месте');
+  ok(!/https?:\/\//.test(require('fs').readFileSync(__dirname + '/../part2-logic-tech/shouts.js', 'utf8')), 'в записях нет ссылок наружу');
+  const sizes = new Set(), sets = new Set(), P = D.clubParticipants(), kz = D.kmToZ;
+  for (let s = 1; s <= 60; s++) {
+    const g = D.newGame(P, s * 6151), sh = g.shouts;
+    sizes.add(sh.length); sets.add(sh.map((x) => x.id).join(','));
+    ok(sh.length >= 15 && sh.length <= 25, `seed ${s}: выкриков на забег 15–25 (${sh.length})`);
+    ok(new Set(sh.map((x) => x.id)).size === sh.length, `seed ${s}: фраза за забег звучит один раз`);
+    ok(sh.every((x, i) => !i || x.z - sh[i - 1].z >= 20), `seed ${s}: выкрики не слипаются`);
+    ok(sh[0].z < L * 0.2 && sh[sh.length - 1].z > L * 0.8, `seed ${s}: выкрики идут от старта до финиша`);
+    for (let q = 0; q < 4; q++) ok(sh.some((x) => x.z >= L * q / 4 && x.z < L * (q + 1) / 4), `seed ${s}: в четверти ${q + 1} дистанции есть выкрик`);
+    ok(sh.every((x) => g.scenery.fans.some((f) => f.z === x.z && !f.zone && f.pose !== 'dance')), `seed ${s}: кричит болельщик у дороги`);
+    ok(sh.every((x) => !(x.z > kz(D.TRACK_KM[0]) && x.z < kz(D.TRACK_KM[1])) && D.RAVE_KM.every((k) => Math.abs(x.z - kz(k)) >= 130)), `seed ${s}: под техно Дасти не кричат`);
+    ok(sh.every((x) => { const km = all[x.id].km, k = D.zToKm(x.z); return !km || (k >= km[0] && k <= km[1]); }), `seed ${s}: фразы с километрами — на своих местах`);
+  }
+  ok(sizes.size >= 8, 'число выкриков от забега к забегу разное: ' + [...sizes].sort((a, b) => a - b).join(','));
+  ok(sets.size === 60, 'набор фраз в каждом забеге свой');
+  // в забеге: события приходят по одному на каждый выкрик, в момент, когда герой рядом с болельщиком
+  const g = D.newGame(P, 4242), got = [];
+  let n = 0;
+  while (!g.finished && n++ < 60 * 900) {
+    D.update(g, 1 / 60);
+    for (const e of g.events) if (e.kind === 'shout') got.push({ id: e.id, pz: g.pz });
+    g.events.length = 0;
+  }
+  ok(g.finished && got.length === g.shouts.length, `за забег прозвучали все выкрики: ${got.length} из ${g.shouts.length}`);
+  ok(got.every((e, i) => e.id === g.shouts[i].id && e.pz >= g.shouts[i].z - 6 && e.pz < g.shouts[i].z + 2), 'выкрик — когда герой пробегает мимо болельщика');
+  const same = D.newGame(P, 4242);
+  ok(same.shouts.map((x) => x.id + '@' + x.z).join() === g.shouts.map((x) => x.id + '@' + x.z).join(), 'один сид — те же выкрики');
 }
 function fmtMS(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0'); }
 function fmt(s) { s = Math.round(s); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }

@@ -85,14 +85,20 @@
       $(id).setAttribute('aria-pressed', String(on));
     }
   }
+  // Звук включён по умолчанию (решение заказчика, 11.12.2026); выключил — запоминаем до следующего запуска
+  const SOUND_KEY = 'dusty_sound';
+  function soundPref() { try { return G.localStorage.getItem(SOUND_KEY) !== '0'; } catch (e) { return true; } }
   function toggleSound() {
     if (!A.supported()) { soundUI(); return; }
     A.setEnabled(!A.isEnabled());
+    try { G.localStorage.setItem(SOUND_KEY, A.isEnabled() ? '1' : '0'); } catch (e) { /* хранилище недоступно */ }
     if (paused && A.isEnabled()) A.setPaused(true);
     soundUI();
     if (A.isEnabled()) A.play('click');
   }
   ['btnSound', 'btnSoundStart', 'btnSoundPause'].forEach((id) => $(id).addEventListener('click', toggleSound));
+  // браузер и iOS разрешают звуку начаться только после касания: первое же касание где угодно его запускает
+  for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(ev, () => A.unlock(), { capture: true, passive: true });
 
   /* ---------- экраны ---------- */
   function show(id) { for (const s of ['start', 'pause', 'finish']) $(s).classList.toggle('show', s === id); }
@@ -252,6 +258,7 @@
         case 'star': toast(e.title, e.sub, 'star'); A.play('bonus'); A.cheer(0.6); break;
         case 'jump': A.play('jump'); break;
         case 'finish': A.play('finish'); break;
+        case 'shout': A.shout(e.id); break;
       }
     }
     g.events.length = 0;
@@ -281,7 +288,7 @@
 
   function showFinish() {
     state = 'done';
-    A.updateMusic(0); A.updateCrowd(0); A.updatePack(0);
+    A.updateMusic(0); A.updateCrowd(0); A.updatePack(0); A.roar(0);
     $('fTime').textContent = fmt(g.result);
     const gm = Math.floor(g.finishT / 60), gs = Math.floor(g.finishT % 60);
     $('fFormula').textContent = 'На трассе — ' + fmt(g.finishT * D.TIME_SCALE) + ' (' + gm + ' мин ' + String(gs).padStart(2, '0') + ' с игры: секунда идёт за минуту марафона). Итоговое время — со штрафами и бонусами.' +
@@ -371,7 +378,10 @@
   document.addEventListener('touchmove', (e) => { if (!e.target.closest('.screen')) e.preventDefault(); }, { passive: false });
   document.addEventListener('gesturestart', (e) => e.preventDefault());
   document.addEventListener('dblclick', (e) => e.preventDefault());
-  document.addEventListener('visibilitychange', () => { if (document.hidden && (state === 'run' || state === 'countdown') && !paused) setPause(true); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if ((state === 'run' || state === 'countdown') && !paused) setPause(true); else if (!paused) A.setPaused(true); } // свернули — тишина
+    else if (!paused) A.setPaused(false);
+  });
   G.addEventListener('pagehide', () => { if ((state === 'run' || state === 'countdown') && !paused) setPause(true); });
   G.addEventListener('resize', () => R && R.resize());
   if (reduceMQ && reduceMQ.addEventListener) reduceMQ.addEventListener('change', () => R && R.setReduced(reduceMQ.matches));
@@ -384,6 +394,7 @@
     try {
       if (state === 'menu') {
         if (heroOn) R.drawHero($('heroCanvas'), now / 1000);
+        A.roar(0.8); // заставка: ликование толпы
       } else if (g && !paused) {
         if (state === 'countdown') {
           countT += dt;
@@ -396,7 +407,7 @@
             A.play(n > 0 ? 'tick' : 'go');
           }
           if (countT >= 1.8) { state = 'run'; setTimeout(() => { if (state !== 'countdown') $('countdown').classList.remove('show'); }, 450); }
-          A.updateCrowd(0.7); // старт: болельщики шумят
+          A.updateCrowd(0.7); A.roar(0.7); // старт: болельщики шумят
           R.render(g, dt, { musicLevel: 0 });
         } else if (state === 'run') {
           D.update(g, dt);
@@ -411,6 +422,9 @@
           lvl = Math.max(lvl, D.clamp(1 - Math.max(D.TRACK_KM[0] - zk, zk - D.TRACK_KM[1], 0) / 0.6, 0, 1));
           A.updateMusic(lvl);
           A.updateCrowd(crowdLevel(g));
+          // ликование толпы слышно на старте (стихает за первые метры) и на финишной прямой; между ними — только выкрики
+          const toEnd = D.WORLD_LEN - g.pz;
+          A.roar(Math.max(0.7 * D.clamp(1 - g.pz / 70, 0, 1), D.clamp(1 - toEnd / 160, 0, 1)));
           A.updatePack(packNear(g), zk >= D.TRACK_KM[0] && zk <= D.TRACK_KM[1]);
           stepSound(zk >= D.TRACK_KM[0] && zk <= D.TRACK_KM[1]);
           if (g.finished) { state = 'finishing'; finishDelay = 0; }
@@ -420,7 +434,7 @@
           // после финиша бегун плавно сбавляет; мир для результата уже зафиксирован
           finishDelay += dt;
           g.speed *= Math.pow(0.25, dt); g.pz += g.speed * dt; g.phase += dt * 6;
-          A.updateMusic(0); A.updateCrowd(1); A.updatePack(0); stepSound(false);
+          A.updateMusic(0); A.updateCrowd(1); A.roar(1); A.updatePack(0); stepSound(false);
           R.render(g, dt, { musicLevel: 0 });
           if (finishDelay > 1.4) { updateHUD(true); showFinish(); }
         } else if (state === 'done') {
@@ -453,7 +467,9 @@
       catch (e) { fatal('Браузер не дал доступ ни к WebGL, ни к Canvas 2D. Обнови браузер или открой игру в Safari или Chrome.'); return; }
       $('gfxNote').textContent = 'Упрощённая графика: ' + (note || '3D (WebGL) недоступен в этом браузере.');
     }
-    loadRoster(); renderRoster(); soundUI();
+    loadRoster(); renderRoster();
+    if (soundPref() && A.supported()) A.setEnabled(true); // зазвучит с первого касания (или сразу, если приложение разрешает)
+    soundUI();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => R.refreshShirt()).catch(() => {});
     last = performance.now();
     requestAnimationFrame(frame);
