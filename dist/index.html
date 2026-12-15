@@ -6369,11 +6369,13 @@ details.part[open] summary::after { content: " ▴"; }
   function setPause(p) {
     if (state !== 'run' && state !== 'countdown') return;
     paused = p;
+    bbSave();
     A.setPaused(p);
     show(p ? 'pause' : null);
     if (!p) last = performance.now();
   }
   function toMenu() {
+    bbSave('menu');
     state = 'menu'; paused = false; g = null; clearBig();
     document.body.classList.remove('playing');
     $('countdown').classList.remove('show');
@@ -6538,6 +6540,7 @@ details.part[open] summary::after { content: " ▴"; }
   }
 
   function showFinish() {
+    bbSave('finish');
     state = 'done';
     A.updateMusic(0); A.updateCrowd(0); A.updatePack(0); A.roar(0);
     $('fTime').textContent = fmt(g.result);
@@ -6663,6 +6666,7 @@ details.part[open] summary::after { content: " ▴"; }
         } else if (state === 'run') {
           D.update(g, dt);
           handleEvents();
+          bbTick();
           // техно DJ KIM: в Лужниках — на всю зону поддержки, на точках Дасти — слышно издалека, на малых — тише
           let lvl = 0;
           for (const k of D.RAVE_KM) {
@@ -6707,17 +6711,62 @@ details.part[open] summary::after { content: " ▴"; }
   D._game = () => g; // для самопроверки в консоли
   D._setPause = setPause;
 
+  /* ---------- «чёрный ящик» ----------
+     На iPhone игра иногда сама возвращается в меню посреди забега (заказчик, 14.12.2026). Кода, который так делает, в игре нет:
+     значит, iOS перезагружает страницу. Чтобы узнать, где и после чего, раз в секунду пишем состояние забега в localStorage;
+     если забег оборвался без финиша, паузы и кнопки «Меню», при следующем запуске показываем на заставке, что было в последнюю
+     секунду. `?gfx=2d` в адресе — запуск без 3D (проверить, не в графике ли дело); звук отключается кнопкой. */
+  const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
+  const BB = 'dusty_blackbox', bbLog = [];
+  let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
+  const bbNote = (m) => { bbLog.push(Math.round(performance.now() / 1000) + 'с ' + m); if (bbLog.length > 6) bbLog.shift(); bbSave(); };
+  function bbSave(end) {
+    try {
+      if (end) { G.localStorage.setItem(BB, JSON.stringify({ end })); return; }
+      if (!g || (state !== 'run' && state !== 'countdown')) return;
+      const q = R && R.quality ? R.quality() : null, mem = G.performance && performance.memory;
+      G.localStorage.setItem(BB, JSON.stringify({
+        km: +D.zToKm(g.pz).toFixed(2), t: Math.round(g.t || 0), gfx: gfx3d ? '3D' : '2D', q: q ? q.level : -1, fps: bbFrames, worst: Math.round(bbWorst),
+        sound: A.isEnabled ? !!A.isEnabled() : null, audio: A.ready ? A.ready().state : '', heap: mem ? Math.round(mem.usedJSHeapSize / 1e6) : -1,
+        hidden: bbHidden, paused, log: bbLog, at: new Date().toISOString().slice(11, 19),
+      }));
+    } catch (e) { /* хранилище недоступно — играем без записи */ }
+  }
+  let bbPrev = 0;
+  function bbTick() { // зовётся каждый кадр забега
+    const now = performance.now(), ms = bbPrev ? now - bbPrev : 0;
+    bbPrev = now; bbFrames++; if (ms > bbWorst && ms < 5000) bbWorst = ms;
+    if (now - bbT >= 1000) { bbSave(); bbT = now; bbFrames = 0; bbWorst = 0; }
+  }
+  function bbReport() {
+    let r = null;
+    try { r = JSON.parse(G.localStorage.getItem(BB) || 'null'); G.localStorage.removeItem(BB); } catch (e) { return ''; }
+    if (!r || r.end) return '';
+    return 'Прошлый забег оборвался на ' + String(r.km).replace('.', ',') + ' км (' + r.at + ' UTC). Графика ' + r.gfx + (r.q >= 0 ? ', качество ' + r.q : '') +
+      ', кадров за последнюю секунду ' + r.fps + ', самый долгий кадр ' + r.worst + ' мс, звук ' + (r.sound ? 'вкл' : 'выкл') + (r.audio ? ' (' + r.audio + ')' : '') +
+      (r.heap >= 0 ? ', память ' + r.heap + ' МБ' : '') + (r.hidden ? ', сворачивали ' + r.hidden + ' раз' : '') + (r.paused ? ', стояла пауза' : '') +
+      (r.log && r.log.length ? '. События: ' + r.log.join('; ') : '. Ошибок не записано') + '. Пришлите этот текст разработчику.';
+  }
+  G.addEventListener('error', (e) => bbNote('ошибка: ' + (e.message || (e.target && e.target.tagName) || '?')));
+  G.addEventListener('unhandledrejection', (e) => bbNote('отказ: ' + (e.reason && e.reason.message || e.reason)));
+  $('game').addEventListener('webglcontextlost', () => bbNote('потерян WebGL'));
+  $('game').addEventListener('webglcontextrestored', () => bbNote('WebGL вернулся'));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { bbHidden++; bbNote('свернули'); } else bbNote('развернули'); });
+
   /* ---------- запуск ---------- */
   function boot() {
     let note = '';
     try {
-      if (D.Render3D && D.Render3D.supported()) { R = D.Render3D; R.init($('game'), $('overlay')); gfx3d = true; }
+      if (force2d) note = 'включена ссылкой ?gfx=2d для проверки.';
+      else if (D.Render3D && D.Render3D.supported()) { R = D.Render3D; R.init($('game'), $('overlay')); gfx3d = true; }
     } catch (e) { R = null; note = 'WebGL не запустился: ' + e.message; }
     if (!R) {
       try { R = D.Render2D; R.init($('game')); $('overlay').style.display = 'none'; }
       catch (e) { fatal('Браузер не дал доступ ни к WebGL, ни к Canvas 2D. Обнови браузер или открой игру в Safari или Chrome.'); return; }
       $('gfxNote').textContent = 'Упрощённая графика: ' + (note || '3D (WebGL) недоступен в этом браузере.');
     }
+    const crash = bbReport();
+    if (crash) $('gfxNote').textContent = ($('gfxNote').textContent ? $('gfxNote').textContent + ' ' : '') + crash;
     loadRoster(); renderRoster();
     if (soundPref() && A.supported()) A.setEnabled(true); // зазвучит с первого касания (или сразу, если приложение разрешает)
     soundUI();
