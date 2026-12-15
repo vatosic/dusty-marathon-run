@@ -468,6 +468,12 @@
   const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
   const BB = 'dusty_blackbox', bbLog = [];
   let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
+  // последнее касание: где началось (в долях экрана), куда и на сколько сдвинулось — жест от края экрана iPhone может увести страницу
+  let bbTouch = null;
+  const bbPt = (e) => { const t = (e.changedTouches && e.changedTouches[0]) || e; return [t.clientX / G.innerWidth, t.clientY / G.innerHeight]; };
+  document.addEventListener('touchstart', (e) => { const p = bbPt(e); bbTouch = { x: +p[0].toFixed(2), y: +p[1].toFixed(2), dx: 0, dy: 0, n: e.touches.length, at: Date.now(), up: 0 }; }, { capture: true, passive: true });
+  document.addEventListener('touchmove', (e) => { if (!bbTouch) return; const p = bbPt(e); bbTouch.dx = +(p[0] - bbTouch.x).toFixed(2); bbTouch.dy = +(p[1] - bbTouch.y).toFixed(2); }, { capture: true, passive: true });
+  for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, () => { if (bbTouch) { bbTouch.up = Date.now(); bbTouch.end = ev; } }, { capture: true, passive: true });
   const bbNote = (m) => { bbLog.push(Math.round(performance.now() / 1000) + 'с ' + m); if (bbLog.length > 6) bbLog.shift(); bbSave(); };
   function bbSave(end) {
     try {
@@ -477,7 +483,7 @@
       G.localStorage.setItem(BB, JSON.stringify({
         km: +D.zToKm(g.pz).toFixed(2), t: Math.round(g.t || 0), gfx: gfx3d ? '3D' : '2D', q: q ? q.level : -1, fps: bbFrames, worst: Math.round(bbWorst),
         sound: A.isEnabled ? !!A.isEnabled() : null, audio: A.ready ? A.ready().state : '', heap: mem ? Math.round(mem.usedJSHeapSize / 1e6) : -1,
-        hidden: bbHidden, paused, log: bbLog, at: new Date().toISOString().slice(11, 19),
+        hidden: bbHidden, paused, log: bbLog, at: new Date().toISOString().slice(11, 19), ms: Date.now(), touch: bbTouch,
       }));
     } catch (e) { /* хранилище недоступно — играем без записи */ }
   }
@@ -494,12 +500,19 @@
     return 'Прошлый забег оборвался на ' + String(r.km).replace('.', ',') + ' км (' + r.at + ' UTC). Графика ' + r.gfx + (r.q >= 0 ? ', качество ' + r.q : '') +
       ', кадров за последнюю секунду ' + r.fps + ', самый долгий кадр ' + r.worst + ' мс, звук ' + (r.sound ? 'вкл' : 'выкл') + (r.audio ? ' (' + r.audio + ')' : '') +
       (r.heap >= 0 ? ', память ' + r.heap + ' МБ' : '') + (r.hidden ? ', сворачивали ' + r.hidden + ' раз' : '') + (r.paused ? ', стояла пауза' : '') +
+      (r.touch ? '. Последнее касание за ' + ((r.ms - r.touch.at) / 1000).toFixed(1) + ' с до записи: начало ' + Math.round(r.touch.x * 100) + '%×' + Math.round(r.touch.y * 100) +
+        '%, сдвиг ' + Math.round(r.touch.dx * 100) + '%×' + Math.round(r.touch.dy * 100) + '%, ' + (r.touch.up ? (r.touch.end === 'touchcancel' ? 'система отобрала жест' : 'палец отпущен') : 'палец ещё на экране') : '. Касаний не было') +
       (r.log && r.log.length ? '. События: ' + r.log.join('; ') : '. Ошибок не записано') + '. Пришлите этот текст разработчику.';
   }
   G.addEventListener('error', (e) => bbNote('ошибка: ' + (e.message || (e.target && e.target.tagName) || '?')));
   G.addEventListener('unhandledrejection', (e) => bbNote('отказ: ' + (e.reason && e.reason.message || e.reason)));
   $('game').addEventListener('webglcontextlost', () => bbNote('потерян WebGL'));
   $('game').addEventListener('webglcontextrestored', () => bbNote('WebGL вернулся'));
+  // страница уходит «по-хорошему» (обновление, переход назад, закрытие вкладки) — это видно по этим событиям; если их нет, её убила система
+  G.addEventListener('pagehide', (e) => bbNote('страница ушла' + (e.persisted ? ' в кэш' : '')), true);
+  G.addEventListener('beforeunload', () => bbNote('страница выгружается'), true);
+  G.addEventListener('pageshow', (e) => { if (e.persisted) bbNote('страница вернулась из кэша'); });
+  document.addEventListener('freeze', () => bbNote('страница заморожена'));
   document.addEventListener('visibilitychange', () => { if (document.hidden) { bbHidden++; bbNote('свернули'); } else bbNote('развернули'); });
 
   /* ---------- запуск ---------- */
