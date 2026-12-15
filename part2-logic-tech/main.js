@@ -365,7 +365,13 @@
   // свайпы по игровому полю
   let ts = null;
   const cvs = $('game');
-  cvs.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; ts = { x: t.clientX, y: t.clientY, t: performance.now() }; }, { passive: true });
+  // Во время забега касание поля отменяем сразу (preventDefault на touchstart): иначе свайп, начатый у края экрана, Safari
+  // на iPhone принимает за свой жест «назад/вперёд» и уводит страницу — игра «сама» оказывается в меню (заказчик, 15.12.2026:
+  // обрывается только когда играешь, без касаний — нет). Кнопки каденса и паузы — отдельные элементы, их это не касается.
+  cvs.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches[0]; ts = { x: t.clientX, y: t.clientY, t: performance.now() };
+    if ((state === 'run' || state === 'countdown') && !paused && e.cancelable) e.preventDefault();
+  }, { passive: false });
   cvs.addEventListener('touchend', (e) => {
     if (!ts) return; const t = e.changedTouches[0];
     const dx = t.clientX - ts.x, dy = t.clientY - ts.y, dur = performance.now() - ts.t; ts = null;
