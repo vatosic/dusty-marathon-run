@@ -32,14 +32,14 @@ function play(seed, P) {
             const def = D.OBST[o.type]; let x = o.x;
             if (o.type === 'photographer') x = LANES[o.target];
             else x = see(o, g, tt, row, P);
-            const near = Math.abs(x - LANES[l]) < def.w / 2 + 0.42;
+            const near = Math.abs(x - LANES[l]) < (D.obstW ? D.obstW(o) : def.w) / 2 + 0.42;
             if (near) s -= def.jump ? 16 : 90;
           }
           if (s > bs) { bs = s; best = l; }
         }
         if (best !== g.lane) { D.act(g, best < g.lane ? 'left' : 'right'); next = g.t + P.tap; }
         for (const o of row.objs) if (o.kind === 'obs' && D.OBST[o.type].jump) {
-          const x = see(o, g, tt, row, P); if (Math.abs(x - LANES[mine]) > D.OBST[o.type].w / 2 + 0.42) continue;
+          const x = see(o, g, tt, row, P); if (Math.abs(x - LANES[mine]) > (D.obstW ? D.obstW(o) : D.OBST[o.type].w) / 2 + 0.42) continue;
           if (tt < 0.3 + jumpErr && tt > 0.02) D.act(g, 'jump');
         }
       }

@@ -65,7 +65,9 @@
   D.hardLane = (o) => (o.type === 'photographer' || o.type === 'scooter' ? o.target : o.lane);
 
   // все полосы, которые непрыгаемое препятствие закрывает (поливальная машина — две соседние)
-  D.hardLanes = (o) => (o.type === 'truck' ? [o.lane, o.lane + 1] : [D.hardLane(o)]);
+  // (и широкая лужа — тоже две: wide)
+  D.hardLanes = (o) => (o.type === 'truck' || o.wide ? [o.lane, o.lane + 1] : [D.hardLane(o)]);
+  D.obstW = (o) => (o.wide ? 2.75 : D.OBST[o.type].w);
 
   // Когда механики становятся доступны (км)
   D.UNLOCK = { volunteer: 2, magnesium: 5, photographer: 4, dog: 4, pacer: 6.5, scooter: 7, highfive: 10, double: 8, triple: 15, combo: 20, sidestep: 18, pack: 26, rider: 12, riders: 28, snake: 20, truck: 15 };
@@ -168,7 +170,7 @@
     const sweep = (type, d) => { const w = D.SWEEP[type]; return { phase: r() * 4, omega: lerp(w.v[0], w.v[1], d) * (1 + 0.03 * hard) * (0.9 + 0.2 * r()) / w.a, dir: 1 }; };
 
     // 2) Ряды препятствий: реже и проще в начале, чаще и сложнее к финишу
-    let z = kz(0.6), reserve = null, snake = [], truck = null, truckKm = -99;
+    let z = kz(0.6), reserve = null, snake = [], truck = null, truckKm = -99, last = '', lastSoft = '';
     while (z < L - kz(0.5)) {
       const k = km(z), lv = hard * clamp(k / 8, 0.15, 1), d = clamp(k / 42 + 0.06 * lv, 0, 1); // первые 8 км — разминка
       const held = reserve && z < reserve.until ? reserve.lane : -1; // по этой полосе едет встречный — неподвижное в неё не ставим
@@ -187,14 +189,17 @@
       // две преграды рядом — всегда разные: двое одинаковых волонтёров плечом к плечу смотрятся плохо (заказчик, 27.12.2026).
       // Волонтёр (с вероятностью pv) + барьер или лужа; без волонтёра — барьер + лужа
       const pair = (lanes, pv) => {
-        const soft = r() < 0.65 ? 'fanbarrier' : 'puddle', two = r() < pv ? ['volunteer', soft] : ['fanbarrier', 'puddle'];
-        if (r() < 0.5) two.reverse();
+        const soft = lastSoft === 'puddle' || (lastSoft !== 'fanbarrier' && r() < 0.6) ? 'fanbarrier' : 'puddle', two = r() < pv ? ['volunteer', soft] : ['fanbarrier', 'puddle'];
+        lastSoft = soft; if (r() < 0.5) two.reverse();
         lanes.forEach((l, i) => add(two[i], l));
       };
+      const wide = (lane, extra) => add('puddle', lane, Object.assign({ wide: true, x: (LANES[lane] + LANES[lane + 1]) / 2 }, extra)); // одна большая лужа вместо двух рядом
       const djCalm = k >= 23.2 && k <= 24.9;
       const overdue = want.length && k - want[0].km > 0.8; // ништяк опаздывает — ряд без препятствий
       const wet = truck && z < truck.until ? truck : null;
-      const t = wet ? 'wet' : snake.length ? 'snake' : overdue ? 'empty' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.7]]) : weighted(r, [
+      let t = '';
+      // один и тот же ряд два раза подряд не ставим — пробуем другой
+      for (let n = 0; n < 4 && (!n || (t === last && t !== 'empty' && t !== 'wet' && t !== 'snake')); n++) t = wet ? 'wet' : snake.length ? 'snake' : overdue ? 'empty' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.4], ['fanbarrier', 0.4]]) : weighted(r, [
         ['empty', 0.1 + 1.1 * (1 - d) * (1 - d)],
         ['puddle', 2.2 - 0.6 * d],
         ['fanbarrier', 1.6],
@@ -210,6 +215,7 @@
         ['triple', k >= D.UNLOCK.triple && held < 0 ? 0.3 + 1.0 * d : 0],
         ['combo', k >= D.UNLOCK.combo ? 0.4 + 1.2 * d : 0]
       ]);
+      last = t;
       if (t === 'volunteer') {
         // «коварный» волонтёр: в последний момент шагает со стаканом в соседнюю полосу
         const lane = pickLane(), side = lane === 1 ? (r() < 0.5 ? -1 : 1) : 1 - lane;
@@ -217,15 +223,16 @@
         if (k >= D.UNLOCK.sidestep && lane + side !== held && r() < 0.35 + 0.4 * d) { o.step = side; row.block[lane + side] = true; }
       } else if (t === 'puddle' || t === 'fanbarrier') add(t, t === 'puddle' ? Math.floor(r() * 3) : pickLane());
       else if (t === 'dog') add('dog', 1, sweep('dog', d));
-      else if (t === 'pack') { const s = sweep('dog', d); add('dog', 1, s); add('dog', 1, Object.assign({}, s, { phase: s.phase + 2 })); } // две собаки навстречу друг другу
+      else if (t === 'pack') { const s = sweep('dog', d); add('dog', 1, s); add('dog', 1, Object.assign({}, s, { phase: s.phase + 2, alt: true })); } // две собаки навстречу друг другу
       else if (t === 'photo') { const target = held === 1 ? 2 : held === 2 ? 1 : 1 + Math.floor(r() * 2); add('photographer', target, { target, x: 3.3 }); }
       else if (t === 'scooter') { const target = Math.floor(r() * 3); add('scooter', target, Object.assign({ target }, sweep('scooter', d), { x: 5.2, dir: -1 })); }
       else if (t === 'rider') {
         // встречный самокат; дальше — вторая полоса занята барьером или волонтёром, с 28 км бывают двое сразу
         const lane = Math.floor(r() * 3), others = shuffle(r, [0, 1, 2].filter((i) => i !== lane));
-        const ride = (l) => add('rider', l, { zr: z, dir: -1, turn: 0 });
+        // второй — другой человек на другом самокате и чуть позади, а не близнец плечом к плечу
+        const ride = (l, alt) => add('rider', l, { zr: z + (alt ? 5 : 0), dir: -1, turn: 0, alt: !!alt });
         ride(lane);
-        if (k >= D.UNLOCK.riders && r() < 0.3 + 0.2 * d) ride(others[0]);
+        if (k >= D.UNLOCK.riders && r() < 0.3 + 0.2 * d) ride(others[0], true);
         else if (r() < 0.2 + 0.6 * d) add(r() < 0.5 ? 'volunteer' : 'fanbarrier', others[0]);
         row.held = lane; reserve = { lane, until: z + D.RIDER.v * D.RIDER.far * 0.8 };
       } else if (t === 'truck') {
@@ -236,7 +243,8 @@
       } else if (t === 'wet') {
         // мокрый след: лужи там, где проехала машина. В первом ряду свободная полоса занята — через лужу придётся прыгать
         const n = truck.n++, one = Math.floor(r() * 2);
-        for (let i = 0; i < 2; i++) if (n % 2 === 0 || i === one) add('puddle', truck.lane + i, { by: truck.o });
+        if (n % 2 === 0) wide(truck.lane, { by: truck.o }); else add('puddle', truck.lane + one, { by: truck.o });
+        last = 'puddle';
         if (n % 2 === 0) add(r() < 0.6 ? 'volunteer' : 'fanbarrier', truck.free);
       } else if (t === 'snake') {
         // «змейка»: три ряда подряд, свободная полоса каждый раз другая — перестроился, перестроился, перестроился
@@ -247,14 +255,14 @@
         const free = held >= 0 ? held : Math.floor(r() * 3);
         pair([0, 1, 2].filter((i) => i !== free), 0.75);
       } else if (t === 'triple') {
-        const odd = Math.floor(r() * 3), a = r() < 0.5; // не три одинаковых в ряд
-        for (let i = 0; i < 3; i++) add((i === odd) === a ? 'fanbarrier' : 'puddle', i);
+        // дорога перекрыта целиком, только прыжком: широкая лужа на две полосы и барьер
+        const l = r() < 0.5 ? 0 : 1; wide(l); add('fanbarrier', l ? 0 : 2);
       } else if (t === 'combo') {
         // свободна одна полоса; в соседней — прыгаемое (лужа или фан-барьер), в третьей — непрыгаемое
         const free = held >= 0 ? held : Math.floor(r() * 3), others = [0, 1, 2].filter((i) => i !== free);
         if (r() < 0.5) others.reverse();
         add(r() < 0.5 ? 'fanbarrier' : 'puddle', others[0]);
-        add(r() < 0.6 ? 'volunteer' : 'fanbarrier', others[1]);
+        add(r() < 0.7 ? 'volunteer' : row.objs[0].type === 'puddle' ? 'fanbarrier' : 'puddle', others[1]);
       }
 
       // 3) Ништяк из очереди: один на ряд (не поперёк) и не в той же полосе, что предыдущий (не вдоль)
@@ -773,7 +781,7 @@
         }
       } else {
         const def = D.OBST[o.type];
-        if (Math.abs(dz) < (o.type === 'dog' ? 0.6 : 0.5) && Math.abs(o.x - g.px) < def.w / 2 + 0.3 && g.y < def.h) hit(g, o);
+        if (Math.abs(dz) < (o.type === 'dog' ? 0.6 : 0.5) && Math.abs(o.x - g.px) < D.obstW(o) / 2 + 0.3 && g.y < def.h) hit(g, o);
       }
     }
 

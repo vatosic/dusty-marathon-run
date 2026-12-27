@@ -178,7 +178,17 @@
   }
   function makeObstacle(type) {
     const grp = new THREE.Group();
-    if (type === 'puddle') {
+    if (type === 'widepuddle') {
+      // одна большая лужа на две полосы: свой вытянутый контур, вода, блики, круги
+      const pts = (k) => { const sh = new THREE.Shape(); for (let i = 0; i <= 64; i++) { const a = i / 64 * PI * 2, q = 1 + 0.07 * Math.sin(a * 3 + 1.1) + 0.06 * Math.sin(a * 5 + 0.4) + 0.03 * Math.sin(a * 9); const x = Math.cos(a) * (1.3 * q + k), y = Math.sin(a) * (0.44 * q + k * 0.7); if (i) sh.lineTo(x, y); else sh.moveTo(x, y); } return new THREE.ShapeGeometry(sh).rotateX(-PI / 2); };
+      const layer = (k, y, m) => { const o = new THREE.Mesh(pts(k), m); o.position.y = y; grp.add(o); };
+      layer(0.12, 0.016, new THREE.MeshBasicMaterial({ color: '#4d4a6b', transparent: true, opacity: 0.55, depthWrite: false }));
+      layer(0.04, 0.02, new THREE.MeshBasicMaterial({ color: '#d8f6ff' }));
+      layer(0, 0.026, std('#27b3f2', { roughness: 0.06, metalness: 0.25, envMapIntensity: 1.1 }));
+      for (const [x, z, l] of [[-0.62, -0.17, 0.34], [0.5, -0.2, 0.22], [0.82, 0.06, 0.12]]) { const hl = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, l, 4, 8).rotateZ(PI / 2).scale(1, 0.05, 1), new THREE.MeshBasicMaterial({ color: '#ffffff' })); hl.position.set(x, 0.034, z); grp.add(hl); }
+      const r = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, depthWrite: false }));
+      r.position.set(0.3, 0.036, 0.05); grp.add(r); grp.userData.ripple = r;
+    } else if (type === 'puddle') {
       // лужа: неровный край, глянцевая вода с отражением неба, светлая кромка, круги
       const pts = (k) => { const sh = new THREE.Shape(); for (let i = 0; i <= 40; i++) { const a = i / 40 * PI * 2, r = k * (1 + 0.1 * Math.sin(a * 3 + 0.6) + 0.07 * Math.sin(a * 5 + 2)); const x = Math.cos(a) * r * 0.68, y = Math.sin(a) * r * 0.42; i ? sh.lineTo(x, y) : sh.moveTo(x, y); } return new THREE.ShapeGeometry(sh, 1).rotateX(-PI / 2); };
       const layer = (k, y, m) => { const o = new THREE.Mesh(pts(k), m); o.position.y = y; grp.add(o); return o; };
@@ -198,20 +208,22 @@
       const lg = D.Fx3D.rbox(0.11, 0.62, 0.1, 0.04);
       for (const sx of [-0.5, 0.5]) { put(lg, leg, sx, 0.29, 0.13, -0.36); put(lg, leg, sx, 0.29, -0.13, 0.36); }
       grp.userData.lamps = [-0.5, 0.5].map((sx) => { put(new THREE.CylinderGeometry(0.07, 0.08, 0.05, 14), leg, sx, 0.61, 0); return put(new THREE.SphereGeometry(0.075, 14, 10), new THREE.MeshBasicMaterial({ color: '#ffc21a' }), sx, 0.67, 0); });
-    } else if (type === 'scooter') {
+    } else if (type === 'scooter' || type === 'scooter1') {
       // электросамокат: широкая дека, толстые колёса, фара с лучом; за спиной ездока — короб
-      const dark = std('#2b2442', { roughness: 0.3 }), acc = std(LIME, { roughness: 0.3 }), tire = std('#15121f', { roughness: 0.7 });
+      const dark = std('#2b2442', { roughness: 0.3 }), two = type === 'scooter1', acc = std(two ? PINK : LIME, { roughness: 0.3 }), tire = std('#15121f', { roughness: 0.7 });
       const put = (g, m, x, y, z, rx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.x = rx || 0; grp.add(o); return o; };
       put(D.Fx3D.rbox(0.25, 0.085, 0.86, 0.035), acc, 0, 0.13, 0); put(D.Fx3D.rbox(0.19, 0.02, 0.62, 0.008), dark, 0, 0.18, 0.02);
       put(new THREE.CylinderGeometry(0.036, 0.045, 1.06, 12), dark, 0, 0.64, -0.38, -0.12); put(D.Fx3D.rbox(0.12, 0.3, 0.1, 0.04), acc, 0, 0.34, -0.42, -0.12);
       put(new THREE.CylinderGeometry(0.026, 0.026, 0.5, 10).rotateZ(PI / 2), dark, 0, 1.15, -0.45);
-      for (const sx of [-0.25, 0.25]) put(new THREE.CapsuleGeometry(0.036, 0.09, 4, 10).rotateZ(PI / 2), std(PINK, { roughness: 0.4 }), sx, 1.15, -0.45);
+      for (const sx of [-0.25, 0.25]) put(new THREE.CapsuleGeometry(0.036, 0.09, 4, 10).rotateZ(PI / 2), std(two ? LIME : PINK, { roughness: 0.4 }), sx, 1.15, -0.45);
       put(new THREE.SphereGeometry(0.06, 14, 10), new THREE.MeshBasicMaterial({ color: '#fff7cf' }), 0, 0.98, -0.48);
       const ray = put(new THREE.ConeGeometry(0.42, 1.7, 18, 1, true).translate(0, -0.85, 0).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: '#fff2b0', transparent: true, opacity: 0.09, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 0, 0.98, -0.5, -0.12); ray.userData.noShadow = true;
       for (const z of [-0.42, 0.42]) { put(new THREE.TorusGeometry(0.105, 0.048, 10, 22).rotateY(PI / 2), tire, 0, 0.15, z); put(new THREE.CylinderGeometry(0.07, 0.07, 0.07, 14).rotateZ(PI / 2), acc, 0, 0.15, z); }
+      if (!two) {
       const bag = std(VIOLET, { roughness: 0.5 }), face = std('#ffffff', { map: D.Tex.text('DUSTY', { bg: VIOLET, fg: LIME, w: 256, h: 256 }), roughness: 0.5 });
       put(D.Fx3D.rbox(0.46, 0.5, 0.34, 0.06), bag, 0, 1.36, 0.36);
       for (const s of [-1, 1]) { const f = put(new THREE.PlaneGeometry(0.24, 0.36).rotateY(s * PI / 2), face, s * 0.232, 1.36, 0.36); f.userData.noShadow = true; }
+      }
     } else if (type === 'truck') {
       // поливальная машина: оранжевая кабина, цистерна с пояском, вывеска, маячки и веер воды. Нос — в z = 0, смотрит на героя
       const put = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); grp.add(o); return o; };
@@ -254,8 +266,8 @@
     } else if (type === 'cup') {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.06, 0.2, 18), std('#ffffff', { map: D.Tex.stripes('#ffffff', PINK, 2, false), roughness: 0.35 })); grp.add(c);
       const w = new THREE.Mesh(new THREE.CircleGeometry(0.076, 18).rotateX(-PI / 2), std('#35b8ff', { roughness: 0.05 })); w.position.y = 0.09; grp.add(w);
-    } else if (type === 'dog') {
-      const d = D.Chars.buildDog(); grp.add(d.root); grp.userData.dog = d;
+    } else if (type === 'dog' || type === 'dog1') {
+      const d = D.Chars.buildDog(type === 'dog1'); grp.add(d.root); grp.userData.dog = d;
     } else if (type === 'camera') {
       const dark = std('#2b2442', { roughness: 0.25 }), glass = std('#2f6bff', { roughness: 0.03, metalness: 0.4 });
       const put = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); grp.add(o); return o; };
@@ -276,8 +288,8 @@
       fl.position.y = 1.3; grp.add(fl);
     }
     for (const k of ['lamps', 'flash', 'ripple', 'plane', 'cloth', 'fans']) if (grp.userData[k]) [].concat(grp.userData[k]).forEach((o) => { o.userData.keep = true; });
-    if (type !== 'dog') { D.Fx3D.fuse(grp); if (grp.userData.body) D.Fx3D.fuse(grp.userData.body); }
-    grp.traverse((c) => { if (c.isMesh && type !== 'puddle' && !c.userData.noShadow) c.castShadow = true; });
+    if (type !== 'dog' && type !== 'dog1') { D.Fx3D.fuse(grp); if (grp.userData.body) D.Fx3D.fuse(grp.userData.body); }
+    grp.traverse((c) => { if (c.isMesh && type.indexOf('puddle') < 0 && !c.userData.noShadow) c.castShadow = true; });
     return grp;
   }
   // прозрачное двустороннее three.js рисует в два прохода и каждый кадр заново подбирает шейдер — лишняя работа и мусор
@@ -314,8 +326,8 @@
   function warmUp(g) {
     warm = false;
     for (const type in D.ITEMS) for (const v of D.ITEMS[type].variants || [{ id: '' }]) take('item_' + type + v.id, () => makeItem(type, v.id || undefined));
-    for (const k of ['fanbarrier0', 'fanbarrier1', 'fanbarrier2', 'puddle']) take('obs_' + k, () => makeObstacle(k));
-    for (const k of ['truck', 'wettrack', 'scooter', 'dog', 'camera', 'cup', 'sign', 'flag', 'pflag']) take(k, () => makeObstacle(k));
+    for (const k of ['fanbarrier0', 'fanbarrier1', 'fanbarrier2', 'puddle', 'widepuddle']) take('obs_' + k, () => makeObstacle(k));
+    for (const k of ['truck', 'wettrack', 'scooter', 'scooter1', 'dog', 'dog1', 'camera', 'cup', 'sign', 'flag', 'pflag']) take(k, () => makeObstacle(k));
     const was = [], look = { skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#111111', shoes: '#ffffff' };
     crowd.begin(0); for (const z of [0, -50]) for (const female of [false, true]) crowd.add({ x: 0, z }, Object.assign({ female }, look), (J) => D.Chars.poseRun(J, 0, 1)); crowd.end(renderer);
     blobs.begin(); blobs.add(0, 0, 0, 1, 1); blobs.end();
@@ -533,7 +545,7 @@
         if (m) { m.position.y = 0.95 + (reduced ? 0 : Math.sin(time * 3 + o.z) * 0.09); m.scale.setScalar(1.38); m.rotation.y = reduced ? 0.4 : time * 1.6 + o.z; }
         it.userData.ring.material.opacity = 0.4 + 0.3 * Math.sin(time * 4 + o.z);
       } else {
-        if (o.hit && !o._k) { o._k = { t: 0, s: g.px > o.x ? -1 : 1 }; if (o.z > g.pz - 2) { if (o.type === 'puddle') bits.splash(o.x, Z(o.z), -g.speed * 0.3); else bits.crash(o.x, 0.7, Z(o.z), -g.speed * 0.4); } }
+        if (o.hit && !o._k) { o._k = { t: 0, s: g.px > o.x ? -1 : 1 }; if (o.z > g.pz - 2) { if (o.type === 'puddle') bits.splash(o.wide ? g.px : o.x, Z(o.z), -g.speed * 0.3); else bits.crash(o.x, 0.7, Z(o.z), -g.speed * 0.4); } }
         if (o._k) o._k.t += dt;
         if (o.type !== 'puddle' && o.type !== 'truck' && o.z < g.pz + 70) blobs.add(o.x, 0.022, Z(o.z), o.type === 'fanbarrier' ? 1.7 : o.type === 'scooter' || o.type === 'rider' ? 1.5 : 0.95, 0.85);
         if (o.type === 'photographer') {
@@ -549,9 +561,9 @@
           // едет поперёк трассы справа налево; ездок стоит на деке
           // разворачивается плавно, лицом к герою; на ходу смотрит туда, куда едет
           const tn = o.turn == null ? -1 : o.turn, ry = PI + tn * PI / 2;
-          crowd.add({ x: o.x, y: 0.15, z: Z(o.z), ry }, { skin: '#d9a07a', hair: '#1c1c1c', shirt: o.type === 'rider' ? '#ff3a2e' : '#3a7bff', shorts: '#2f3a55', shoes: '#ffffff', cap: o.type === 'rider' ? '#ffffff' : '#1e1e28' },
+          crowd.add({ x: o.x, y: 0.15, z: Z(o.z), ry }, o.alt ? { skin: '#f1c9a5', hair: '#e8c15a', longHair: true, female: true, shirt: '#ffffff', shorts: VIOLET, shoes: PINK, cap: PINK } : { skin: '#d9a07a', hair: '#1c1c1c', shirt: o.type === 'rider' ? '#ff3a2e' : '#3a7bff', shorts: '#2f3a55', shoes: '#ffffff', cap: o.type === 'rider' ? '#ffffff' : '#1e1e28' },
             (J) => D.Chars.posePerson(J, 'scooter', time, o.zr || o.z));
-          const sc2 = take('scooter', () => makeObstacle('scooter')); sc2.position.set(o.x, 0, Z(o.z)); sc2.rotation.y = ry;
+          const sk = o.alt ? 'scooter1' : 'scooter', sc2 = take(sk, () => makeObstacle(sk)); sc2.position.set(o.x, 0, Z(o.z)); sc2.rotation.y = ry;
         } else if (o.type === 'volunteer') {
           // волонтёр в оранжевом жилете протягивает стакан; «коварный» шагает в соседнюю полосу
           crowd.add({ x: o.x, z: Z(o.z), ry: o.walking ? PI + o.step * 0.9 : PI }, { skin: '#e3b18c', hair: '#5a3a22', longHair: (o.z | 0) % 2 === 0, female: (o.z | 0) % 2 === 0, shirt: '#ff7a1a', shorts: '#2f3a55', shoes: '#222', cap: '#ffffff' },
@@ -566,13 +578,13 @@
           if (!o._k) for (const dz of [1.2, 4.2]) blobs.add(o.x, 0.022, Z(o.z + dz), 2.6, 0.85);
           if (!reduced && o.moving && o.z > g.pz - 1 && o.z < g.pz + 45) for (let i = 0; i < 2; i++) bits.one(o.x + (Math.random() - 0.5) * 2.4, 0.12, Z(o.z) + 0.8 + Math.random() * 1.1, (Math.random() - 0.5) * 2.2, 1.2 + Math.random() * 1.6, 3, 0.05 + Math.random() * 0.06, 0.4, i ? '#ffffff' : '#7fd6ff', 9);
         } else if (o.type === 'dog') {
-          const d = take('dog', () => makeObstacle('dog'));
+          const dk = o.alt ? 'dog1' : 'dog', d = take(dk, () => makeObstacle(dk));
           d.position.set(o.x, 0, Z(o.z)); d.rotation.y = PI + (o.turn == null ? o.dir : o.turn) * PI / 2; // разворот у края — мордой к герою
           d.userData.dog.animate(time);
         } else {
-          const kind = o.type === 'fanbarrier' ? 'fanbarrier' + (Math.abs(Math.round(o.z * 7)) % 3) : o.type;
+          const kind = o.type === 'fanbarrier' ? 'fanbarrier' + (Math.abs(Math.round(o.z * 7)) % 3) : o.wide ? 'widepuddle' : o.type;
           const ob = take('obs_' + kind, () => makeObstacle(kind));
-          ob.position.set(o.x, 0, Z(o.z)); ob.rotation.set(0, 0, 0);
+          ob.position.set(o.x, 0, Z(o.z)); ob.rotation.set(0, o.type === 'puddle' && Math.round(o.z) % 2 ? PI : 0, 0); // лужи не под копирку
           ob.scale.setScalar(o.by ? clamp((o.z - o.by.z - D.TRUCK.len) / 3, 0.05, 1) : 1); // лужа от поливалки растекается
           if (o.type === 'fanbarrier') {
             const near = o.z - g.pz, bd = ob.userData.body;

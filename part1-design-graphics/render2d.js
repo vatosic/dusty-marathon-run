@@ -347,6 +347,7 @@
   function obstacleSprite(c, o, t) {
     switch (o.type) {
       case 'puddle': {
+        if (o.wide) c.scale(2.1, 1.25); // широкая лужа на две полосы
         c.fillStyle = 'rgba(52,104,150,0.85)'; ell(c, 0, -0.02, 0.68, 0.17); c.fill();
         c.fillStyle = 'rgba(190,225,255,0.65)'; ell(c, -0.15, -0.05, 0.25, 0.04); c.fill();
         const rp = reduced ? 0.3 : (t * 0.8 + o.z) % 1;
@@ -378,7 +379,7 @@
         // встречный самокат: прямо на героя
         c.fillStyle = '#1d1f26'; rr(c, -0.05, -0.34, 0.1, 0.34, 0.04); c.fill();
         c.save(); c.translate(0, -0.18); c.scale(0.92, 0.92);
-        personFront(c, { skin: '#d9a07a', hair: '#1c1c1c', shirt: '#ff3a2e', shorts: '#2f3a55', shoes: '#fff', cap: '#fff' }, 'stand', 0, o.zr);
+        personFront(c, { skin: '#d9a07a', hair: '#1c1c1c', shirt: o.alt ? '#ffffff' : '#ff3a2e', shorts: o.alt ? '#8b5cff' : '#2f3a55', shoes: '#fff', cap: o.alt ? PINK : '#fff' }, 'stand', 0, o.zr);
         c.restore();
         c.fillStyle = '#1d1f26'; c.fillRect(-0.03, -1.2, 0.06, 0.95); c.fillRect(-0.32, -1.24, 0.64, 0.06);
         c.fillStyle = '#fff3b0'; ell(c, 0, -1.08, 0.09, 0.09); c.fill();

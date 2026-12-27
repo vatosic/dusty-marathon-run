@@ -178,9 +178,9 @@
   };
 
   /* ---------- собака: крупная голова, короткие лапы, бандана клуба ---------- */
-  X.buildDog = function () {
+  X.buildDog = function (alt) { // alt — вторая собака в паре: серая с белым, лаймовый платок
     const M = (c, r) => new THREE.MeshStandardMaterial({ color: c, roughness: r == null ? 0.75 : r, envMap: X.env || null, envMapIntensity: 0.45 });
-    const fur = M('#f0953a'), light = M('#fff1dc'), dark = M('#2a1a22', 0.25), pink = M('#ff2e93', 0.5), tongue = M('#ff6f91', 0.5), white = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    const fur = M(alt ? '#5b5f78' : '#f0953a'), light = M(alt ? '#ffffff' : '#fff1dc'), dark = M('#2a1a22', 0.25), pink = M(alt ? '#c8ff1a' : '#ff2e93', 0.5), tongue = M('#ff6f91', 0.5), white = new THREE.MeshBasicMaterial({ color: '#ffffff' });
     const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
     const add = (p, g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x || 0, y || 0, z || 0); p.add(o); return o; };
     const ball = (a, b, c) => new THREE.SphereGeometry(1, 18, 14).scale(a, b, c);

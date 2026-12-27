@@ -344,7 +344,7 @@ const cadOf = (g) => D.speedFactors(g).cad;
       ok(D.supplySlack(p.objs) >= 1.5, `уровень ${l}: запасов хватает на чистый забег`);
       ok(p.rows.every((w, i) => !i || (w.z - p.rows[i - 1].z) / D.V200(p.rows[i - 1].z) >= D.ROW_T.min - 1e-6), `уровень ${l}: между рядами успеваешь приземлиться`);
       ok(p.rows.every((w) => new Set(w.objs.filter((o) => o.kind === 'obs' && !D.OBST[o.type].jump).flatMap(D.hardLanes)).size <= 2), `уровень ${l}: в каждом ряду есть проход`);
-      ok(p.rows.every((w) => w.objs.filter((o) => o.type === 'volunteer').length <= 1), `уровень ${l}: два волонтёра рядом не стоят`);
+      ok(p.rows.every((w) => { const kinds = w.objs.filter((o) => o.kind === 'obs').map((o) => o.type + (o.alt ? '-другой' : '')); return new Set(kinds).size === kinds.length; }), `уровень ${l}: в одном ряду нет двух одинаковых предметов`);
       for (const w of p.rows) { const rd = w.objs.find((o) => o.type === 'rider'); if (rd) ok(!p.rows.some((q) => q.z > w.z && q.z < w.z + 38 && q.objs.some((o) => o.lane === w.held && o.kind === 'obs' && ['volunteer', 'fanbarrier'].includes(o.type))), 'встречный не едет сквозь людей и барьеры'); }
     }
     const a = D.newGame(D.clubParticipants(), 5, { level: 7 }); D.update(a, 0.5);
@@ -371,6 +371,12 @@ const cadOf = (g) => D.speedFactors(g).cad;
   }
   // прыжки
   const jumpRun = (gg, z) => { let jumped = false; run(gg, 4, (q) => { if (!jumped && z - q.pz < q.speed * 0.3 + 0.3) { D.act(q, 'jump'); jumped = true; } }); };
+  // широкая лужа: закрывает две полосы, третья свободна, прыжком берётся
+  for (const lane of [0, 1, 2]) for (const jump of [false, true]) {
+    const q = rigged([mk('puddle', 30, 0, { wide: true, x: (LANES[0] + LANES[1]) / 2 })]); q.lane = lane; q.px = LANES[lane];
+    if (jump) jumpRun(q, 30); else run(q, 4);
+    ok((q.stats.hits.puddle || 0) === (lane < 2 && !jump ? 1 : 0), `широкая лужа: полоса ${lane}, ${jump ? 'с прыжком' : 'без прыжка'}`);
+  }
   g = rigged([mk('fanbarrier', 30, 1)]); jumpRun(g, 30);
   ok(!g.stats.hits.fanbarrier, 'прыжок через фан-барьер');
   g = rigged([mk('volunteer', 30, 1)]); jumpRun(g, 30);
@@ -505,11 +511,16 @@ for (const mode of ['perfect', 'smart', 'passive']) {
   const w = D.newGame(D.clubParticipants(), 7); w.drink = 99; w.food = 99; w.gel = 0.05; D.update(w, 0.1);
   ok(w.stats.empties === 1 && !D.isClean(w), 'кончившийся запас считается замедлением');
 }
+// сид, на котором идеальный бот бежит чисто: план трассы меняется от правки к правке, поэтому ищем, а не записываем
+function cleanSeed() {
+  for (let sd = 780; sd < 830; sd++) { const q = D.newGame(D.clubParticipants(), sd); let n = 0; while (!q.finished && n++ < 60 * 200 && D.isClean(q)) { bot(q, 'perfect'); D.update(q, 1 / 60); q.events.length = 0; } if (q.finished && q.clean) return sd; }
+  return 780;
+}
 // звёзды бега: стартуют со всеми, обгоны засчитываются (обогнала снова — не в счёт), входят в место
 for (const mode of ['perfect', 'smart', 'passive']) {
   // сид идеального бота — тот, где он бежит чисто (на части сидов бот сам цепляет препятствия и звёзд не догоняет:
   // проверяем подсчёт обгонов, а не бота)
-  const g = D.newGame(D.clubParticipants(), mode === 'smart' ? 777 : mode === 'perfect' ? 785 : 778);
+  const g = D.newGame(D.clubParticipants(), mode === 'smart' ? 777 : mode === 'perfect' ? cleanSeed() : 778);
   let starEvents = 0, steps = 0;
   ok(g.rivals.filter((rv) => rv.star).length === D.STARS.length && g.rivals.every((rv) => !rv.star || rv.z > 0), `звёзды на масс-старте впереди (${mode})`);
   while (!g.finished && steps < 60 * 900) {

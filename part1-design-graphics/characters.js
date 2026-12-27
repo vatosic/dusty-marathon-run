@@ -530,5 +530,5 @@
     };
   };
 
-  C.buildDog = () => D.Fx3D.buildDog(); // собака — в fx3d.js
+  C.buildDog = (alt) => D.Fx3D.buildDog(alt); // собака — в fx3d.js
 })(typeof globalThis !== 'undefined' ? globalThis : window);
