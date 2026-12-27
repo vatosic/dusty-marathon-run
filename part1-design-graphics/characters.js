@@ -425,7 +425,7 @@
     root.updateMatrixWorld(true); // обратные матрицы костей считаются по позе привязки
     mesh.bind(new THREE.Skeleton(bones));
     const J = controls(bones, m.bones[0].pos[1]);
-    J.root = root; J.mesh = mesh; J.mats = { shirtTex: mat };
+    J.root = root; J.mesh = mesh; J.mats = { shirtTex: mat }; J.cols = uni.dCols.value; J.look = look; // cols — цвета одежды: призовые кроссовки (prizes3d.js)
     J.apply();
     return J;
   };
@@ -488,7 +488,8 @@
     const mt = new THREE.Matrix4(), tmp = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc3 = new THREE.Vector3();
     let total = 0, ref = 0;
     this.sets = S4;
-    this.begin = (z) => { for (const s of all) s.n = 0; total = 0; ref = z || 0; };
+    const hatM = new THREE.Matrix4(); this.hats = null; // головные уборы толпы: { begin, put(look, матрица головы), end }
+    this.begin = (z) => { for (const s of all) s.n = 0; total = 0; ref = z || 0; if (this.hats) this.hats.begin(); };
     this.setShadow = (on) => { S4.mn.im.castShadow = S4.fn.im.castShadow = !!on; }; // тени толпы — первое, чем жертвуем на слабом телефоне
     this.full = () => total >= capacity;
     /** place: {x,y,z(three),ry,scale}; poseFn(J) */
@@ -515,9 +516,11 @@
       e.set(place.rx || 0, place.ry || 0, place.rz || 0);
       mt.compose(v.set(place.x, place.y || 0, place.z), q.setFromEuler(e), sc3.set(s0 * look._w * look._h, s0 * look._h, s0 * look._w * look._h));
       set.im.setMatrixAt(row, mt);
+      if (look.hat && this.hats) this.hats.put(look, hatM.multiplyMatrices(mt, set.bones[5].matrixWorld)); // шлемы и рожки Луны (world-moon.js)
       set.n++; total++;
     };
     this.end = (renderer) => {
+      if (this.hats) this.hats.end();
       for (const set of all) {
         set.im.count = set.n; set.im.visible = set.n > 0; if (!set.n) continue;
         set.im.instanceMatrix.updateRange.count = set.n * 16; set.im.instanceMatrix.needsUpdate = true;

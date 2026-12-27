@@ -4,9 +4,9 @@ set -e
 cd "$(dirname "$0")"
 mkdir -p dist
 python3 - <<'PY'
-order = ['part2-logic-tech/data.js', 'part2-logic-tech/club.js', 'part2-logic-tech/shouts.js', 'part2-logic-tech/sim.js', 'part2-logic-tech/audio.js',
+order = ['part2-logic-tech/data.js', 'part2-logic-tech/prizes.js', 'part2-logic-tech/club.js', 'part2-logic-tech/shouts.js', 'part2-logic-tech/sim.js', 'part2-logic-tech/audio.js',
          'part1-design-graphics/labels.js', 'part1-design-graphics/render2d.js', 'part1-design-graphics/textures.js', 'part1-design-graphics/fx3d.js', 'part1-design-graphics/human.js', 'part1-design-graphics/characters.js', 'part1-design-graphics/architecture3d.js',
-         'part1-design-graphics/world3d.js', 'part1-design-graphics/world-forest.js', 'part1-design-graphics/world-boston.js', 'part1-design-graphics/world-sadovoe.js', 'part1-design-graphics/world-gory.js', 'part1-design-graphics/render3d.js', 'part1-design-graphics/intro3d.js', 'part2-logic-tech/main.js']
+         'part1-design-graphics/world3d.js', 'part1-design-graphics/world-forest.js', 'part1-design-graphics/prizes3d.js', 'part1-design-graphics/world-boston.js', 'part1-design-graphics/world-sadovoe.js', 'part1-design-graphics/world-gory.js', 'part1-design-graphics/world-moon.js', 'part1-design-graphics/duck3d.js', 'part1-design-graphics/render3d.js', 'part1-design-graphics/intro3d.js', 'part2-logic-tech/main.js']
 t = open('part1-design-graphics/index.template.html').read()
 js = ''.join('<script>\n/* ' + f + ' */\n' + open(f).read() + '\n</script>\n' for f in order)
 # Игра — один файл без обращений к сети (её кладут внутрь приложения iOS): Three.js и шрифты вшиваются сюда же
@@ -21,9 +21,10 @@ fonts = '<style>\n/* Rubik и Rubik Dirt — SIL Open Font License; Rubik Dirt �
     face('Rubik Dirt', '400', 'RubikDirt-cyrillic.woff2', CYR), face('Rubik Dirt', '400', 'RubikDirt-latin.woff2', LAT),
     face('Rubik', '300 900', 'Rubik-cyrillic.woff2', CYR), face('Rubik', '300 900', 'Rubik-latin.woff2', LAT)]) + '\n</style>'
 # Картинки трасс для выбора забега — тоже внутри файла
-import json
-tracks = {k: 'data:image/jpeg;base64,' + base64.b64encode(open('part1-design-graphics/tracks/' + k + '.jpg', 'rb').read()).decode() for k in ('forest', 'moscow', 'sadovoe', 'gory', 'boston')}
-js = '<script>window.DUSTY_TRACKS=' + json.dumps(tracks) + '</script>\n' + js
+import json, os
+tracks = {k: 'data:image/jpeg;base64,' + base64.b64encode(open('part1-design-graphics/tracks/' + k + '.jpg', 'rb').read()).decode() for k in ('forest', 'moscow', 'sadovoe', 'gory', 'boston', 'moon')}
+prizes = {f[:-5]: 'data:image/webp;base64,' + base64.b64encode(open('part1-design-graphics/prizes/' + f, 'rb').read()).decode() for f in sorted(os.listdir('part1-design-graphics/prizes')) if f.endswith('.webp')}
+js = '<script>window.DUSTY_TRACKS=' + json.dumps(tracks) + ';window.DUSTY_PRIZES=' + json.dumps(prizes) + '</script>\n' + js
 html = t.replace('<!--FONTS-->', fonts).replace('<!--THREE-->', three).replace('<!--SCRIPTS-->', js)
 assert 'https://' not in html.split('<body')[0].replace('https://vatosic', ''), 'в шапке остались внешние ссылки'
 open('dist/index.html', 'w').write(html)

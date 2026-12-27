@@ -351,12 +351,18 @@
     renderer.render(scene, camera); renderer.shadowMap.autoUpdate = au; sun.castShadow = sc;
     for (const [o, v, f, n] of was) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; }
   }
+  // призовые вещи героя: on — что надето (копилка в main.js); на Луне без шлема нельзя
+  let trail = null, worn = {};
+  R.wear = (on) => { worn = on || {}; if (player) R.dress(); if (R.introWear) R.introWear(worn); };
+  R.worn = () => worn;
+  R.dress = () => { if (D.Prizes3D && player) D.Prizes3D.wear(player, worn, curGame && curGame.route === 'moon' ? 'helmet' : null); };
   R.prepare = function (g) {
     if (curGame === g) return;
     if (world) D.World3D.dispose(world, scene);
     if (poolRoute !== g.route) { dropPools(); poolRoute = g.route; }
-    world = D.World3D.build(scene, g);
-    curGame = g; warm = true;
+    crowd.hats = null; world = D.World3D.build(scene, g);
+    if (!trail && D.Prizes3D) trail = new D.Prizes3D.Trail(scene);
+    curGame = g; warm = true; R.dress();
     camState.x = 0; camState.y = 3.4; camState.back = 6.9;
   };
 
@@ -402,6 +408,9 @@
     R.prepare(g);
     adapt();
     time += dt;
+    const cut = state && state.cut != null && D.Duck ? state.cut : -1; // сценка «Утка-1» после первого места в Бостоне
+    if (cut >= 0 && !D.Duck.on()) D.Duck.start(scene);
+    if (cut >= 0 && cut >= D.Duck.SPACE) { D.Duck.space({ renderer, camera, player, worn }, cut, dt); cutOverlay(cut, dt); return; }
     const km = D.zToKm(g.pz);
     // камера
     const boost = g.boostT > 0 ? 1 : 0;
@@ -455,9 +464,14 @@
     if (g.pickT > an.pick + 0.1) bits.burst(g.px, g.y + 1.15, zb - 0.3, -g.speed * 0.55, [g.pickColor, '#ffffff', LIME, PINK]);
     an.pick = g.pickT; an.hit = g.hitT;
     blobs.add(g.px, 0.02, zb, 0.95 - g.y * 0.35, 0.8 - g.y * 0.3);
-    if (air) D.Chars.poseJump(player, -g.vy / D.JUMP_V, an.jumpN % 2);
+    if (air) D.Chars.poseJump(player, -g.vy / (D.R.jumpV || D.JUMP_V), an.jumpN % 2);
     // бег, а без геля или питья — шаг (g.walkFrac 0…1 — плавный переход)
     else D.Chars.poseGait(player, g.state === 'idle' ? 0 : g.phase, g.speed > 0.5 ? clamp(0.75 + g.speed / 40, 0.75, 1.25) : 0.05, g.hitT > 0 ? 0.32 : 0.13, g.walkFrac || 0);
+    if (cut >= 0) { const q = D.Duck.street({ g, camera, player, reduced }, cut, dt); if (q.y < 12) blobs.add(q.x, 0.022, q.z, 3.4 - q.y * 0.2, 7 - q.y * 0.3); }
+    if (D.Prizes3D) {
+      D.Prizes3D.animate(player, time, g.speed > 1 ? 1 : 0.1);
+      const p = D.prize && D.prize(worn.trail); trail.update(p ? p.look : null, g.px, g.y, Z(g.pz) + 0.25, g.speed > 3 ? dt : 0, reduced ? null : bits, g.speed);
+    }
     const blink = g.invulnT > 0 && g.pacerT <= 0 && !reduced && Math.floor(g.invulnT * 12) % 2;
     const bk = g.boostT > 0 ? g.boostKind : '';
     player.mats.shirtTex.emissive.set(bk ? BOOST_COL[bk] : '#000000');
@@ -627,6 +641,7 @@
     crowd.end(renderer); blobs.end(); bits.update(dt);
 
     renderer.render(scene, camera);
+    if (cut >= 0) { cutOverlay(cut, dt); return; }
     drawOverlay(g, dt, labels);
     D.Msg.draw(octx, W, H, dt);
   };
@@ -637,6 +652,12 @@
     if (v3.z > -0.3) return null;
     D.Fx3D.bendPoint(v3).applyMatrix4(camera.projectionMatrix);
     return { x: (v3.x + 1) / 2 * W, y: (1 - v3.y) / 2 * H };
+  }
+  // конец сценки: герой возвращается на улицу, утка убирается
+  R.cutEnd = function () { if (D.Duck && D.Duck.on()) { D.Duck.stop(player); R.dress(); camera.up.set(0, 1, 0); } };
+  function cutOverlay(cut, dt) {
+    octx.setTransform(odpr, 0, 0, odpr, 0, 0); octx.clearRect(0, 0, W, H); const f = D.Duck.flash(cut); if (f > 0) { octx.fillStyle = 'rgba(255,255,255,' + f + ')'; octx.fillRect(0, 0, W, H); }
+    octx.globalAlpha = 1; D.Msg.draw(octx, W, H, dt);
   }
   function drawOverlay(g, dt, labels) {
     const c = octx;

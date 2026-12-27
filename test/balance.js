@@ -3,7 +3,7 @@
    LEVEL=5 — уровень игры; HIDE=1 — игрок прячется от препятствий на дорожке соперников; RULES=/путь/ — другая версия правил, чтобы сравнить.
    Это модель, а не люди: сравнивать версии игры между собой, живых игроков она не заменяет. */
 const DIR = process.env.RULES || '../part2-logic-tech/'; require(DIR + 'data.js');
-for (const f of ['club','shouts','sim']) require(DIR+f+'.js');
+for (const f of ['prizes','club','shouts','sim'].filter((f) => f !== 'prizes' || !process.env.RULES)) require(DIR+f+'.js');
 const D0 = globalThis.DUSTY; D0.buildScenery = () => ({ fans: [], buildings: [], trees: [], walkers: [] }); D0.planShouts = () => [];
 const D = D0, LANES = D.LANES;
 const gauss = (r) => { let s = 0; for (let i = 0; i < 6; i++) s += r(); return (s - 3) / 0.707; };

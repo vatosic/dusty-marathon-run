@@ -20,6 +20,7 @@
       ${v}.x += dBd * (projectionMatrix[3][3] * ${(1 / B.unit).toFixed(1)} - 2.0) * ${B.side.toFixed(6)};
     }
     gl_Position = projectionMatrix * ${v};`;
+  X.bendGLSL = GLSL; // для своих шейдеров, которым нужен тот же изгиб
   let patched = false;
   X.patch = function () {
     if (patched) return; patched = true;

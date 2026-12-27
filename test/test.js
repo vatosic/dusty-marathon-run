@@ -1,5 +1,6 @@
 /* Проверка игровых правил: node test/test.js */
 require('../part2-logic-tech/data.js');
+require('../part2-logic-tech/prizes.js');
 require('../part2-logic-tech/club.js');
 require('../part2-logic-tech/shouts.js');
 require('../part2-logic-tech/sim.js');
@@ -686,7 +687,7 @@ for (let s = 9; s <= 40; s++) {
     ok(['orbit', 'goal', 'jump', 'runT', 'run', 'speed'].every((k) => R.text && R.text[k]) && R.finish && R.to && R.name, `${id}: тексты заставки и правил на месте`);
     for (let sd = 1; sd <= 12; sd++) {
       const g = D.newGame(P, sd * 991, { level: sd % 5, route: id }), mode = sd % 3 ? 'perfect' : 'passive'; let n = 0;
-      ok(g.route === id && g.plan.objs.length > 120 && g.plan.rows.every((w) => { const k = w.objs.filter((o) => o.kind === 'obs').map((o) => o.type + !!o.alt); return new Set(k).size === k.length; }), `${id} ${sd}: план построен, в ряду нет двух одинаковых (${g.plan.objs.length})`);
+      ok(g.route === id && g.plan.objs.length > (id === 'moon' ? 85 : 120) && g.plan.rows.every((w) => { const k = w.objs.filter((o) => o.kind === 'obs').map((o) => o.type + !!o.alt); return new Set(k).size === k.length; }), `${id} ${sd}: план построен, в ряду нет двух одинаковых (${g.plan.objs.length})`);
       while (!g.finished && n++ < 60 * 900) { bot(g, mode); D.update(g, 1 / 60); g.events.length = 0; }
       ok(g.finished && g.finalPos >= 1 && g.finalPos <= g.total, `${id} ${sd}: забег (${mode}) доходит до финиша`);
     }
@@ -702,6 +703,24 @@ for (let s = 9; s <= 40; s++) {
 }
 function fmtMS(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0'); }
 function fmt(s) { s = Math.round(s); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+
+/* ---------- призы и секретный забег ---------- */
+{
+  const races = [1, 2, 3, 4, 5, 6]; ok(D.PRIZES.length === 30 && races.every((n) => [1, 2, 3, 4, 5].every((t) => D.prize(n + '-' + t))), 'на каждый забег пять призов');
+  ok(new Set(D.PRIZES.map((p) => p.name)).size === 30 && D.PRIZES.every((p) => p.name && p.note && !/[.]$/.test(p.note)), 'у призов разные названия, у каждого есть подпись');
+  const fs = require('fs'), dir = __dirname + '/../part1-design-graphics/prizes/'; for (const p of D.PRIZES) if (p.look) ok(fs.existsSync(dir + (p.kind === 'trail' ? 't_' : '') + p.look + '.webp'), 'картинка приза ' + p.name);
+  for (let n = 1; n <= 6; n++) for (let place = 1; place <= 142; place++) { const l = D.prizesFor(n, place); ok(l.length === (place <= 3 ? 4 - place : 1) && l.every((p) => p && p.race === n), `приз за ${place} место в забеге ${n}`); }
+  const b = D.prizeBag(null); let r = D.givePrizes(b, 1, 1); ok(r.main.id === '1-1' && r.extra.length === 2 && r.fresh.length === 3 && b.on.head === '1-1' && b.on.trail === '1-2' && b.on.title === '1-3', 'первое место: вещь, шлейф и звание, сразу надеты');
+  r = D.givePrizes(b, 1, 1); ok(!r.fresh.length && b.on.head === '1-1', 'второй раз тот же приз не новый'); delete b.on.head; D.givePrizes(b, 1, 1); ok(!b.on.head, 'снятое само не надевается');
+  D.givePrizes(b, 4, 1); D.givePrizes(b, 2, 1); ok(b.on.back === '4-1' && b.on.feet === '2-1', 'вещи с разных мест носятся вместе'); D.givePrizes(b, 5, 1); D.givePrizes(b, 3, 1); ok(b.on.head === '3-1', 'на голове одна вещь');
+  r = D.givePrizes(b, 2, 9); ok(r.main.id === '2-4' && b.got['2-4'] === 9 && D.givePrizes(b, 2, 5) && b.got['2-4'] === 5 && D.givePrizes(b, 2, 8) && b.got['2-4'] === 5, 'на медали лучшее место');
+  const bad = D.prizeBag({ got: { '1-1': 1, 'x': 3, '9-9': 1, '2-4': 'ой' }, on: { head: '5-1', back: '1-1', feet: null, trail: '1-1' } }); ok(Object.keys(bad.got).length === 2 && bad.got['2-4'] === 1 && !Object.keys(bad.on).length, 'испорченная копилка чинится, чужое не надевается');
+  // Луна: только шестой уровень, очков не даёт, притяжение слабее, прыжок выше препятствий, кроме сыровоза
+  ok(D.LEVEL_MAX === 5 && D.stageOf(6) === D.SECRET && !D.STAGES.includes(D.SECRET), 'секретный забег не числится среди пяти');
+  const g = D.newGame(D.clubParticipants(), 5, { level: 6, route: 'moon' }); ok(g.level === 6 && g.route === 'moon' && D.R.gravity < D.GRAVITY, 'Луна запускается'); g.finalPos = 1; g.clean = true; ok(D.points(g) === 0, 'за Луну очков нет');
+  const peak = D.R.jumpV * D.R.jumpV / 2 / D.R.gravity; ok(peak > D.OBST.photographer.h && peak < D.OBST.truck.h, 'на Луне перепрыгнешь всех, кроме сыровоза: ' + peak.toFixed(2));
+  D.setRoute('moscow'); ok(!D.R.gravity && !D.R.rowT, 'на Земле притяжение прежнее');
+}
 
 console.log(`\n${passes} проверок пройдено, ${fails} не пройдено`);
 process.exit(fails ? 1 : 0);

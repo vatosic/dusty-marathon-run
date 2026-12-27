@@ -154,6 +154,10 @@ body.playing:not(.touch) #keys { display: flex; }
 .btn-start:active { transform: scale(0.93); }
 #start.leaving .btn-start { transform: scale(1.5); }
 .btn-start:focus-visible { outline: 3px solid #fff; outline-offset: 5px; }
+.prize-btn { position: absolute; left: calc(100% + 4px); bottom: 6px; width: 74px; display: grid; justify-items: center; gap: 1px; padding: 0; border: 0; background: none; color: var(--fg); z-index: 2; }
+.prize-btn img { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.6)); }
+.prize-btn b { font-weight: 800; font-size: 14px; line-height: 1.15; } .prize-btn small { font-size: 12px; line-height: 1.2; color: rgba(255,247,251,0.8); white-space: nowrap; }
+.prize-btn.none img { filter: brightness(0) opacity(0.6) drop-shadow(0 0 1px rgba(255,255,255,0.9)); }
 .intro-links { display: flex; gap: 8px; flex-wrap: nowrap; justify-content: center; max-width: 100%; animation: fadeUp .9s var(--ease) 1.6s both; }
 @keyframes fadeUp { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 .intro-links .btn-sec { white-space: nowrap; min-height: 44px; padding: 6px 13px; font-size: 13px; font-weight: 600; gap: 6px; border: 1px solid rgba(255,255,255,0.2); border-radius: 999px;
@@ -254,6 +258,46 @@ details.part[open] summary::after { content: " ▴"; }
 .fin-next.ok small, .fin-next.ok span { color: rgba(10,10,10,0.75); }
 .fin-lead { margin: 0; font-size: 15px; line-height: 1.45; color: rgba(236,230,218,0.8); }
 /* метка с точкой */
+/* приз на финише и шкаф: вещи лежат на дощатой полке, медали деревянные, справка бумажная */
+.fin-prize { position: relative; display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 14px; align-items: center; padding: 14px 16px 14px 10px; border-radius: 16px; background: #4a2c17; color: #fff4e2; overflow: hidden;
+  background-image: repeating-linear-gradient(180deg, rgba(0,0,0,0.3) 0 2px, rgba(255,220,170,0.05) 2px 4px, transparent 4px 58px), repeating-linear-gradient(90deg, rgba(255,215,160,0.035) 0 3px, transparent 3px 11px); }
+.fin-prize .pz-pic { position: relative; width: 128px; height: 128px; display: grid; place-items: center; filter: drop-shadow(0 10px 7px rgba(0,0,0,0.45)); animation: pzDrop .7s .5s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes pzDrop { from { transform: translateY(-40px) scale(0.6) rotate(-14deg); opacity: 0; } }
+.fin-prize .pz-pic img { width: 100%; height: 100%; object-fit: contain; }
+.fin-prize small { display: block; font-size: 14px; line-height: 1.3; color: #e9c99c; }
+.fin-prize div > b { display: block; margin: 3px 0 4px; font-family: var(--dirt); font-weight: 400; font-synthesis: none; text-transform: uppercase; font-size: clamp(20px, 5.9vw, 28px); line-height: 1.02; overflow-wrap: anywhere; }
+.fin-prize div > span:not(.pz-plate):not(.pz-paper) { display: block; font-size: 14.5px; line-height: 1.35; color: #f3dfc2; }
+.fin-prize p { margin: 5px 0 0; font-size: 14px; line-height: 1.35; color: #e9c99c; }
+.pz-on { min-height: 44px; padding: 8px 20px; border: 0; border-radius: 12px; background: var(--lime); color: #12081e; font: 800 15px/1 var(--display); }
+.fin-prize .pz-on { margin-top: 9px; }
+.pz-pic em, .pz-row em { position: absolute; right: 8%; bottom: 6%; min-width: 34%; padding: 2px 6px; border-radius: 8px; background: #ff2e93; color: #fff; font-style: normal; font-weight: 900; font-size: 26px; line-height: 1.1; text-align: center; font-variant-numeric: tabular-nums; }
+.pz-plate { display: grid; place-items: center; width: 92%; aspect-ratio: 1.55; padding: 8% 9%; box-sizing: border-box; border-radius: 7px; background: linear-gradient(160deg, #e8a868, #b06a2c 55%, #d8965a); border: 2px solid #7a4418; box-shadow: inset 0 0 0 3px rgba(255,226,180,0.5); color: #3a1c08; font-weight: 800; font-size: 15px; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+.pz-paper { position: relative; display: grid; align-content: start; gap: 9px; width: 66%; aspect-ratio: 0.76; padding: 12% 9%; box-sizing: border-box; background: #fbf5e6; color: #2a2320; transform: rotate(-4deg); border-radius: 2px; }
+.pz-paper b { font-weight: 800; font-size: 19px; text-align: center; }
+.pz-paper i { display: block; height: 3px; background: rgba(42,35,32,0.28); } .pz-paper i:nth-of-type(3) { width: 60%; }
+.pz-paper u { position: absolute; right: 6%; bottom: 8%; width: 46%; aspect-ratio: 1; display: grid; place-items: center; border: 3px double #3558d8; border-radius: 50%; color: #3558d8; font-family: var(--dirt); font-size: 13px; text-decoration: none; transform: rotate(-16deg); }
+.cabinet { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+.cabinet h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 6px; font-weight: 800; font-size: 16px; }
+.cabinet h3 span { font-weight: 500; font-size: 13px; opacity: 0.75; white-space: nowrap; }
+.pz-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 6px 6px 0; border-radius: 12px 12px 0 0; background: #4a2c17; background-image: repeating-linear-gradient(90deg, rgba(255,215,160,0.05) 0 3px, transparent 3px 11px); border-bottom: 9px solid #7d4b26; box-shadow: inset 0 10px 14px rgba(0,0,0,0.35); }
+.pz-row button { position: relative; display: grid; place-items: center; aspect-ratio: 0.86; padding: 2px; border: 0; border-radius: 9px 9px 0 0; background: none; color: inherit; min-width: 0; }
+.pz-row button.cur { background: rgba(255,226,180,0.2); }
+.pz-row button.on::after { content: ""; position: absolute; left: 50%; top: 5px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 2px #4a2c17; }
+.pz-row img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 3px rgba(0,0,0,0.45)); }
+.pz-row .no > * { filter: brightness(0) opacity(0.42); }
+.pz-row .no em { display: none; }
+.pz-row em { font-size: 15px; padding: 1px 4px; border-radius: 5px; right: 4%; bottom: 8%; }
+.pz-row .pz-plate { width: 100%; padding: 4px 3px; font-size: 9.5px; font-weight: 700; border-width: 1px; box-shadow: none; border-radius: 4px; }
+.pz-row .pz-paper { width: 78%; gap: 4px; padding: 14% 9%; } .pz-row .pz-paper b { font-size: 8.5px; } .pz-row .pz-paper i { height: 2px; } .pz-row .pz-paper u { font-size: 6.5px; border-width: 2px; }
+.pz-info { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 9px 10px 10px; border-radius: 0 0 12px 12px; background: rgba(255,255,255,0.08); }
+.pz-info p { flex: 1; margin: 0; min-width: 0; } .pz-info b { display: block; font-weight: 800; font-size: 15px; line-height: 1.2; } .pz-info span { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: rgba(255,247,251,0.82); }
+.pz-info .pz-on { flex: none; padding: 8px 14px; font-size: 14px; }
+.my-title { margin: 0; font-size: 15px; font-weight: 700; color: #ffd98a; }
+.my-title::before { content: "Твоё звание: "; font-weight: 500; color: rgba(255,247,251,0.75); }
+.podium li.me span small { display: block; font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; opacity: 0.8; }
+.fin-next.moon img { object-position: 50% 24%; } .fin-next.moon { background: #0b0d16; border-color: #3a4058; color: #fff; } .fin-next.moon small { color: #ffd98a; } .fin-next.moon span { color: rgba(255,255,255,0.8); }
+/* сценка с уткой: на экране только она */
+body.cut #hud, body.cut #controls { display: none !important; }
 .fin-lbl { display: flex; align-items: center; gap: 10px; margin: 6px 0 -6px; font-size: 14px; font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; color: var(--s-dim); }
 .fin-lbl::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--s-acc); }
 /* тройка лидеров и строка игрока — как таблица результатов на сайте: золото, серебро, бронза; игрок — акцентной плашкой */
@@ -376,6 +420,7 @@ details.part[open] summary::after { content: " ▴"; }
         <svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="introOrbit" d="M100,100 m-90,0 a90,90 0 1,1 180,0 a90,90 0 1,1 -180,0"/></defs>
           <text><textPath href="#introOrbit" data-r="orbit" textLength="552" lengthAdjust="spacing">Краснопресненская → Лужники → Кремль → 42,195 км →</textPath></text></svg>
         <button class="btn-start" id="btnStart"><span>Старт</span></button>
+        <button class="prize-btn none" type="button" id="prizeBtn" data-sheet="prizeSheet"><img alt=""><b>Призы</b><small id="prizeCount">0 из 25</small></button>
       </div>
       <div class="intro-links">
         <button class="btn-sec" id="btnSoundStart" aria-pressed="false"></button>
@@ -384,6 +429,15 @@ details.part[open] summary::after { content: " ▴"; }
       </div>
       <p class="note" id="gfxNote"></p>
     </footer>
+  </div>
+  <div class="sheet" id="prizeSheet" role="dialog" aria-modal="true" aria-labelledby="prizeTitle" hidden>
+    <div class="sheet-card">
+      <h2 id="prizeTitle">Шкаф с призами</h2>
+      <p class="goal">Приз дают за любое место, даже за сороковое. Что надеваешь здесь, в том и бежишь.</p>
+      <p class="my-title" id="myTitle" hidden></p>
+      <ol class="cabinet" id="prizeList"></ol>
+      <button class="btn-sec" type="button" data-close>Закрыть</button>
+    </div>
   </div>
   <div class="sheet" id="stageSheet" role="dialog" aria-modal="true" aria-labelledby="stageTitle" hidden>
     <div class="sheet-card">
@@ -456,6 +510,7 @@ details.part[open] summary::after { content: " ▴"; }
     <h2 class="fin-head" id="finTitle">Финиш у Кремля <span>( 42,195 км )</span></h2>
     <div class="fin-time"><b class="big-time" id="fTime">0:00:00</b><span>итоговое<br>время</span></div>
     <p class="fin-verdict"><b id="fPos" style="font-weight:inherit">—</b><span id="fWhy"></span></p>
+    <div class="fin-prize" id="fPrize"></div>
     <div class="fin-next" id="fNext"><img id="fNextImg" alt=""><small id="fNextLbl"></small><b id="fNextName"></b><span id="fNextSub"></span><em id="fPts"></em></div>
     <p class="fin-lead" id="fFormula"></p>
     <h3 class="fin-lbl">Тройка лидеров</h3>

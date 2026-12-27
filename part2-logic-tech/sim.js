@@ -93,7 +93,7 @@
   // Пять забегов — D.STAGES (data.js). Без уровня — самый сложный: так зовут тесты и инструменты, игра уровень передаёт всегда
   D.LEVEL_MAX = D.STAGES.length;
   D.PASS = 3; // место, с которого пускают на следующий забег
-  const levelOf = (l) => clamp(Math.round(l) || D.LEVEL_MAX, 1, D.LEVEL_MAX);
+  const levelOf = (l) => (l === D.LEVEL_MAX + 1 ? l : clamp(Math.round(l) || D.LEVEL_MAX, 1, D.LEVEL_MAX)); // шестой — секретный (D.SECRET), по умолчанию — пятый
   // «Стена» — как в настоящем марафоне после 30 км: запасы тают быстрее
   D.WALL = { from: 30, to: 36, drain: 1.5 };
 
@@ -128,7 +128,7 @@
     return min;
   };
   D.buildPlan = function (seed, level) {
-    const st = D.STAGES[levelOf(level) - 1]; D.RAMP = st.ramp;
+    const st = D.stageOf(levelOf(level)); D.RAMP = st.ramp;
     let best = null, bs = -1e9;
     for (let i = 0; i < 40; i++) {
       const p = makePlan(seed + i * 104729, st.hard), s = D.supplySlack(p.objs);
@@ -294,7 +294,7 @@
       }
       rows.push(row);
       const T = D.ROW_T;
-      z += D.V200(z) * (Math.max(T.min, (snake.length ? T.snake : lerp(T.from, T.to, Math.pow(d, 0.85)) + r() * T.rnd) * (1 - 0.03 * lv)) + (djCalm ? 0.3 : 0));
+      z += D.V200(z) * (Math.max(T.min, (snake.length ? T.snake : lerp(T.from, T.to, Math.pow(d, 0.85)) + r() * T.rnd) * (D.R.rowT || 1) * (1 - 0.03 * lv)) + (djCalm ? 0.3 : 0));
     }
     // не успевшие встать ништяки (редко, у финиша) — в ряды без ништяков с конца, по тем же правилам
     for (const w of want) {
@@ -503,7 +503,7 @@
   const starLook = (r, st) => ({ skin: st.skin || SKIN[Math.floor(r() * SKIN.length)], hair: st.hair || HAIR[Math.floor(r() * HAIR.length)], longHair: st.female, female: st.female,
     shirt: '#ffffff', shorts: '#1e3a8a', stripe: '#ffd23f', cap: null, shoes: '#ffd23f', swim: false, sport: null, glasses: false });
   D.initRivals = function (participants, seed, rivalLane, level) {
-    const stage = D.STAGES[levelOf(level) - 1]; D.RAMP = stage.ramp;
+    const stage = D.stageOf(levelOf(level)); D.RAMP = stage.ramp;
     const r = mulberry32(seed ^ 0x51ed27);
     // равномерно по слоям: у каждого свой слой [a + k·w, a + (k+1)·w), внутри — случайно
     const strat = (n, ab) => shuffle(r, [...Array(n).keys()]).map((k) => ab[0] + (ab[1] - ab[0]) * (k + r()) / n);
@@ -658,7 +658,7 @@
     if (g.finished) return;
     if (a === 'left') g.lane = Math.max(g.rivalLane ? -1 : 0, g.lane - 1); // −1 — дорожка соперников
     else if (a === 'right') g.lane = Math.min(2, g.lane + 1);
-    else if (a === 'jump') { if (g.y <= 0.001) { g.vy = D.JUMP_V; g.events.push({ kind: 'jump' }); } }
+    else if (a === 'jump') { if (g.y <= 0.001) { g.vy = D.R.jumpV || D.JUMP_V; g.events.push({ kind: 'jump' }); } }
     else if (a === 'shot') {
       const id = g.pocket.shift();
       if (!id) { g.events.push({ kind: 'shotNo', title: 'КАРМАН ПУСТ', sub: D.R.shotHint || 'шоты висят над барьерами — хватай в прыжке' }); return; }
@@ -752,7 +752,7 @@
   D.points = function (g) {
     const p = g.finalPos, top = [100, 80, 65, 55, 50, 46, 43, 40, 38, 36];
     const base = p <= 10 ? top[p - 1] : p <= 22 ? 36 - (p - 10) : Math.max(5, 24 - (p - 22) * 0.2);
-    return Math.round(base * D.STAGES[g.level - 1].mult * (g.clean ? 1.25 : 1));
+    return Math.round(base * D.stageOf(g.level).mult * (g.clean ? 1.25 : 1));
   };
   D.weekKey = function (ms) { // дата понедельника, по местному времени: 2026-12-21
     const d = new Date(ms); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
@@ -823,7 +823,7 @@
 
     // прыжок
     if (g.y > 0 || g.vy > 0) {
-      g.vy -= D.GRAVITY * dt; g.y += g.vy * dt;
+      g.vy -= (D.R.gravity || D.GRAVITY) * dt; g.y += g.vy * dt;
       if (g.y <= 0) { g.y = 0; g.vy = 0; }
     }
 
@@ -846,7 +846,7 @@
       if (dz < -1.2 || dz > 1.2) continue;
       if (o.kind === 'item') {
         if (Math.abs(dz) < 0.9) {
-          const ok = o.type === 'highfive' ? g.px > 0.8 : (Math.abs(o.x - g.px) < 0.8 && g.y < 1.5 && (!o.high || g.y > 0.35));
+          const ok = o.type === 'highfive' ? g.px > 0.8 : (Math.abs(o.x - g.px) < 0.8 && g.y < (D.R.reach || 1.5) && (!o.high || g.y > 0.35));
           if (ok) collect(g, o);
         }
       } else {

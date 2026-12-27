@@ -17,11 +17,14 @@
   // соперники бегут по своей дорожке слева; ?lane=3 в адресе — прежний режим, где они бегут по полосам игрока
   const rivalLane = !/[?&]lane=3(&|$)/.test(G.location.search);
   // ?try=truck — проба поливальной машины: выезжает почти сразу и часто, уровни такие забеги не открывают
-  const trial = /[?&]try=truck(&|$)/.test(G.location.search);
-  if (trial) { D.UNLOCK.truck = 1.2; D.TRUCK.every = 2.5; D.TRUCK.w = 9; }
+  // ?show=duck — финиш Бостона с первым местом и сценкой, ?show=moon — сразу Луна, ?show=prizes — шкаф со всеми призами.
+  // Всё это пробы: места, очки и призы не записываются
+  const showMe = (/[?&]show=(\w+)/.exec(G.location.search) || [])[1];
+  const trial = !!showMe || /[?&]try=truck(&|$)/.test(G.location.search);
+  if (trial && !showMe) { D.UNLOCK.truck = 1.2; D.TRUCK.every = 2.5; D.TRUCK.w = 9; }
   // у каждого забега своя трасса (D.STAGES[i].route); ?route=forest в адресе — любой забег на этой трассе, для проверки
   const routeFixed = (/[?&]route=(\w+)/.exec(G.location.search) || [])[1];
-  const routeOf = (level) => (D.ROUTES[routeFixed] ? routeFixed : D.STAGES[level - 1].route);
+  const routeOf = (level) => (D.ROUTES[routeFixed] ? routeFixed : D.stageOf(level).route);
   const reduceMQ = G.matchMedia ? G.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   /* ---------- участники ---------- */
@@ -114,7 +117,12 @@
   const mem = {};
   const load = (k, d) => { if (mem[k]) return mem[k]; let v = null; try { v = JSON.parse(G.localStorage.getItem(k) || 'null'); } catch (e) { v = null; } return (mem[k] = v && typeof v === 'object' ? v : d); };
   const save = (k) => { try { G.localStorage.setItem(k, JSON.stringify(mem[k])); } catch (e) { /* хранилище недоступно */ } };
-  const prog = () => { const p = load('dusty_stage', { open: 1, sel: 1, best: {} }); p.open = D.clamp(p.open | 0, 1, D.LEVEL_MAX); p.sel = D.clamp(p.sel | 0, 1, p.open); p.best = p.best || {}; return p; };
+  const prog = () => { const p = load('dusty_stage', { open: 1, sel: 1, best: {} }); p.open = D.clamp(p.open | 0, 1, D.LEVEL_MAX); p.sel = p.moon && p.sel === MOON ? MOON : D.clamp(p.sel | 0, 1, p.open); p.best = p.best || {}; return p; };
+  // шестой забег — секретный: появляется в списке только после первого места в Бостоне (p.moon)
+  const MOON = D.LEVEL_MAX + 1;
+  // копилка призов (prizes.js): что выиграно и что надето
+  const bag = () => { const b = load('dusty_prizes', { got: {}, on: {} }); if (!b.ok) { mem.dusty_prizes = D.prizeBag(b); Object.defineProperty(mem.dusty_prizes, 'ok', { value: true }); } return mem.dusty_prizes; };
+  const dress = () => { if (R.wear) R.wear(bag().on); };
   const week = () => { const key = D.weekKey(Date.now()); let w = load('dusty_week', { key, runs: [] }); if (w.key !== key || !Array.isArray(w.runs)) w = mem.dusty_week = { key, runs: [] }; return w; };
   const pts = (n) => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'очко' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'очка' : 'очков');
   const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -126,11 +134,11 @@
     for (const el of document.querySelectorAll('[data-r]')) { if (!plain.has(el)) plain.set(el, el.textContent); const k = el.dataset.r, v = k === 'to' ? r.to : (r.text || {})[k]; el.textContent = v || plain.get(el); }
   }
   function showStages() {
-    const p = prog(), st = D.STAGES[p.sel - 1], sum = D.weekSum(week().runs);
-    $('stageNum').textContent = 'Забег ' + p.sel + ' из ' + D.LEVEL_MAX + ', ' + trackName(p.sel); $('stageName').textContent = st.name; trackTexts(routeOf(p.sel));
-    $('stageList').innerHTML = D.STAGES.map((q, i) => { const n = i + 1, shut = n > p.open, b = p.best[n];
-      return '<li><button type="button" data-stage="' + n + '"' + (shut ? ' disabled' : '') + ' class="' + (n === p.sel ? 'on' : '') + '"><span class="pic"><img alt="" src="' + trackImg(n) + '"><i>' + n + '</i>' + (shut ? LOCK : '') + '</span><span><b>' + q.name + '</b><strong>' + trackName(n) + '</strong><small>' +
-        (shut ? 'нужна тройка в забеге ' + (n - 1) : (b ? 'лучшее место: ' + b : q.sub) + ', очки ×' + q.mult) + '</small></span></button></li>'; }).join('');
+    const p = prog(), st = D.stageOf(p.sel), sum = D.weekSum(week().runs);
+    $('stageNum').textContent = p.sel === MOON ? 'Секретный забег' : 'Забег ' + p.sel + ' из ' + D.LEVEL_MAX + ', ' + trackName(p.sel); $('stageName').textContent = st.name; trackTexts(routeOf(p.sel));
+    $('stageList').innerHTML = D.STAGES.concat(p.moon ? [D.SECRET] : []).map((q, i) => { const n = i + 1, shut = n !== MOON && n > p.open, b = p.best[n];
+      return '<li><button type="button" data-stage="' + n + '"' + (shut ? ' disabled' : '') + ' class="' + (n === p.sel ? 'on' : '') + '"><span class="pic"><img alt="" src="' + trackImg(n) + '"><i>' + (n === MOON ? '★' : n) + '</i>' + (shut ? LOCK : '') + '</span><span><b>' + q.name + '</b><strong>' + trackName(n) + '</strong><small>' +
+        (shut ? 'нужна тройка в забеге ' + (n - 1) : (b ? 'лучшее место: ' + b : q.sub) + (q.mult ? ', очки ×' + q.mult : ', вне зачёта')) + '</small></span></button></li>'; }).join('');
     $('weekSum').textContent = sum ? 'Твои очки за неделю: ' + sum + '. В зачёт идут ' + D.WEEK_BEST + ' лучших забегов.' : 'За каждый забег дают очки. В зачёт недели идут ' + D.WEEK_BEST + ' лучших.';
   }
   $('stageList').addEventListener('click', (e) => {
@@ -140,20 +148,57 @@
   // итог забега: место, очки, что открылось
   function countRun() {
     const p = prog(), n = g.level, pass = g.finalPos <= D.PASS, got = trial ? 0 : D.points(g), w = week();
+    const prize = D.givePrizes(trial ? D.prizeBag(bag()) : bag(), n, g.finalPos), moon = n === D.LEVEL_MAX && g.finalPos === 1;
     const fresh = pass && !trial && n === p.open && n < D.LEVEL_MAX;
     if (!trial) {
       if (!p.best[n] || g.finalPos < p.best[n]) p.best[n] = g.finalPos;
       if (fresh) p.open = n + 1;
       if (pass && n < D.LEVEL_MAX) p.sel = n + 1; // дальше — следующий забег
-      w.runs.push(got); w.runs = w.runs.sort((a, b) => b - a).slice(0, D.WEEK_BEST); save('dusty_stage'); save('dusty_week');
+      if (moon) { p.moon = 1; p.sel = MOON; }
+      if (got) { w.runs.push(got); w.runs = w.runs.sort((a, b) => b - a).slice(0, D.WEEK_BEST); save('dusty_week'); }
+      save('dusty_stage'); save('dusty_prizes');
     }
-    showStages();
-    return { pass, fresh, got, sum: D.weekSum(w.runs), next: D.STAGES[n] || null };
+    showStages(); showPrizes(); dress();
+    return { pass, fresh, got, moon, prize, sum: D.weekSum(w.runs), next: moon ? D.SECRET : n < D.LEVEL_MAX ? D.STAGES[n] : null };
   }
 
+  /* ---------- призы: шкаф и карточка на финише ---------- */
+  const PIC = G.DUSTY_PRIZES || {}, TIER = ['', '1 место', '2 место', '3 место', '4–10 места', 'остальным'], KIND = { wear: 'надеть', trail: 'включить', title: 'носить' };
+  const h = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  // картинка приза: вещи, шлейфы и медали запечены (prizes/*.webp), звание — табличка, справка — бумага с печатью
+  const prizePic = (p, place) => (p.kind === 'title' ? '<span class="pz-plate">' + h(p.name) + '</span>'
+    : p.kind === 'paper' ? '<span class="pz-paper"><b>Справка</b><i></i><i></i><i></i><u>Dusty</u></span>'
+    : '<img alt="" src="' + (PIC[(p.kind === 'trail' ? 't_' : '') + p.look] || '') + '">' + (p.kind === 'medal' && place ? '<em>' + place + '</em>' : ''));
+  let picked = {}; // что рассматривают в каждом ряду шкафа
+  function showPrizes() {
+    const b = showMe === 'prizes' ? D.PRIZES.reduce((q, p) => { q.got[p.id] = [0, 1, 2, 3, 7, 41][p.tier]; return q; }, { got: {}, on: bag().on }) : bag(), p = prog(), moon = p.moon || showMe, all = D.PRIZES.filter((q) => q.race <= D.LEVEL_MAX || moon), have = all.filter((q) => b.got[q.id]).length;
+    $('prizeCount').textContent = have + ' из ' + all.length; $('prizeBtn').querySelector('img').src = PIC[(D.prize(b.on.head) || D.prize(b.on.back) || {}).look || 'ushanka'] || ''; $('prizeBtn').classList.toggle('none', !have);
+    const t = D.prize(b.on.title); $('myTitle').textContent = t ? t.name : ''; $('myTitle').hidden = !t;
+    $('prizeList').innerHTML = D.STAGES.concat(moon ? [D.SECRET] : []).map((st, i) => {
+      const n = i + 1, row = D.PRIZES.filter((q) => q.race === n), cur = row.find((q) => q.id === picked[n]) || row.find((q) => b.got[q.id]) || row[0], got = b.got[cur.id], slot = D.prizeSlot(cur), on = slot && b.on[slot] === cur.id;
+      return '<li><h3>' + h(st.name) + '<span>' + h(trackName(n)) + '</span></h3><div class="pz-row">' + row.map((q) => '<button type="button" data-prize="' + q.id + '" class="' + (b.got[q.id] ? '' : 'no ') + (q === cur ? 'cur ' : '') + (D.prizeSlot(q) && b.on[D.prizeSlot(q)] === q.id ? 'on' : '') + '" aria-label="' + h(b.got[q.id] ? q.name : 'Не выиграно: ' + TIER[q.tier]) + '">' + prizePic(q, b.got[q.id]) + '</button>').join('') + '</div>' +
+        '<div class="pz-info"><p><b>' + (got ? h(cur.name) : TIER[cur.tier][0].toUpperCase() + TIER[cur.tier].slice(1)) + '</b><span>' + (got ? h(cur.note) + '.' : cur.tier === 1 ? h(cur.hint) + '. Первый забирает заодно шлейф и звание.' : cur.tier === 2 ? 'Шлейф. Останется за тобой в любом забеге.' : cur.tier === 3 ? 'Звание. Подпись под твоим именем.' : cur.tier === 4 ? 'Деревянная медаль. Первой тройке не дают, как ни проси.' : 'Просто добеги. Не очень быстро.') + '</span></p>' +
+        (got && slot ? '<button type="button" class="pz-on" data-wear="' + cur.id + '">' + (on ? 'Снять' : KIND[cur.kind][0].toUpperCase() + KIND[cur.kind].slice(1)) + '</button>' : '') + '</div></li>';
+    }).join('');
+  }
+  const toggle = (id) => { const p = D.prize(id), s = p && D.prizeSlot(p), b = bag(); if (!s || (!b.got[id] && showMe !== 'prizes')) return; if (b.on[s] === id) delete b.on[s]; else b.on[s] = id; if (!trial) save('dusty_prizes'); dress(); showPrizes(); A.play('click'); };
+  $('prizeList').addEventListener('click', (e) => {
+    const w = e.target.closest('[data-wear]'), q = e.target.closest('[data-prize]');
+    if (w) toggle(w.dataset.wear); else if (q) { picked[D.prize(q.dataset.prize).race] = q.dataset.prize; showPrizes(); }
+  });
+  $('fPrize').addEventListener('click', (e) => { const w = e.target.closest('[data-wear]'); if (w) { toggle(w.dataset.wear); w.textContent = bag().on[D.prizeSlot(D.prize(w.dataset.wear))] === w.dataset.wear ? 'Снять' : 'Надеть'; } });
+  function finishPrize(run) {
+    const p = run.prize.main, s = D.prizeSlot(p), again = !run.prize.fresh.includes(p.id), on = s && bag().on[s] === p.id;
+    $('fPrize').className = 'fin-prize t' + p.tier;
+    $('fPrize').innerHTML = '<div class="pz-pic">' + prizePic(p, g.finalPos) + '</div><div><small>' + (again ? 'Такой приз у тебя уже есть' : 'Твой приз за ' + g.finalPos + ' место') + '</small><b>' + h(p.name) + '</b><span>' + h(p.note) + '.</span>' +
+      (run.prize.extra.length ? '<p>К нему ' + run.prize.extra.map((q) => (q.kind === 'trail' ? 'шлейф ' : 'звание ') + '«' + h(q.name) + '»').join(' и ') + '.</p>' : '') + (s && p.kind === 'wear' && !trial ? '<button type="button" class="pz-on" data-wear="' + p.id + '">' + (on ? 'Снять' : 'Надеть') + '</button>' : '') + '</div>';
+  }
+
+  const showLevel = showMe === 'duck' ? D.LEVEL_MAX : showMe === 'moon' ? MOON : 0;
   function startRun() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: prog().sel, route: routeOf(prog().sel) });
+    g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: showLevel || prog().sel, route: routeOf(showLevel || prog().sel) }); dress();
+    if (showMe === 'duck') { g.pz = D.kmToZ(41.86); g.t = 118; g.gel = g.drink = g.food = 20; for (const rv of g.rivals) { rv.T = 1e6; rv.z0 -= 9000; } } // сразу к финишу, все позади
     $('finTitle').firstChild.textContent = D.R.finish + ' ';
     dropRun();
     paused = false; finishDelay = 0; hudT = 0;
@@ -163,7 +208,7 @@
     document.body.classList.add('playing');
     buildTrackTicks();
     A.setPaused(false);
-    D.Msg.big(D.STAGES[g.level - 1].name.toUpperCase(), D.R.name + ', ' + (g.level < D.LEVEL_MAX ? 'дальше пускает тройка' : 'выше только Кипчоге'));
+    D.Msg.big(D.stageOf(g.level).name.toUpperCase(), D.R.name + ', ' + (g.level === MOON ? 'вне зачёта и притяжения' : g.level < D.LEVEL_MAX ? 'дальше пускает тройка' : 'выше только Кипчоге'));
     updateHUD(true);
     setTimeout(() => { if (state !== 'menu' && R.disposeHero) R.disposeHero(); }, 400); // заставка на время забега выгружена целиком, в меню соберётся заново
   }
@@ -392,19 +437,19 @@
       (g.recordCapped ? ' Быстрее 2:00:00 финишировать нельзя — результат упёрся в рекорд-лимит. Идеальный забег!' : '');
     // вывод двумя строками: место и коротко почему (подробности — в примечании ниже)
     $('fPos').textContent = g.finalPos + ' место из ' + g.total;
-    const run = countRun(), st = D.STAGES[g.level - 1];
+    const run = countRun(), st = D.stageOf(g.level), moonRun = g.level === MOON; finishPrize(run);
     $('fWhy').textContent = g.finalPos === 1 ? 'победа!' : run.pass ? 'есть тройка!' : g.finalPos <= 10 ? 'тройка рядом' : 'нужна тройка';
     // что дальше: название следующего забега — крупно, шрифтом заголовков
     $('fNext').className = 'fin-next' + (run.pass ? ' ok' : '');
-    $('fNextLbl').textContent = !run.next ? (run.pass ? 'Пройдены все пять забегов' : 'Забег 5 из 5') : run.pass ? (run.fresh ? 'Открыт забег ' : 'Дальше забег ') + (g.level + 1) + ' из ' + D.LEVEL_MAX : 'Чтобы открыть следующий, приди в тройке';
+    $('fNextLbl').textContent = run.moon ? 'Об этом забеге нигде не написано' : moonRun ? 'Секретный забег' : !run.next ? (run.pass ? 'Пройдены все пять забегов' : 'Забег 5 из 5') : run.pass ? (run.fresh ? 'Открыт забег ' : 'Дальше забег ') + (g.level + 1) + ' из ' + D.LEVEL_MAX : 'Чтобы открыть следующий, приди в тройке';
     $('fNextName').textContent = run.next && run.pass ? run.next.name : st.name;
-    $('fNextSub').textContent = run.next && run.pass ? 'Трасса: ' + trackName(g.level + 1) + '. ' + run.next.sub[0].toUpperCase() + run.next.sub.slice(1) : run.pass ? 'Трасса: ' + D.R.name : 'Забег ' + g.level + ' из ' + D.LEVEL_MAX + ', трасса ' + D.R.name;
-    $('fNextImg').src = trackImg(run.next && run.pass ? g.level + 1 : g.level);
-    $('fPts').textContent = trial ? 'Пробный забег: очки не идут' : '+' + pts(run.got) + '. За неделю: ' + run.sum;
-    $('btnAgainText').textContent = run.next && run.pass ? 'Следующий забег' : 'Бежать снова';
+    $('fNextSub').textContent = run.next && run.pass ? 'Трасса: ' + trackName(g.level + 1) + '. ' + run.next.sub[0].toUpperCase() + run.next.sub.slice(1) : run.pass || moonRun ? 'Трасса: ' + D.R.name : 'Забег ' + g.level + ' из ' + D.LEVEL_MAX + ', трасса ' + D.R.name;
+    $('fNextImg').src = trackImg(run.next && run.pass ? g.level + 1 : g.level); $('fNext').classList.toggle('moon', run.moon || moonRun);
+    $('fPts').textContent = trial ? 'Пробный забег: очки не идут' : moonRun ? 'Луна вне зачёта: очков тут не дают' : '+' + pts(run.got) + '. За неделю: ' + run.sum;
+    $('btnAgainText').textContent = run.moon ? 'Бежать по Луне' : run.next && run.pass ? 'Следующий забег' : 'Бежать снова';
     // тройка лидеров и строка игрока со временем (время — только у игрока)
     const pd = D.podium(g), esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-    const row = (e) => e.me ? '<li class="me"><i>' + e.pos + '</i><span>Ты</span><b>' + fmt(pd.me.time) + '</b></li>'
+    const row = (e) => e.me ? '<li class="me"><i>' + e.pos + '</i><span>Ты' + (bag().on.title ? '<small>' + h(D.prize(bag().on.title).name) + '</small>' : '') + '</span><b>' + fmt(pd.me.time) + '</b></li>'
       : '<li class="p' + e.pos + (e.star ? ' star' : '') + '"><i>' + e.pos + '</i><span>' + (e.star ? '<em>★</em>' : '') + esc(e.name) + '</span></li>';
     $('fPodium').innerHTML = pd.top.map(row).join('') + (pd.me.pos > 3 ? (pd.me.pos > 4 ? '<li class="gap" aria-hidden="true">···</li>' : '') + row({ me: true, pos: pd.me.pos }) : '');
     $('fOvt').textContent = g.overtakes;
@@ -548,7 +593,12 @@
           g.speed *= Math.pow(0.25, dt); g.pz += g.speed * dt; g.phase += dt * 6;
           A.updateMusic(0); A.updateCrowd(1); A.roar(1); A.updatePack(0); stepSound(false);
           R.render(g, dt, { musicLevel: 0 });
-          if (finishDelay > 1.4) { updateHUD(true); showFinish(); }
+          if (finishDelay > 1.4) { updateHUD(true); if (duckTime()) startCut(); else showFinish(); }
+        } else if (state === 'cut') {
+          cutT += dt; const cue = D.DUCK_CUES[cutCue];
+          if (cue && cutT >= cue[0]) { cutCue++; if (cue[1]) A.play(cue[1]); if (cue[2]) D.Msg.big(cue[2], cue[3]); }
+          A.updateMusic(0); A.roar(cutT < 8 ? 1 : 0);
+          if (cutT >= D.Duck.END) endCut(); else R.render(g, dt, { musicLevel: 0, cut: cutT });
         } else if (state === 'done') {
           // экран финиша: сцену не перерисовываем
         }
@@ -559,6 +609,15 @@
     }
     requestAnimationFrame(frame);
   }
+
+  /* Первое место в Бостоне: за победителем приезжает «Утка-1» и увозит на Луну (duck3d.js). Тап — пропустить.
+     Кадры ведёт R.render по cutT; подписи и звуки — здесь: [секунда, звук, заголовок, строка] */
+  D.DUCK_CUES = [[0.3, null, 'А ЭТО ЗА ТОБОЙ', 'чемпионов тут возят на утках'], [2.35, 'quack'], [2.6, 'jump'], [3.5, 'clap'], [3.7, 'boost', 'ПРИСТЕГНИСЬ', 'хотя пристёгиваться нечем'], [4.45, 'quack'], [5.0, 'launch', 'ПОЕХАЛИ', 'утка-1 набирает высоту'], [8.6, null, 'ДАЛЬШЕ БОСТОНА', 'бегают не все'], [9.1, 'quack'], [10.8, 'boost']];
+  let cutT = 0, cutCue = 0;
+  const duckTime = () => g.level === D.LEVEL_MAX && g.finalPos === 1 && D.R.id === 'boston' && D.Duck && R.cutEnd && !reduced();
+  function startCut() { state = 'cut'; cutT = 0; cutCue = 0; dropRun(); D.Msg.clear(); document.body.classList.add('cut'); }
+  function endCut() { R.cutEnd(); document.body.classList.remove('cut'); showFinish(); }
+  G.addEventListener('pointerdown', () => { if (state === 'cut' && cutT > 1.5) endCut(); });
 
   function fatal(msg) {
     $('fatalMsg').textContent = msg;
@@ -648,7 +707,7 @@
     if (soundPref() && A.supported()) A.setEnabled(true); // зазвучит с первого касания (или сразу, если приложение разрешает)
     soundUI();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => R.refreshShirt()).catch(() => {});
-    showStages();
+    showStages(); showPrizes(); dress();
     resumeRun();
     last = performance.now();
     requestAnimationFrame(frame);
