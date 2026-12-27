@@ -22,7 +22,8 @@ for (let seed = 1; seed <= 40; seed++) {
     const it = items.find((o) => o.type !== 'highfive');
     if (it) {
       ok(it.lane !== prevItemLane, `seed ${seed} row ${i}: ништяки вдоль одной полосы`);
-      ok(!row.block[it.lane], `seed ${seed} row ${i}: ништяк в полосе с препятствием`);
+      ok(!row.block[it.lane] || (it.high && row.objs.some((o) => o.kind === 'obs' && o.lane === it.lane && o.type === 'fanbarrier')), `seed ${seed} row ${i}: ништяк в полосе с препятствием`);
+      ok(!it.high || it.type === 'boost', 'на высоте висят только шоты');
       prevItemLane = it.lane;
     }
   }
@@ -212,7 +213,6 @@ const cadOf = (g) => D.speedFactors(g).cad;
   runE(5);
   ok(g.food === 0 && cadOf(g) === 170 && g.cad === 200, 'еда кончилась через 30 с — всего −30, выбранный каденс цел');
   g.cad = D.CAD.min; ok(cadOf(g) === 130, 'от минимальных 160 пустые запасы снимают до 130');
-  D.act(g, 'cadDown'); ok(g.cad === 160, 'ниже 160 руками не опустить');
   g.plan.objs.push(mk('gel', g.pz + 14, 1, { variant: 'gu' }));
   until(g, (gg) => gg.gel > 0, 3);
   ok(g.gel > 19.9 && cadOf(g) === 140, 'гель пополнен — каденс сразу +10');
@@ -221,17 +221,17 @@ const cadOf = (g) => D.speedFactors(g).cad;
   // переход на шаг: кончился гель или питьё — через 1,5 с шаг, пока не подобран недостающий запас
   {
     const W = D.WALK;
-    let w = rigged([]); w.cad = 180; w.drink = 99; w.food = 99; // в этой проверке кончается только гель
+    let w = rigged([]); w.cad = 200; w.drink = 99; w.food = 99; // в этой проверке кончается только гель
     const evs = [];
     const runW = (sec) => run(w, sec, (q) => { for (const e of q.events) evs.push(e.kind); q.events.length = 0; });
-    runW(19.9); ok(!w.walking && cadOf(w) === 180, 'пока гель есть — бег');
+    runW(19.9); ok(!w.walking && cadOf(w) === 200, 'пока гель есть — бег');
     runW(0.2 + W.grace * 0.5); ok(w.gel === 0 && !w.walking, 'гель кончился — пару секунд ещё бежит');
     runW(W.grace); ok(w.walking && cadOf(w) === W.cad && evs.includes('walk'), 'нет геля — переход на шаг');
     runW(3); ok(Math.abs(w.speed - W.speed) < 0.6, 'на шаге скорость шага (' + w.speed.toFixed(1) + ')');
     ok(w.walkFrac === 1, 'анимация шага включилась полностью');
-    D.act(w, 'cadUp'); ok(cadOf(w) === W.cad, 'на шаге каденс кнопками не поднять');
-    w.plan.objs.push(mk('boost', w.pz + 4, 1, { variant: 'caffeine' })); runW(1.5);
-    ok(w.walking && cadOf(w) === W.cad, 'бустер на шаге не спасает — нужен гель');
+    w.pocket = []; w.plan.objs.push(mk('boost', w.pz + 4, 1, { variant: 'caffeine' })); runW(1.5);
+    ok(w.walking && cadOf(w) === W.cad && w.pocket.join() === 'caffeine', 'шот подобран в карман, а шаг продолжается: каденс сам без геля не растёт');
+    { const z = rigged([]); z.gel = 0; z.drink = 9; run(z, W.grace + 0.5); D.act(z, 'shot'); ok(!z.walking && z.gel === D.SHOT.supply && cadOf(z) === 210, 'выпитый шот с шага поднимает на бег и даёт дотянуть'); run(z, D.SHOT.supply + W.grace + 0.3); ok(z.walking, 'но без геля потом снова шаг'); }
     w.plan.objs.push(mk('gel', w.pz + 4, 1, { variant: 'gu' })); runW(1.5);
     ok(!w.walking && evs.includes('run') && cadOf(w) > W.cad, 'подобрал гель — снова бегом');
     runW(2); ok(w.walkFrac === 0 && w.speed > W.speed * 1.5, 'разогнался обратно на бег');
@@ -244,28 +244,27 @@ const cadOf = (g) => D.speedFactors(g).cad;
     w.plan.objs.push(mk('drink', w.pz + 3, 1, { variant: 'water' })); run(w, 1.5);
     ok(!w.walking, 'взял и питьё — бегом');
     // еда на шаг не переводит — только каденс −10
-    w = rigged([]); w.food = 0; w.cad = 180; run(w, 3);
-    ok(!w.walking && cadOf(w) === 170, 'без еды — бег с каденсом −10, не шаг');
+    w = rigged([]); w.food = 0; w.cad = 200; run(w, 3);
+    ok(!w.walking && cadOf(w) === 190, 'без еды — бег с каденсом −10, не шаг');
     // успел подобрать в запасе времени — шага нет
     w = rigged([]); w.gel = 0.2; run(w, 0.5);
     w.plan.objs.push(mk('gel', w.pz + 5, 1, { variant: 'sis' })); run(w, 1.2);
     ok(!w.walking && w.stats.walks === 0, 'успел взять гель за 1,5 с — без шага');
   }
   // скорость растёт с каденсом
-  const v = (c) => { const gg = rigged([]); gg.cad = c; gg.speed = 0; run(gg, 3); return gg.speed; };
+  const v = (c) => D.speedFactors(Object.assign(rigged([]), { cad: c })).cadF;
   ok(v(200) > v(180) * 1.12 && v(180) > v(160) * 1.12, 'выше каденс — быстрее бег');
 
-  // столкновения: любое препятствие сбивает выбранный каденс до 120 — сам он не возвращается, поднимать кнопкой «+»
-  g = rigged([mk('puddle', 12, 1)]); g.cad = 200; until(g, (gg) => gg.knock, 4);
-  ok(g.cad === 120 && cadOf(g) === 120 && g.penalty === 5, 'лужа: каденс сбит с 200 до 120 и +5 с');
-  run(g, 6); ok(g.cad === 120 && cadOf(g) === 120 && g.knock, 'сам каденс после столкновения не возвращается');
-  D.act(g, 'cadDown'); ok(g.cad === 120, '«−» сбитый каденс не трогает');
-  D.act(g, 'cadUp'); ok(g.cad === 124 && g.knock, '«+» поднимает сбитый каденс по шагу');
-  for (let i = 0; i < 9; i++) D.act(g, 'cadUp'); ok(g.cad === 160 && !g.knock, 'десять нажатий «+» — снова 160');
-  for (let i = 0; i < 12; i++) D.act(g, 'cadUp'); ok(g.cad === 200, 'и дальше до 200');
+  const jumpRun = (gg, z) => { let jumped = false; run(gg, 4, (q) => { if (!jumped && z - q.pz < q.speed * 0.3 + 0.3) { D.act(q, 'jump'); jumped = true; } }); };
+  // каденс растёт сам: со старта до 200, после столкновения — со 120 за пять секунд; без геля или питья не растёт
+  g = rigged([]); run(g, 2.6); ok(g.cad === 200 && !g.knock, 'со старта каденс сам дорастает до 200');
+  g = rigged([mk('puddle', 12, 1)]); g.cad = 200; g.pocket = []; until(g, (gg) => gg.knock, 4);
+  ok(Math.abs(g.cad - 120) < 1 && g.penalty === 5, 'лужа: каденс сбит с 200 до 120 и +5 с');
+  run(g, 2.5); ok(g.knock && Math.abs(g.cad - 160) < 1.5, 'через 2,5 с — на полпути'); run(g, 2.6); ok(!g.knock && g.cad === 200, 'через 5 с — снова 200');
+  for (const k of ['gel', 'drink']) { g = rigged([]); g.cad = 120; g.knock = true; g[k] = 0; run(g, 1.2); ok(g.cad === 120 && g.knock, 'нет запаса «' + D.SUPPLY_NAME[k] + '» — каденс не растёт'); }
   for (const t of ['fanbarrier', 'volunteer']) {
     g = rigged([mk(t, 12, 1)]); g.cad = 180; until(g, (gg) => gg.knock, 4);
-    ok(g.cad === 120 && cadOf(g) === 120 && g.stats.hits[t] === 1, t + ': каденс сбит до 120');
+    ok(Math.abs(g.cad - 120) < 1 && g.stats.hits[t] === 1, t + ': каденс сбит до 120');
   }
   g = rigged([mk('photographer', 40, 1, { target: 1, x: 3.3 })]); run(g, 5);
   ok(g.stats.hits.photographer === 1 && g.flashT >= 0, 'фотограф выходит в полосу');
@@ -330,7 +329,7 @@ const cadOf = (g) => D.speedFactors(g).cad;
   }
   // мир ускоряется к финишу, а время забега от этого не меняется
   {
-    const q = rigged([]); q.cad = 200; let v1 = 0, v2 = 0;
+    const q = rigged([]); q.cad = 200; q.pocket = []; let v1 = 0, v2 = 0;
     while (!q.finished && q.t < 300) { q.gel = q.drink = q.food = 30; D.update(q, 1 / 60); q.events.length = 0; if (q.t < 6) v1 = q.speed; else v2 = q.speed; }
     ok(v2 > v1 * 1.6, `к Кремлю всё летит заметно быстрее (${v1.toFixed(0)} → ${v2.toFixed(0)})`);
     ok(Math.abs(q.finishT - 133) < 2, `чистые 200 без бустеров — те же ~2:13 (${q.finishT.toFixed(1)})`);
@@ -370,7 +369,6 @@ const cadOf = (g) => D.speedFactors(g).cad;
     const p0 = q.penalty; D.act(q, 'right'); run(q, 2); ok(q.penalty <= p0 + D.LANE_CUT.pen && q.cutT === 0, 'вернулся на трассу — штраф не идёт');
   }
   // прыжки
-  const jumpRun = (gg, z) => { let jumped = false; run(gg, 4, (q) => { if (!jumped && z - q.pz < q.speed * 0.3 + 0.3) { D.act(q, 'jump'); jumped = true; } }); };
   // широкая лужа: закрывает две полосы, третья свободна, прыжком берётся
   for (const lane of [0, 1, 2]) for (const jump of [false, true]) {
     const q = rigged([mk('puddle', 30, 0, { wide: true, x: (LANES[0] + LANES[1]) / 2 })]); q.lane = lane; q.px = LANES[lane];
@@ -390,21 +388,33 @@ const cadOf = (g) => D.speedFactors(g).cad;
   ok(g.stats.hits.puddle === 2, 'лужа в следующем ряду засчитывается и сразу после столкновения');
   // пейсер
   g = rigged([mk('pacer', 20, 1), mk('volunteer', 60, 1)]); run(g, 7);
-  ok(g.stats.shield === 1 && !g.stats.hits.volunteer && g.penalty === 0 && !g.knock && g.cad === D.CAD.start, 'пейсер поглощает столкновение');
+  ok(g.stats.shield === 1 && !g.stats.hits.volunteer && g.penalty === 0 && !g.knock && g.cad === D.CAD.max, 'пейсер поглощает столкновение');
   g = rigged([mk('pacer', 20, 1), mk('volunteer', 220, 1)]); run(g, 22);
   ok(g.stats.hits.volunteer === 1, 'защита пейсера заканчивается через 8 сек');
-  // бустеры: 5 с на каденсе 210
+  // шоты: ложатся в карман (влезает два), пьются когда надо — 5 с на каденсе 210
   for (const id of ['caffeine', 'magnesium', 'puer']) {
-    g = rigged([mk('boost', 15, 1, { variant: id })]); until(g, (gg) => gg.boostT > 0, 4);
-    ok(cadOf(g) === 210 && g.boostKind === id && Math.abs(g.boostT - 5) < 0.05, id + ': 5 с на каденсе 210');
+    g = rigged([mk('boost', 15, 1, { variant: id })]); g.pocket = []; until(g, (gg) => gg.stats.items.boost, 4);
+    ok(g.pocket.join() === id && g.boostT === 0, id + ': лёг в карман и сам не сработал');
+    g.cad = 160; D.act(g, 'shot');
+    ok(!g.pocket.length && cadOf(g) === 210 && g.cad === 200 && g.boostKind === id && g.boostT === 5 && g.stats.shots === 1, id + ': выпил — сразу 200 и 5 с на 210');
     run(g, 4.9); ok(cadOf(g) === 210, id + ': держится почти 5 с');
-    run(g, 0.2); ok(g.boostT === 0 && cadOf(g) === D.CAD.start, id + ': через 5 с — прежний каденс');
+    run(g, 0.2); ok(g.boostT === 0 && cadOf(g) === 200, id + ': потом — 200');
   }
-  g = rigged([mk('boost', 15, 1, { variant: 'puer' }), mk('puddle', 40, 1)]); until(g, (gg) => gg.knock, 5);
-  ok(g.boostT === 0 && cadOf(g) === D.CAD.hit, 'столкновение прерывает бустер и сбивает каденс до 120');
-  g = rigged([mk('fanbarrier', 15, 1), mk('boost', 18, 0, { variant: 'magnesium' })]);
-  until(g, (gg) => gg.knock, 4); D.act(g, 'left'); until(g, (gg) => gg.boostT > 0, 3);
-  ok(g.boostT > 0 && !g.knock && g.cad === D.CAD.min && cadOf(g) === 210, 'бустер поднимает сбитый каденс до 160');
+  ok(D.newGame([], 1).pocket.length === 1, 'один шот с собой на старте');
+  g = rigged([mk('boost', 15, 1, { variant: 'puer' }), mk('boost', 29, 1, { variant: 'magnesium' })]); until(g, (gg) => gg.stats.items.boost === 2, 6);
+  ok(g.pocket.join() === 'caffeine,puer' && g.bonus === 2 * D.ITEMS.boost.bonus, 'в карман влезает два: третий даёт только секунды');
+  g = rigged([]); g.pocket = []; D.act(g, 'shot'); ok(g.boostT === 0 && g.stats.shots === 0 && g.events.some((e) => e.kind === 'shotNo'), 'карман пуст — ничего не происходит');
+  // шот над барьером берётся только в прыжке
+  g = rigged([mk('fanbarrier', 30, 1), mk('boost', 30, 1, { variant: 'puer', high: true })]); g.pocket = []; jumpRun(g, 30); ok(g.pocket.length === 1 && !g.stats.hits.fanbarrier, 'шот над барьером: перепрыгнул — взял');
+  g = rigged([mk('boost', 30, 1, { variant: 'puer', high: true })]); g.pocket = []; run(g, 4); ok(!g.pocket.length, 'без прыжка шот над барьером не достать');
+  // одна ошибка за забег стирается шотом, если выпить его за 3 секунды
+  g = rigged([mk('puddle', 15, 1)]); until(g, (gg) => gg.knock, 4); ok(g.oopsT > 2.9 && !D.isClean(g), 'после первого удара есть 3 секунды');
+  run(g, 2); D.act(g, 'shot'); ok(D.isClean(g) && g.penalty === 0 && g.forgiven === 'puddle', 'выпил вовремя — забег снова чистый');
+  g.plan.objs.push(mk('puddle', g.pz + 14, 1)); g.pocket = ['puer']; until(g, (gg) => gg.knock, 4); ok(g.oopsT === 0, 'вторая ошибка не прощается'); D.act(g, 'shot'); ok(!D.isClean(g) && cadOf(g) === 210, 'но каденс шот вернёт');
+  g = rigged([mk('puddle', 15, 1)]); until(g, (gg) => gg.knock, 4); run(g, 3.1); D.act(g, 'shot'); ok(!D.isClean(g), 'опоздал — ошибка остаётся');
+  g = rigged([mk('puddle', 15, 1)]); g.pocket = []; until(g, (gg) => gg.knock, 4); ok(g.oopsT === 0, 'без шота в кармане прощать нечем');
+  g = rigged([mk('puddle', 40, 1)]); D.act(g, 'shot'); until(g, (gg) => gg.knock, 5); ok(g.boostT === 0, 'столкновение прерывает шот');
+  { const q = D.newGame(D.clubParticipants(), 5); q.pocket = ['puer', 'magnesium']; q.forgiven = 'dog'; const w = D.loadGame(D.clubParticipants(), JSON.parse(JSON.stringify(D.saveGame(q)))); ok(w.pocket.join() === 'puer,magnesium' && w.forgiven === 'dog', 'карман и стёртая ошибка переживают обрыв забега'); }
   // каждый ништяк и бонус
   for (const t of Object.keys(D.ITEMS)) {
     const variant = D.ITEMS[t].variants ? D.ITEMS[t].variants[0].id : undefined;
@@ -448,7 +458,7 @@ function bot(g, mode) {
   for (const rv of g.rivals) { const dz = rv.z - g.pz; if (dz > 0 && dz < (perfect ? 14 : 6) && rv.v < g.speed) { for (let l = 0; l < 3; l++) if (Math.abs(LANES[l] - rv.x) < 0.75) runnerBlock[l] = true; } }
   // ништяк тем ценнее, чем меньше запас; средний бот берёт только когда почти пусто
   const need = (k) => { const left = g[k] / D.SUPPLY[k]; return left < (perfect ? 0.55 : 0.3) ? 40 * (1 - left) : 0; };
-  const val = { gel: need('gel'), drink: need('drink'), food: need('food'), boost: perfect ? 30 : 12, pacer: perfect ? 14 : 4, highfive: 6 };
+  const val = { gel: need('gel'), drink: need('drink'), food: need('food'), boost: g.pocket.length < D.SHOT.pocket ? (perfect ? 45 : 20) : 0, pacer: perfect ? 14 : 4, highfive: 6 };
   let best = g.lane, bestScore = -1e9;
   for (let l = 0; l < 3; l++) {
     let s = -Math.abs(l - g.lane) * 2 - (runnerBlock[l] ? 30 : 0);
@@ -468,8 +478,8 @@ function bot(g, mode) {
     const d = o.z - g.pz, lead = g.speed * 0.3;
     if (d < lead + 0.6 && d > lead - 1.5) D.act(g, 'jump');
   }
-  const target = perfect ? D.CAD.max : 184;
-  if (g.cad < target) D.act(g, 'cadUp'); else if (g.cad > target) D.act(g, 'cadDown');
+  // шот: стереть ошибку, вытащить с шага, не держать полный карман, допить к финишу
+  if (g.pocket.length && g.boostT <= 0 && (g.oopsT > 0 || g.walking || g.knock || (perfect && (g.pocket.length === D.SHOT.pocket || D.zToKm(g.pz) > 37)))) D.act(g, 'shot');
 }
 for (const mode of ['perfect', 'smart', 'passive']) {
   const res = [];
@@ -641,7 +651,7 @@ for (let s = 9; s <= 40; s++) {
   const P = D.clubParticipants();
   for (const at of [5, 40, 90, 130]) {
     const a = D.newGame(P, 777 + at);
-    const drive = (g) => { if (Math.floor(g.t * 60) % 45 === 0) D.act(g, ['left', 'right', 'jump', 'cadUp'][Math.floor(g.t * 60 / 45) % 4]); D.update(g, 1 / 60); g.events.length = 0; };
+    const drive = (g) => { if (Math.floor(g.t * 60) % 45 === 0) D.act(g, ['left', 'right', 'jump', 'shot'][Math.floor(g.t * 60 / 45) % 4]); D.update(g, 1 / 60); g.events.length = 0; };
     while (a.t < at) drive(a);
     a.invulnT = 0;
     const b = D.loadGame(P, JSON.parse(JSON.stringify(D.saveGame(a))));

@@ -1035,7 +1035,7 @@
         case 'rave': at(4.4); raveSmall(ctx, time); ctx.restore(); break;
         case 'stage': at(o.x - 1.4); raveSmall(ctx, time); ctx.restore(); break;
         case 'arch': at(0); arch(ctx, o.text, o.kind, time, g.rivalLane ? D.RIVAL_LANE.left - 0.45 : null); ctx.restore(); break;
-        case 'item': at(o.x); itemSprite(ctx, o.type, time, o.z, o.variant); ctx.restore(); break;
+        case 'item': at(o.x); if (o.high) ctx.translate(0, -0.75); itemSprite(ctx, o.type, time, o.z, o.variant); ctx.restore(); break;
         case 'hf': {
           at(o.x); shadow(ctx, 0.3);
           personFront(ctx, { skin: '#f1c9a5', hair: '#5a3a22', shirt: PINK, shorts: '#1e1e28', shoes: '#fff', cap: LIME }, 'stand', time, o.z);

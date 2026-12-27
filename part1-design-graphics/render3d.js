@@ -309,7 +309,7 @@
   function buildFx() {
     fx.shield = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: '#8b5cff', transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
     fx.shield.scale.set(0.7, 1.1, 0.7); scene.add(fx.shield);
-    fx.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: D.Tex.radial('rgba(255,255,255,0.7)', 'rgba(255,255,255,0)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    fx.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: D.Tex.radial('rgba(255,255,255,0.7)', 'rgba(255,255,255,0)'), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending }));
     fx.aura.scale.set(2.4, 2.8, 1); scene.add(fx.aura);
     fx.rings = [];
     for (let i = 0; i < 3; i++) {
@@ -453,6 +453,9 @@
     if (fx.shield.visible) { fx.shield.position.set(g.px, g.y + 0.95, Z(g.pz)); fx.shield.material.opacity = g.pacerT < 2 ? 0.08 + 0.08 * Math.abs(Math.sin(time * 8)) : 0.16; }
     fx.aura.visible = !!bk;
     if (fx.aura.visible) { fx.aura.position.set(g.px, g.y + 1.0, Z(g.pz) + 0.3); fx.aura.material.color.set(BOOST_COL[bk]); }
+    // выпил шот: вспышка под ногами и цветной хвост, пока держится
+    if (g.shotT > 0.5 && !an.shot) { bits.burst(g.px, 0.6, Z(g.pz), -g.speed * 0.2, [BOOST_COL[g.boostKind] || '#ff9b2e', '#ffffff', '#ffe14a']); if (!reduced) an.shake = 0.5; } an.shot = g.shotT > 0.5;
+    if (bk && !reduced) bits.one(g.px + (Math.random() - 0.5) * 0.5, g.y + 0.15 + Math.random() * 0.9, Z(g.pz) + 0.25, (Math.random() - 0.5) * 0.8, 0.8 + Math.random(), 3 + Math.random() * 3, 0.06 + Math.random() * 0.07, 0.34, Math.random() < 0.4 ? '#ffe14a' : BOOST_COL[bk], -2);
     fx.rings.forEach((r, i) => {
       r.visible = bk === 'magnesium';
       if (!r.visible) return;
@@ -542,7 +545,8 @@
         const it = take('item_' + o.type + (o.variant || ''), () => makeItem(o.type, o.variant));
         it.position.set(o.x, 0, Z(o.z));
         const m = it.userData.model;
-        if (m) { m.position.y = 0.95 + (reduced ? 0 : Math.sin(time * 3 + o.z) * 0.09); m.scale.setScalar(1.38); m.rotation.y = reduced ? 0.4 : time * 1.6 + o.z; }
+        it.userData.ring.visible = !o.high; // шот над барьером висит на высоте прыжка
+        if (m) { m.position.y = (o.high ? 1.72 : 0.95) + (reduced ? 0 : Math.sin(time * 3 + o.z) * 0.09); m.scale.setScalar(1.38); m.rotation.y = reduced ? 0.4 : time * 1.6 + o.z; }
         it.userData.ring.material.opacity = 0.4 + 0.3 * Math.sin(time * 4 + o.z);
       } else {
         if (o.hit && !o._k) { o._k = { t: 0, s: g.px > o.x ? -1 : 1 }; if (o.z > g.pz - 2) { if (o.type === 'puddle') bits.splash(o.wide ? g.px : o.x, Z(o.z), -g.speed * 0.3); else bits.crash(o.x, 0.7, Z(o.z), -g.speed * 0.4); } }

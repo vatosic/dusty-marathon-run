@@ -69,25 +69,25 @@ body.playing #hud { display: flex; }
 .warn.show { display: block; }
 
 /* ---------- управление ---------- */
-/* внизу — только каденс: полосы — свайпом, прыжок — тапом по полю (решение заказчика, 09.12.2026). «+» — главная кнопка */
+/* внизу — одна кнопка: шот из кармана. Полосы — свайпом, прыжок — тапом, свайп вниз — тот же шот (заказчик, 27.12.2026) */
 #controls { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 10px calc(env(safe-area-inset-bottom, 0px) + 12px); display: none; justify-content: center; z-index: 6; pointer-events: none; }
 body.playing #controls { display: flex; }
-.cadgrp { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px; background: rgba(30,11,46,0.78);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); pointer-events: auto; touch-action: manipulation; }
-.ctl { border: 0; border-radius: 50%; color: #fff; display: grid; place-items: center; flex: none; }
-.ctl svg { width: 26px; height: 26px; }
-.cad-minus { width: 52px; height: 52px; background: rgba(255,255,255,0.14); }
-.cad-plus { width: 68px; height: 68px; background: var(--lime); color: var(--ink); box-shadow: 0 0 22px rgba(200,255,26,0.4); }
-.cad-plus svg { width: 32px; height: 32px; }
-.ctl:active, .ctl.on { transform: scale(0.9); }
-.cad-minus:active, .cad-minus.on { background: rgba(255,46,147,0.75); }
-.cad-plus:active, .cad-plus.on { background: #fff; }
-.ctl.lim { opacity: 0.38; }
-/* каденс сбит столкновением: «+» пульсирует, пока игрок не разгонится */
-.cad-plus.need { box-shadow: 0 0 0 5px #fff, 0 0 0 9px var(--pink); } /* без анимации: в забеге страница не анимирует ничего */
-.cadgrp span { min-width: 64px; font-size: 11px; text-align: center; line-height: 1.1; color: var(--muted); }
-.cadgrp span b { display: block; font-family: var(--display); font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; color: #fff; }
-.cadgrp span b.low { color: #ff8fc4; } /* фактический каденс сейчас ниже выбранного — не хватает запасов, шаг или столкновение */
+.shot { position: relative; width: 92px; height: 92px; padding: 0; border: 0; border-radius: 50%; color: #fff; pointer-events: auto; touch-action: manipulation; background: rgba(30,11,46,0.72); box-shadow: inset 0 0 0 2px rgba(255,255,255,0.22); }
+.shot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shot .glass { fill: rgba(255,255,255,0.16); stroke: rgba(255,255,255,0.5); stroke-width: 3; }
+.shot .juice, .shot .bolt { display: none; }
+.shot b { position: absolute; left: 0; right: 0; bottom: 17px; font-family: var(--display); font-weight: 800; font-size: 13px; line-height: 1; text-align: center; color: rgba(255,255,255,0.6); }
+.shot i { display: none; position: absolute; right: -2px; top: -2px; min-width: 28px; height: 28px; border-radius: 14px; background: #fff; color: var(--ink); font-style: normal; font-weight: 900; font-size: 15px; line-height: 28px; text-align: center; }
+.shot.two i { display: block; }
+.shot.caffeine { --c: #ff2e93; --d: #a80f5c; } .shot.magnesium { --c: #2fd46f; --d: #0c7d3b; } .shot.puer { --c: #ff8a1f; --d: #b34700; }
+.shot.has { background: radial-gradient(circle at 50% 35%, var(--c) 0%, var(--c) 45%, var(--d) 100%); box-shadow: inset 0 0 0 3px rgba(255,255,255,0.85), 0 0 24px 2px var(--c); }
+.shot.has b { color: #fff; }
+.shot.has .glass { fill: rgba(255,255,255,0.92); stroke: #fff; }
+.shot.has .juice { display: block; fill: var(--d); } .shot.has .bolt { display: block; fill: #ffe14a; }
+/* без CSS-анимаций: «дыхание» включает main.js классом beat, когда шот правда нужен */
+.shot.beat { transform: scale(1.14); box-shadow: inset 0 0 0 4px #fff, 0 0 36px 12px var(--c); }
+.shot.on { transform: scale(0.92); }
+.shot .left { fill: none; stroke: #ffe14a; stroke-width: 8; }
 #keys { position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); left: 50%; transform: translateX(-50%); display: none; gap: 14px; font-size: 12.5px; color: rgba(255,255,255,0.92); text-shadow: 0 1px 3px rgba(0,0,0,0.7); z-index: 6; white-space: nowrap; }
 body.playing:not(.touch) #keys { display: flex; }
 #keys kbd { font-family: var(--text); font-weight: 700; padding: 1px 6px; border-radius: 6px; background: rgba(30,11,46,0.6); }
@@ -323,13 +323,13 @@ details.part[open] summary::after { content: " ▴"; }
 </div>
 
 <div id="controls">
-  <div class="cadgrp" role="group" aria-label="Каденс">
-    <button class="ctl cad-minus" id="cadMinus" data-act="cadDown" aria-label="Каденс ниже"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
-    <span>каденс<b id="cCad">160</b></span>
-    <button class="ctl cad-plus" id="cadPlus" data-act="cadUp" aria-label="Каденс выше"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-  </div>
+  <button class="shot" id="shotBtn" aria-label="Выпить шот: каденс сразу 200 и рывок">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="left" id="shotLeft" cx="50" cy="50" r="45" stroke-dasharray="0 283" transform="rotate(-90 50 50)"/>
+      <g transform="translate(11 3) scale(0.78)"><path class="glass" d="M41 15h18v8l6 7v32a6 6 0 0 1-6 6H41a6 6 0 0 1-6-6V30l6-7z"/><path class="juice" d="M38 37h24v24a4 4 0 0 1-4 4H42a4 4 0 0 1-4-4z"/><path class="bolt" d="M53 39l-10 13h6l-3 11 11-14h-6z"/></g></svg>
+    <b id="shotName">Кофеин</b><i>2</i>
+  </button>
 </div>
-<div id="keys"><span><kbd>←</kbd> <kbd>→</kbd> полосы</span><span><kbd>Пробел</kbd> прыжок</span><span><kbd>+</kbd> <kbd>−</kbd> каденс</span><span><kbd>P</kbd> пауза</span><span><kbd>M</kbd> звук</span></div>
+<div id="keys"><span><kbd>←</kbd> <kbd>→</kbd> полосы</span><span><kbd>Пробел</kbd> прыжок</span><span><kbd>↓</kbd> шот</span><span><kbd>P</kbd> пауза</span><span><kbd>M</kbd> звук</span></div>
 <div id="countdown"></div>
 
 <section class="screen show" id="start" aria-labelledby="gameTitle">
@@ -366,14 +366,14 @@ details.part[open] summary::after { content: " ▴"; }
         <dt>Прыжок</dt><dd>тап в любом месте экрана — через лужи, фан-барьеры и собак. Волонтёра, фотографа и самокатчика — только обежать</dd>
         <dt>Собаки и самокатчики</dt><dd>носятся через все три полосы туда и обратно. Смотри, куда бегут: уходи туда, откуда они уже ушли. С 12 км самокаты летят и навстречу. После 18 км волонтёр может шагнуть в соседнюю полосу</dd>
         <dt>Стена</dt><dd>с 30 до 36 км запасы тают в полтора раза быстрее — не пропускай еду и питьё</dd>
-        <dt>Каденс</dt><dd>от 160 до 200 кнопками + и − внизу экрана (можно держать): чем выше, тем быстрее. До 200 — только когда есть и гель, и питьё, и еда</dd>
+        <dt>Каденс</dt><dd>растёт сам до 200, пока есть гель и питьё. После столкновения падает до 120 и за пять секунд возвращается</dd>
         <dt>Запасы</dt><dd>гель действует 20 с, питьё 25 с, еда 30 с, за 5 с до конца — предупреждение. Кончился гель или питьё — переходишь на шаг, пока не подберёшь. Без еды — каденс −10</dd>
-        <dt>Бустеры</dt><dd>кофеин, магний, пуэр — 5 с на каденсе 210</dd>
-        <dt>Столкновения</dt><dd>любое препятствие — штраф по времени, и каденс падает до 120. Сам он не вернётся: разгоняйся кнопкой + (её можно держать). Бустер поднимает сбитый каденс до 160</dd>
+        <dt>Шоты</dt><dd>кофеин, магний, пуэр. Первый — уже в кармане, остальные висят над барьерами: хватай в прыжке. Влезает два. Выпить — кнопкой внизу или свайпом вниз: каденс сразу 200, пять секунд рывка и ещё немного сил, если кончается гель или вода</dd>
+        <dt>Столкновения</dt><dd>любое препятствие — штраф по времени, и каденс падает до 120. Один раз за забег ошибку можно стереть: успей выпить шот за три секунды после удара</dd>
         <dt>Время</dt><dd>секунда игры — минута марафона; быстрее 2:00:00 не пробежать</dd>
         <dt>Скорость</dt><dd>чем ближе к Кремлю, тем быстрее всё летит навстречу и тем чаще препятствия</dd>
         <dt>Уровни</dt><dd>занял первое место — открылся следующий уровень, всего десять. Там плотнее, быстрее, и звёзды прибавляют</dd>
-        <dt>Первое место</dt><dd>только за чистый забег: ни одного столкновения, ни разу не пустой запас. И ещё собрать ништяки с «дай пять» — без них звёзды быстрее</dd>
+        <dt>Первое место</dt><dd>только за чистый забег: ни одного нестёртого столкновения, ни разу не пустой запас. И ещё собрать ништяки с «дай пять» — без них звёзды быстрее</dd>
       </dl>
       <details class="part" id="crashLog"><summary>Журнал сбоев</summary><p id="crashText" style="white-space:pre-line;-webkit-user-select:text;user-select:text"></p></details>
       <button class="btn-sec sheet-close" type="button" data-close>Понятно</button>

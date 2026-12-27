@@ -238,11 +238,14 @@
     }
     meter('mHr', Math.round(g.hr), (g.hr - 60) / 1.4, g.hr > 180);
     // фактический каденс: с бустером, пустыми запасами и сбитым темпом
-    meter('mCad', g.cadEff, (g.cadEff - 120) / (D.CAD.boost - 120) * 100, g.cadEff < g.cad);
-    // у кнопок — выбранный каденс (сразу видно, что «+» сработал); фактический — в плашке сверху
-    setT('cCad', g.cad); setC('cCad', 'low', g.cadEff < g.cad);
-    setC('cadPlus', 'lim', g.cad >= D.CAD.max); setC('cadMinus', 'lim', g.cad <= D.CAD.min);
-    setC('cadPlus', 'need', !!g.knock); // каденс сбит столкновением — «+» зовёт нажать
+    meter('mCad', Math.round(g.cadEff), (g.cadEff - 120) / (D.CAD.boost - 120) * 100, g.cadEff < g.cad);
+    // кнопка шота: что в кармане и сколько; светится, а «дышит» — только когда шот правда нужен
+    const kind = g.pocket[0] || '', need = !!kind && (g.knock || g.walking || g.warn.gel || g.warn.drink || g.oopsT > 0);
+    for (const v of D.ITEMS.boost.variants) setC('shotBtn', v.id, kind === v.id);
+    setC('shotBtn', 'has', !!kind); setC('shotBtn', 'two', g.pocket.length > 1);
+    setC('shotBtn', 'beat', need && !reduced() && Math.floor(performance.now() / 300) % 2); // переключение класса, а не CSS-анимация
+    setT('shotName', kind ? D.ITEMS.boost.variants.find((v) => v.id === kind).name : 'пусто');
+    const left = (g.oopsT / D.SHOT.oops * 283).toFixed(0); if (!same('oops', left)) $('shotLeft').setAttribute('stroke-dasharray', left + ' 283');
     setT('hDistrict', D.DISTRICTS[g.district].name);
     const pr = (km / D.KM_TOTAL * 100).toFixed(1); if (!same('prog', pr)) $('hProg').style.width = pr + '%';
     for (const [id, k, what] of [['wGel', 'gel', 'гель'], ['wDrink', 'drink', 'питьё'], ['wFood', 'food', 'еда']]) {
@@ -255,7 +258,8 @@
     if (g.boostT > 0) chips += '<span class="chip c-caff">' + D.ITEMS.boost.variants.find((v) => v.id === g.boostKind).name + ' · ' + D.CAD.boost + ' · ' + Math.ceil(g.boostT) + ' с</span>';
     if (g.pacerT > 0) chips += '<span class="chip c-pacer">Пейсер ' + Math.ceil(g.pacerT) + ' с</span>';
     if (g.walking) chips += '<span class="chip c-walk">Идёшь шагом — нужен ' + D.WALK.supplies.filter((k) => g[k] <= 0).map((k) => D.SUPPLY_NAME[k]).join(' и ') + '</span>';
-    if (g.knock && !g.walking) chips += '<span class="chip c-slow">Каденс сбит до ' + g.cad + ' — жми «+»</span>';
+    if (g.oopsT > 0) chips += '<span class="chip c-walk">Пей шот: ' + Math.ceil(g.oopsT) + ' с — и ошибка сотрётся</span>';
+    else if (g.knock && !g.walking) chips += '<span class="chip c-slow">' + (g.gel > 0 && g.drink > 0 ? 'Разгоняешься: ' + Math.round(g.cad) : 'Каденс не растёт — нужен ' + D.WALK.supplies.filter((k) => g[k] <= 0).map((k) => D.SUPPLY_NAME[k]).join(' и ')) + '</span>';
     if (chips !== lastChips) { $('chips').innerHTML = chips; lastChips = chips; }
     const sh = (chips ? 1 : 0) + '' + g.warn.gel + g.warn.drink + g.warn.food;
     if (force === 1 || !same('hudH', sh)) D.Msg.top = Math.round($('hud').getBoundingClientRect().bottom) || 130; // под плашкой — место для сообщений
@@ -291,7 +295,7 @@
       switch (e.kind) {
         case 'item':
           toast(e.title, e.sub, 'good');
-          A.play(e.type === 'boost' ? 'boost' : e.type === 'highfive' ? 'clap' : e.type === 'pacer' ? 'bonus' : 'pickup');
+          A.play(e.type === 'boost' ? 'pocket' : e.type === 'highfive' ? 'clap' : e.type === 'pacer' ? 'bonus' : 'pickup');
           if (e.type === 'highfive') A.cheer(1);
           if (G.navigator && navigator.vibrate && !reduced()) try { navigator.vibrate(12); } catch (x) { /* нет вибрации */ }
           break;
@@ -301,6 +305,11 @@
           A.groan(crowdLevel(g));
           if (G.navigator && navigator.vibrate) try { navigator.vibrate(40); } catch (x) { /* нет вибрации */ }
           break;
+        case 'shot': case 'forgive':
+          toast(e.title, e.sub, 'good'); A.play('shot'); A.cheer(e.kind === 'forgive' ? 1 : 0.6); updateHUD();
+          if (G.navigator && navigator.vibrate && !reduced()) try { navigator.vibrate(30); } catch (x) { /* нет вибрации */ }
+          break;
+        case 'shotNo': toast(e.title, e.sub, 'info'); A.play('tick'); break;
         case 'cutWarn': toast(e.title, e.sub, 'bad'); A.play('tick'); break;
         case 'cut': toast(e.title, e.sub, 'bad'); A.play('hit'); break;
         case 'shield': toast(e.title, e.sub, 'good'); A.play('shield'); break;
@@ -363,12 +372,12 @@
     $('fOvt').textContent = g.overtakes;
     $('fBonus').textContent = '−' + fmtMS(g.bonus);
     $('fPen').textContent = '+' + fmtMS(g.penalty);
-    const names = { gel: 'гели', drink: 'питьё', food: 'еда', boost: 'бустеры', pacer: 'пейсер', highfive: '«дай пять»' };
+    const names = { gel: 'гели', drink: 'питьё', food: 'еда', boost: 'шоты', pacer: 'пейсер', highfive: '«дай пять»' };
     const hn = { puddle: 'лужи', fanbarrier: 'фан-барьеры', photographer: 'фотографы', dog: 'собаки', scooter: 'самокатчики', rider: 'встречные самокаты', truck: 'поливалка', volunteer: 'волонтёры', runner: 'бегуны' };
     const it = Object.keys(g.stats.items).map((k) => names[k] + ' ×' + g.stats.items[k]).join(', ');
     const ht = Object.keys(g.stats.hits).map((k) => hn[k] + ' ×' + g.stats.hits[k]).join(', ');
     $('fItems').textContent = 'Подобрано: ' + (it || 'ничего') + '.';
-    $('fHits').textContent = 'Столкновения: ' + (ht || 'ни одного') + (g.stats.shield ? '; пейсер защитил ×' + g.stats.shield : '') + '.';
+    $('fHits').textContent = 'Столкновения: ' + (ht || 'ни одного') + (g.forgiven ? ', одно стёрто шотом' : '') + (g.stats.shield ? '; пейсер защитил ×' + g.stats.shield : '') + '.';
     // сколько шли пешком (секунда игры = минута марафона)
     if (g.stats.walks) $('fHits').textContent += ' Шагом: ' + g.stats.walks + ' раз, ' + Math.round(g.stats.walkSec) + ' мин марафона — вовремя бери гель и питьё.';
     // звёзды — лидеры и входят в место; обойти их в итоге можно только чистым забегом
@@ -378,7 +387,7 @@
     if (g.stats.walks) slips.push('шаг ×' + g.stats.walks);
     if (g.stats.empties) slips.push('кончался запас ×' + g.stats.empties);
     const starNote = !nSt ? '' : g.clean
-      ? 'Ни одного замедления. Звёзд бега впереди тебя: ' + g.starsAhead + ' из ' + nSt + '. ' + (g.starsAhead ? 'Бежал чисто, но не добрал секунд: каденс 200, все бустеры, ништяки и «дай пять». ' : '')
+      ? 'Ни одного замедления. Звёзд бега впереди тебя: ' + g.starsAhead + ' из ' + nSt + '. ' + (g.starsAhead ? 'Бежал чисто, но не добрал секунд: пей все шоты, хватай ништяки и «дай пять». ' : '')
       : 'Замедления: ' + slips.join(', ') + '. Звёзды бега бегут без ошибок, поэтому все ' + nSt + ' выше — первое место только за чистый забег. ';
     $('fNote').textContent = up + starNote +
       (roster.mode === 'demo' ? 'Соперники — демонстрационный список вымышленных бегунов.' : roster.mode === 'club' ? 'Соперники — участники клуба «Пыльные Гантели».' : 'Соперники загружены из файла «' + roster.file + '».') +
@@ -392,7 +401,7 @@
   function act(a) {
     if (!g || paused || state !== 'run') return;
     D.act(g, a);
-    if (a === 'cadUp' || a === 'cadDown') updateHUD(); // кнопка отвечает сразу
+    if (a === 'shot') updateHUD(); // кнопка отвечает сразу
   }
   G.addEventListener('keydown', (e) => {
     const k = e.key, c = e.code;
@@ -401,24 +410,18 @@
     else if (k === 'ArrowLeft' || c === 'KeyA') act('left');
     else if (k === 'ArrowRight' || c === 'KeyD') act('right');
     else if (k === ' ' || k === 'ArrowUp' || c === 'KeyW') { if (state === 'run' || state === 'countdown') act('jump'); else handled = false; }
-    else if (k === '+' || k === '=' || c === 'NumpadAdd') act('cadUp');
-    else if (k === '-' || k === '_' || c === 'NumpadSubtract') act('cadDown');
+    else if (k === 'ArrowDown') act('shot');
     else if (k === 'p' || k === 'P' || c === 'KeyP' || k === 'Escape') { if (state === 'run' || state === 'countdown') setPause(!paused); else handled = false; }
     else if (c === 'KeyM') toggleSound();
     else handled = false;
     if (handled && (state === 'run' || state === 'countdown')) e.preventDefault();
   });
-  document.querySelectorAll('#controls [data-act]').forEach((b) => {
-    // нажатие — один шаг каденса; если держать — шаги идут подряд (со 120 до 200 — около двух секунд)
-    let hold = 0, rep = 0;
-    const stop = () => { clearTimeout(hold); clearInterval(rep); hold = rep = 0; b.classList.remove('on'); };
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); stop(); act(b.dataset.act); b.classList.add('on');
-      hold = setTimeout(() => { rep = setInterval(() => { if (state === 'run') act(b.dataset.act); else stop(); }, 90); }, 260);
-    });
+  {
+    const b = $('shotBtn'), stop = () => b.classList.remove('on');
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('on'); act('shot'); });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, stop);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
-  });
+  }
   // свайпы по игровому полю
   let ts = null;
   const cvs = $('game');
@@ -438,7 +441,7 @@
     const dx = t.clientX - ts.x, dy = t.clientY - ts.y, dur = performance.now() - ts.t; ts = null;
     // короткое касание в любом месте поля — прыжок; свайп — перестроение
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) { if (dur < 450) act('jump'); return; }
-    if (Math.abs(dx) > Math.abs(dy)) act(dx < 0 ? 'left' : 'right'); else if (dy < 0) act('jump');
+    if (Math.abs(dx) > Math.abs(dy)) act(dx < 0 ? 'left' : 'right'); else act(dy < 0 ? 'jump' : 'shot'); // вверх — прыжок, вниз — выпить шот: палец не надо уводить с дороги
   }, { passive: true });
   // мышь: клик по полю — прыжок
   cvs.addEventListener('mousedown', (e) => { if (e.button === 0) act('jump'); });
@@ -537,7 +540,7 @@
      если забег оборвался без финиша, паузы и кнопки «Меню», при следующем запуске показываем на заставке, что было в последнюю
      секунду. `?gfx=2d` в адресе — запуск без 3D (проверить, не в графике ли дело); звук отключается кнопкой. */
   const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
-  const VER = '27.12-и'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
+  const VER = '27.12-л'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
   const BB = 'dusty_blackbox', bbLog = [];
   let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
   // последнее касание: где началось (в долях экрана), куда и на сколько сдвинулось — жест от края экрана iPhone может увести страницу

@@ -75,25 +75,25 @@ body.playing #hud { display: flex; }
 .warn.show { display: block; }
 
 /* ---------- управление ---------- */
-/* внизу — только каденс: полосы — свайпом, прыжок — тапом по полю (решение заказчика, 09.12.2026). «+» — главная кнопка */
+/* внизу — одна кнопка: шот из кармана. Полосы — свайпом, прыжок — тапом, свайп вниз — тот же шот (заказчик, 27.12.2026) */
 #controls { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 10px calc(env(safe-area-inset-bottom, 0px) + 12px); display: none; justify-content: center; z-index: 6; pointer-events: none; }
 body.playing #controls { display: flex; }
-.cadgrp { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px; background: rgba(30,11,46,0.78);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); pointer-events: auto; touch-action: manipulation; }
-.ctl { border: 0; border-radius: 50%; color: #fff; display: grid; place-items: center; flex: none; }
-.ctl svg { width: 26px; height: 26px; }
-.cad-minus { width: 52px; height: 52px; background: rgba(255,255,255,0.14); }
-.cad-plus { width: 68px; height: 68px; background: var(--lime); color: var(--ink); box-shadow: 0 0 22px rgba(200,255,26,0.4); }
-.cad-plus svg { width: 32px; height: 32px; }
-.ctl:active, .ctl.on { transform: scale(0.9); }
-.cad-minus:active, .cad-minus.on { background: rgba(255,46,147,0.75); }
-.cad-plus:active, .cad-plus.on { background: #fff; }
-.ctl.lim { opacity: 0.38; }
-/* каденс сбит столкновением: «+» пульсирует, пока игрок не разгонится */
-.cad-plus.need { box-shadow: 0 0 0 5px #fff, 0 0 0 9px var(--pink); } /* без анимации: в забеге страница не анимирует ничего */
-.cadgrp span { min-width: 64px; font-size: 11px; text-align: center; line-height: 1.1; color: var(--muted); }
-.cadgrp span b { display: block; font-family: var(--display); font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; color: #fff; }
-.cadgrp span b.low { color: #ff8fc4; } /* фактический каденс сейчас ниже выбранного — не хватает запасов, шаг или столкновение */
+.shot { position: relative; width: 92px; height: 92px; padding: 0; border: 0; border-radius: 50%; color: #fff; pointer-events: auto; touch-action: manipulation; background: rgba(30,11,46,0.72); box-shadow: inset 0 0 0 2px rgba(255,255,255,0.22); }
+.shot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shot .glass { fill: rgba(255,255,255,0.16); stroke: rgba(255,255,255,0.5); stroke-width: 3; }
+.shot .juice, .shot .bolt { display: none; }
+.shot b { position: absolute; left: 0; right: 0; bottom: 17px; font-family: var(--display); font-weight: 800; font-size: 13px; line-height: 1; text-align: center; color: rgba(255,255,255,0.6); }
+.shot i { display: none; position: absolute; right: -2px; top: -2px; min-width: 28px; height: 28px; border-radius: 14px; background: #fff; color: var(--ink); font-style: normal; font-weight: 900; font-size: 15px; line-height: 28px; text-align: center; }
+.shot.two i { display: block; }
+.shot.caffeine { --c: #ff2e93; --d: #a80f5c; } .shot.magnesium { --c: #2fd46f; --d: #0c7d3b; } .shot.puer { --c: #ff8a1f; --d: #b34700; }
+.shot.has { background: radial-gradient(circle at 50% 35%, var(--c) 0%, var(--c) 45%, var(--d) 100%); box-shadow: inset 0 0 0 3px rgba(255,255,255,0.85), 0 0 24px 2px var(--c); }
+.shot.has b { color: #fff; }
+.shot.has .glass { fill: rgba(255,255,255,0.92); stroke: #fff; }
+.shot.has .juice { display: block; fill: var(--d); } .shot.has .bolt { display: block; fill: #ffe14a; }
+/* без CSS-анимаций: «дыхание» включает main.js классом beat, когда шот правда нужен */
+.shot.beat { transform: scale(1.14); box-shadow: inset 0 0 0 4px #fff, 0 0 36px 12px var(--c); }
+.shot.on { transform: scale(0.92); }
+.shot .left { fill: none; stroke: #ffe14a; stroke-width: 8; }
 #keys { position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); left: 50%; transform: translateX(-50%); display: none; gap: 14px; font-size: 12.5px; color: rgba(255,255,255,0.92); text-shadow: 0 1px 3px rgba(0,0,0,0.7); z-index: 6; white-space: nowrap; }
 body.playing:not(.touch) #keys { display: flex; }
 #keys kbd { font-family: var(--text); font-weight: 700; padding: 1px 6px; border-radius: 6px; background: rgba(30,11,46,0.6); }
@@ -329,13 +329,13 @@ details.part[open] summary::after { content: " ▴"; }
 </div>
 
 <div id="controls">
-  <div class="cadgrp" role="group" aria-label="Каденс">
-    <button class="ctl cad-minus" id="cadMinus" data-act="cadDown" aria-label="Каденс ниже"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
-    <span>каденс<b id="cCad">160</b></span>
-    <button class="ctl cad-plus" id="cadPlus" data-act="cadUp" aria-label="Каденс выше"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-  </div>
+  <button class="shot" id="shotBtn" aria-label="Выпить шот: каденс сразу 200 и рывок">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="left" id="shotLeft" cx="50" cy="50" r="45" stroke-dasharray="0 283" transform="rotate(-90 50 50)"/>
+      <g transform="translate(11 3) scale(0.78)"><path class="glass" d="M41 15h18v8l6 7v32a6 6 0 0 1-6 6H41a6 6 0 0 1-6-6V30l6-7z"/><path class="juice" d="M38 37h24v24a4 4 0 0 1-4 4H42a4 4 0 0 1-4-4z"/><path class="bolt" d="M53 39l-10 13h6l-3 11 11-14h-6z"/></g></svg>
+    <b id="shotName">Кофеин</b><i>2</i>
+  </button>
 </div>
-<div id="keys"><span><kbd>←</kbd> <kbd>→</kbd> полосы</span><span><kbd>Пробел</kbd> прыжок</span><span><kbd>+</kbd> <kbd>−</kbd> каденс</span><span><kbd>P</kbd> пауза</span><span><kbd>M</kbd> звук</span></div>
+<div id="keys"><span><kbd>←</kbd> <kbd>→</kbd> полосы</span><span><kbd>Пробел</kbd> прыжок</span><span><kbd>↓</kbd> шот</span><span><kbd>P</kbd> пауза</span><span><kbd>M</kbd> звук</span></div>
 <div id="countdown"></div>
 
 <section class="screen show" id="start" aria-labelledby="gameTitle">
@@ -372,14 +372,14 @@ details.part[open] summary::after { content: " ▴"; }
         <dt>Прыжок</dt><dd>тап в любом месте экрана — через лужи, фан-барьеры и собак. Волонтёра, фотографа и самокатчика — только обежать</dd>
         <dt>Собаки и самокатчики</dt><dd>носятся через все три полосы туда и обратно. Смотри, куда бегут: уходи туда, откуда они уже ушли. С 12 км самокаты летят и навстречу. После 18 км волонтёр может шагнуть в соседнюю полосу</dd>
         <dt>Стена</dt><dd>с 30 до 36 км запасы тают в полтора раза быстрее — не пропускай еду и питьё</dd>
-        <dt>Каденс</dt><dd>от 160 до 200 кнопками + и − внизу экрана (можно держать): чем выше, тем быстрее. До 200 — только когда есть и гель, и питьё, и еда</dd>
+        <dt>Каденс</dt><dd>растёт сам до 200, пока есть гель и питьё. После столкновения падает до 120 и за пять секунд возвращается</dd>
         <dt>Запасы</dt><dd>гель действует 20 с, питьё 25 с, еда 30 с, за 5 с до конца — предупреждение. Кончился гель или питьё — переходишь на шаг, пока не подберёшь. Без еды — каденс −10</dd>
-        <dt>Бустеры</dt><dd>кофеин, магний, пуэр — 5 с на каденсе 210</dd>
-        <dt>Столкновения</dt><dd>любое препятствие — штраф по времени, и каденс падает до 120. Сам он не вернётся: разгоняйся кнопкой + (её можно держать). Бустер поднимает сбитый каденс до 160</dd>
+        <dt>Шоты</dt><dd>кофеин, магний, пуэр. Первый — уже в кармане, остальные висят над барьерами: хватай в прыжке. Влезает два. Выпить — кнопкой внизу или свайпом вниз: каденс сразу 200, пять секунд рывка и ещё немного сил, если кончается гель или вода</dd>
+        <dt>Столкновения</dt><dd>любое препятствие — штраф по времени, и каденс падает до 120. Один раз за забег ошибку можно стереть: успей выпить шот за три секунды после удара</dd>
         <dt>Время</dt><dd>секунда игры — минута марафона; быстрее 2:00:00 не пробежать</dd>
         <dt>Скорость</dt><dd>чем ближе к Кремлю, тем быстрее всё летит навстречу и тем чаще препятствия</dd>
         <dt>Уровни</dt><dd>занял первое место — открылся следующий уровень, всего десять. Там плотнее, быстрее, и звёзды прибавляют</dd>
-        <dt>Первое место</dt><dd>только за чистый забег: ни одного столкновения, ни разу не пустой запас. И ещё собрать ништяки с «дай пять» — без них звёзды быстрее</dd>
+        <dt>Первое место</dt><dd>только за чистый забег: ни одного нестёртого столкновения, ни разу не пустой запас. И ещё собрать ништяки с «дай пять» — без них звёзды быстрее</dd>
       </dl>
       <details class="part" id="crashLog"><summary>Журнал сбоев</summary><p id="crashText" style="white-space:pre-line;-webkit-user-select:text;user-select:text"></p></details>
       <button class="btn-sec sheet-close" type="button" data-close>Понятно</button>
@@ -574,11 +574,11 @@ details.part[open] summary::after { content: " ▴"; }
   // секунды игры до финиша (× 60 = время марафона). Идеальный герой — каденс 200 без единого замедления и все бустеры —
   // бежит ~2:09:30…2:10; тот же чистый бег на 200 без бустеров — 2:13:06. Звёзды идут в этом коридоре: 2:10:00–2:13:00,
   // то есть герой видит их рядом, только пока бежит без ошибок. В итоговом зачёте у звёзд, как у идеального героя,
-  // учтены и бонусы за ништяки (STAR_BONUS, секунды марафона): их итог — 2:03:35–2:06:35. С 27.12.2026 чистого забега для первого места
-  // мало (заказчик: «все за две-три попытки приходят первыми»): чистый бег даёт 2:03:20–2:04:20, и лидера обходит тот, кто
-  // ещё и собирал ништяки, «дай пять» и серии. Замер — `node test/balance.js`.
+  // учтены и бонусы за ништяки (STAR_BONUS, секунды марафона): их итог — 2:04:47–2:07:47. С 27.12.2026 чистого забега для первого места
+  // мало (заказчик: «все за две-три попытки приходят первыми»): чистый бег даёт 2:04:40–2:06:00, и лидера обходит тот, кто
+  // ещё и хватал шоты над барьерами, вовремя их пил и собирал ништяки. Замер — `node test/balance.js`.
   D.STARS_T = [130, 133];
-  D.STAR_BONUS = 385;
+  D.STAR_BONUS = 313;
   /* Клуб растянут по всей трассе — от новичков до почти звёзд (решение заказчика, 10.12.2026: «скучно, когда всех
      обогнал в начале и бежишь один»). У каждого свой темп — доля CLUB_PACE от темпа «опорного» игрока, который бежит
      трассу за CLUB_REF_T секунд игры (2:19 — хороший забег с парой ошибок), — и своя фора: она подобрана так, что опорный
@@ -1001,10 +1001,11 @@ details.part[open] summary::after { content: " ▴"; }
   }
   D.rng = mulberry32;
 
-  // Каденс: игрок выбирает 160…200. Каждый пустой запас (гель, питьё, еда) −10, бустер — 5 с на 210.
+  // Каденс растёт сам: со старта 160 → 200, после столкновения 120 → 200 за 5 с (rise — в секунду), но только пока есть гель и
+  // питьё (заказчик, 27.12.2026; кнопок «+» и «−» больше нет). Каждый пустой запас −10, шот — 5 с на 210.
   // Столкновение с препятствием сбивает выбранный каденс до 120 (hit) — сам он не возвращается, поднимать обратно
   // кнопкой «+» (решение заказчика, 09.12.2026). Скорость растёт со степенью каденса: шаг чаще и длиннее.
-  D.CAD = { min: 160, max: 200, start: 160, step: 4, hit: 120, ref: 180, exp: 1.8, empty: 10, boost: 210, floor: 60 };
+  D.CAD = { min: 160, max: 200, start: 160, rise: 16, hit: 120, ref: 180, exp: 1.8, empty: 10, boost: 210, floor: 60 };
   D.BASE_SPEED = 16.2 * L / 2600; // средняя скорость мира на каденсе 180; по ходу забега × D.paceAt(z)
   D.V200 = (z) => L / 133 * D.paceAt(z); // скорость мира на каденсе 200 в этом месте трассы, ед./с
   D.JUMP_V = 9.2; D.GRAVITY = 30; // в воздухе 0,61 с: ряды к финишу идут чаще, прыжок должен успевать
@@ -1012,7 +1013,12 @@ details.part[open] summary::after { content: " ▴"; }
   // Запасы: сколько игровых секунд действует порция (секунда игры = минута марафона: гель — 20 минут бега)
   D.SUPPLY = { gel: 20, drink: 25, food: 30 };
   D.SUPPLY_WARN = 5;   // предупреждение за 5 с до конца запаса
-  D.BOOST_T = 5;       // бустер: 5 с на каденсе 210
+  D.BOOST_T = 5;       // шот: 5 с на каденсе 210
+  /* Шоты (кофеин, магний, пуэр) не срабатывают сразу, а ложатся в карман; выпить можно когда угодно — кнопкой внизу или
+     свайпом вниз (заказчик, 27.12.2026). start — сколько с собой на старте, pocket — сколько влезает, supply — до скольких
+     секунд шот подтягивает кончающиеся запасы, oops — сколько секунд после столкновения есть, чтобы стереть ошибку шотом:
+     один раз за забег, и только если до неё забег был чистым. */
+  D.SHOT = { start: ['caffeine'], pocket: 2, supply: 6, oops: 3 };
   // Переход на шаг: кончился гель или питьё — через WALK_GRACE секунд герой выдыхается и идёт пешком
   // (каденс шага WALK_CAD, скорость WALK_SPEED), пока не подберёт то, чего не хватает. Еда по-прежнему даёт каденс −10.
   D.WALK = { supplies: ['gel', 'drink'], grace: 1.5, cad: 116, speed: 7.0, accel: 1.2 };
@@ -1026,7 +1032,7 @@ details.part[open] summary::after { content: " ▴"; }
       { id: 'water', name: 'Вода', color: '#9fdcff' }, { id: 'iso', name: 'Изотоник', color: '#ffb21a' }, { id: 'cola', name: 'Кола', color: '#c8102e' }] },
     food: { label: 'ЕДА', supply: 'food', bonus: 8, color: '#ffd23f', variants: [
       { id: 'banana', name: 'Банан', color: '#ffd23f' }, { id: 'orange', name: 'Апельсин', color: '#ff8c1a' }, { id: 'burger', name: 'Бургер', color: '#c9772e' }] },
-    boost: { label: 'БУСТЕР', bonus: 12, color: '#ff9b2e', variants: [
+    boost: { label: 'ШОТ', bonus: 12, color: '#ff9b2e', variants: [
       { id: 'caffeine', name: 'Кофеин', color: '#8a4f22' }, { id: 'magnesium', name: 'Магний', color: '#39e27a' }, { id: 'puer', name: 'Пуэр', color: '#7a2e1c' }] },
     pacer: { label: 'ПЕЙСЕР', bonus: 5, sub: 'защита от столкновений 8 с', color: '#8b5cff' },
     highfive: { label: 'ДАЙ ПЯТЬ', bonus: 4, sub: 'болельщики заряжают', color: '#c8ff1a' }
@@ -1071,9 +1077,9 @@ details.part[open] summary::after { content: " ▴"; }
   /* Уровни: выиграл забег — следующий сложнее (ряды плотнее, собаки и самокаты быстрее, трудное начинается раньше).
      Так попотеть придётся любому: сложность догоняет игрока. */
   D.LEVEL_MAX = 10;
-  D.starBonus = (g) => D.STAR_BONUS + 1.5 * (g.level - 1); // звёзды с уровнем тоже прибавляют
+  D.starBonus = (g) => D.STAR_BONUS + (g.level - 1); // звёзды с уровнем тоже прибавляют
   const levelOf = (l) => clamp(Math.round(l) || 1, 1, D.LEVEL_MAX);
-  const HARD = (l) => 3.6 + 0.33 * (l - 1); // «градус» сложности: первый уровень уже не прогулка, дальше растёт ровно
+  const HARD = (l) => 4 + 0.3 * (l - 1); // «градус» сложности: первый уровень уже не прогулка, дальше растёт ровно
   // «Стена» — как в настоящем марафоне после 30 км: запасы тают быстрее
   D.WALL = { from: 30, to: 36, drain: 1.5 };
   // Дорожка соперников — для обгона, а не чтобы прятаться от препятствий: дольше free секунд подряд — штраф pen каждую секунду
@@ -1083,7 +1089,7 @@ details.part[open] summary::after { content: " ▴"; }
   const IDEAL_T = D.RECORD_SEC / TS;
   D.ITEM_COUNT = {
     gel: 2 * Math.ceil(IDEAL_T / D.SUPPLY.gel), drink: 2 * Math.ceil(IDEAL_T / D.SUPPLY.drink), food: 2 * Math.ceil(IDEAL_T / D.SUPPLY.food),
-    boost: 8, pacer: 3, highfive: 7
+    boost: 6, pacer: 3, highfive: 7
   };
 
   /* ---------------- План трассы ---------------- */
@@ -1179,11 +1185,12 @@ details.part[open] summary::after { content: " ▴"; }
       };
       const wide = (lane, extra) => add('puddle', lane, Object.assign({ wide: true, x: (LANES[lane] + LANES[lane + 1]) / 2 }, extra)); // одна большая лужа вместо двух рядом
       const djCalm = k >= 23.2 && k <= 24.9;
-      const overdue = want.length && k - want[0].km > 0.8; // ништяк опаздывает — ряд без препятствий
+      const due = want.find((w) => w.type !== 'boost'), overdue = due && k - due.km > 0.8; // ништяк опаздывает — ряд без препятствий
       const wet = truck && z < truck.until ? truck : null;
+      const shotDue = want.find((w) => w.type === 'boost' && w.km <= k);
       let t = '';
       // один и тот же ряд два раза подряд не ставим — пробуем другой
-      for (let n = 0; n < 4 && (!n || (t === last && t !== 'empty' && t !== 'wet' && t !== 'snake')); n++) t = wet ? 'wet' : snake.length ? 'snake' : overdue ? 'empty' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.4], ['fanbarrier', 0.4]]) : weighted(r, [
+      for (let n = 0; n < 4 && (!n || (t === last && t !== 'empty' && t !== 'wet' && t !== 'snake')); n++) t = wet ? 'wet' : snake.length ? 'snake' : overdue ? 'empty' : shotDue && held < 0 ? 'shot' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.4], ['fanbarrier', 0.4]]) : weighted(r, [
         ['empty', 0.1 + 1.1 * (1 - d) * (1 - d)],
         ['puddle', 2.2 - 0.6 * d],
         ['fanbarrier', 1.6],
@@ -1219,11 +1226,19 @@ details.part[open] summary::after { content: " ▴"; }
         if (k >= D.UNLOCK.riders && r() < 0.3 + 0.2 * d) ride(others[0], true);
         else if (r() < 0.2 + 0.6 * d) add(r() < 0.5 ? 'volunteer' : 'fanbarrier', others[0]);
         row.held = lane; reserve = { lane, until: z + D.RIDER.v * D.RIDER.far * 0.8 };
+      } else if (t === 'shot') {
+        // шот висит над барьером: взять можно только в прыжке; дальше по трассе соседнюю полосу ещё и сторожат
+        const ls = shuffle(r, [0, 1, 2].filter((l) => l !== lastItemLane)), l = ls[0];
+        add('fanbarrier', l);
+        add('boost', l, { variant: variant('boost', k), high: true }); lastItemLane = l; want.splice(want.indexOf(shotDue), 1);
+        if (r() < 0.25 + 0.6 * d) add(r() < 0.6 ? 'volunteer' : 'puddle', [0, 1, 2].filter((i) => i !== l)[Math.floor(r() * 2)]);
       } else if (t === 'truck') {
         // свободна только крайняя полоса
         const lane = r() < 0.5 ? 0 : 1;
         const o = add('truck', lane, { x: (LANES[lane] + LANES[lane + 1]) / 2, zr: z });
         truck = { o, lane, free: lane ? 0 : 2, n: 0, until: z + D.TRUCK.v * D.TRUCK.far + D.TRUCK.len }; truckKm = k;
+        const w = want.find((q) => q.type === 'boost' && q.km <= k + 3); // иногда на узкой свободной полосе лежит шот
+        if (w && truck.free !== lastItemLane && r() < 0.6) { add('boost', truck.free, { variant: variant('boost', k) }); lastItemLane = truck.free; want.splice(want.indexOf(w), 1); }
       } else if (t === 'wet') {
         // мокрый след: лужи там, где проехала машина. В первом ряду свободная полоса занята — через лужу придётся прыгать
         const n = truck.n++, one = Math.floor(r() * 2);
@@ -1254,6 +1269,8 @@ details.part[open] summary::after { content: " ▴"; }
         const w = want[j];
         // «дай пять» — болельщик у правого края, а не предмет на полосе: правило линии на него не действует
         const hf = w.type === 'highfive';
+        if (row.objs.some((o) => o.kind === 'item')) break;
+        if (w.type === 'boost' && t !== 'truck') continue; // шоты — только над барьером или на узкой полосе рядом с поливалкой
         const lanes = (hf ? [2] : shuffle(r, [0, 1, 2])).filter((l) => !row.block[l] && (hf || l !== lastItemLane));
         if (!lanes.length) continue;
         const l = lanes[0];
@@ -1553,11 +1570,11 @@ details.part[open] summary::after { content: " ▴"; }
       t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0, pace: D.paceAt(0),
       cad: D.CAD.start, cadEff: D.CAD.start, gel: D.SUPPLY.gel, drink: D.SUPPLY.drink, food: D.SUPPLY.food, hr: 92,
       walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, knock: false,
-      flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff', cutT: 0,
+      flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff', cutT: 0, pocket: D.SHOT.start.slice(), shotT: 0, oopsT: 0, forgiven: '',
       objIdx: 0, overtakes: 0, position: 1 + rivals.filter((rv) => rv.z0 > 0).length, total: rivals.length + 1,
       district: 0, unlocked: {}, warn: { gel: false, drink: false, food: false }, splits: [],
       finished: false, finishT: 0, result: 0, finalPos: 0, phase: 0,
-      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0, walkSec: 0, walks: 0, empties: 0, cuts: 0 },
+      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0, walkSec: 0, walks: 0, empties: 0, cuts: 0, shots: 0 },
       events: []
     };
   };
@@ -1567,10 +1584,10 @@ details.part[open] summary::after { content: " ▴"; }
      снимок, после перезагрузки забег собирается заново из того же сида и продолжается с того же места. В снимке только то,
      что не восстановить из сида: состояние героя, счётчики и какие ништяки и препятствия уже пройдены. */
   const SAVE_NUM = ['t', 'pz', 'px', 'lane', 'speed', 'cad', 'cadEff', 'gel', 'drink', 'food', 'hr', 'walkT', 'walkGraceT', 'walkFrac', 'bonus', 'penalty',
-    'boostT', 'pacerT', 'objIdx', 'shoutIdx', 'district', 'phase', 'position', 'overtakes'];
+    'boostT', 'pacerT', 'objIdx', 'shoutIdx', 'district', 'phase', 'position', 'overtakes', 'oopsT'];
   D.saveGame = function (g) {
     if (!g || g.finished) return null;
-    const s = { v: 3, seed: g.seed, level: g.level, rivalLane: g.rivalLane, objs: g.plan.objs.length, riv: g.rivals.length };
+    const s = { v: 5, pocket: g.pocket, forgiven: g.forgiven, seed: g.seed, level: g.level, rivalLane: g.rivalLane, objs: g.plan.objs.length, riv: g.rivals.length };
     for (const k of SAVE_NUM) s[k] = Math.round(g[k] * 1e4) / 1e4;
     s.walking = g.walking; s.knock = g.knock; s.boostKind = g.boostKind; s.unlocked = Object.keys(g.unlocked); s.splits = g.splits; s.stats = g.stats;
     s.taken = []; s.hit = [];
@@ -1579,11 +1596,12 @@ details.part[open] summary::after { content: " ▴"; }
   };
   // null — снимок не подходит (другая версия трассы или другой список соперников): тогда просто меню
   D.loadGame = function (participants, s) {
-    if (!s || s.v !== 3 || !(s.pz >= 0 && s.pz < L)) return null;
+    if (!s || s.v !== 5 || !(s.pz >= 0 && s.pz < L)) return null;
     for (const k of SAVE_NUM) if (typeof s[k] !== 'number' || !isFinite(s[k])) return null;
     const g = D.newGame(participants, s.seed, { rivalLane: s.rivalLane, level: s.level });
     if (g.plan.objs.length !== s.objs || g.rivals.length !== s.riv) return null;
     for (const k of SAVE_NUM) g[k] = s[k];
+    g.pocket = (s.pocket || []).slice(0, D.SHOT.pocket); g.forgiven = s.forgiven || '';
     g.pace = D.paceAt(g.pz); g.walking = !!s.walking; g.knock = !!s.knock; g.boostKind = s.boostKind || '';
     (s.unlocked || []).forEach((k) => { g.unlocked[k] = true; });
     g.splits = s.splits || []; g.stats = Object.assign(g.stats, s.stats);
@@ -1603,8 +1621,21 @@ details.part[open] summary::after { content: " ▴"; }
     if (a === 'left') g.lane = Math.max(g.rivalLane ? -1 : 0, g.lane - 1); // −1 — дорожка соперников
     else if (a === 'right') g.lane = Math.min(2, g.lane + 1);
     else if (a === 'jump') { if (g.y <= 0.001) { g.vy = D.JUMP_V; g.events.push({ kind: 'jump' }); } }
-    else if (a === 'cadUp') { g.cad = Math.min(D.CAD.max, g.cad + D.CAD.step); if (g.cad >= D.CAD.min) g.knock = false; }
-    else if (a === 'cadDown') { if (g.cad > D.CAD.min) g.cad = Math.max(D.CAD.min, g.cad - D.CAD.step); } // сбитый (ниже 160) «−» не трогает
+    else if (a === 'shot') {
+      const id = g.pocket.shift();
+      if (!id) { g.events.push({ kind: 'shotNo', title: 'КАРМАН ПУСТ', sub: 'шоты висят над барьерами — хватай в прыжке' }); return; }
+      const v = D.ITEMS.boost.variants.find((x) => x.id === id), oops = g.oopsT > 0 && Object.keys(g.stats.hits)[0];
+      g.stats.shots++; g.cad = D.CAD.max; g.knock = false; g.oopsT = 0;
+      g.boostT += D.BOOST_T; g.boostKind = id; g.shotT = 0.6;
+      // тянет ещё несколько секунд, если запасы на исходе; с шага — сразу на бег
+      for (const k of ['gel', 'drink', 'food']) g[k] = Math.max(g[k], D.SHOT.supply);
+      g.walking = false; g.walkGraceT = 0;
+      g.speed = Math.max(g.speed, D.BASE_SPEED * Math.pow(D.CAD.max / D.CAD.ref, D.CAD.exp) * g.pace * 0.95); // рывок: скорость сразу, без разгона
+      if (oops) {
+        g.forgiven = oops; g.penalty -= D.OBST[oops].pen; g.stats.penaltySec -= D.OBST[oops].pen; delete g.stats.hits[oops];
+        g.events.push({ kind: 'forgive', title: 'ОШИБКА СТЁРТА', sub: 'забег снова чистый. Второй раз не простится' });
+      } else g.events.push({ kind: 'shot', title: v.name.toUpperCase() + '-ШОТ!', sub: 'каденс ' + D.CAD.boost + ' на ' + D.BOOST_T + ' секунд' });
+    }
   };
 
   // Фактический каденс: бустер — 210; иначе выбранный (после столкновения он сбит до 120) минус 10 за каждый пустой запас
@@ -1630,13 +1661,17 @@ details.part[open] summary::after { content: " ▴"; }
       if (o.type === 'gel') title = 'ГЕЛЬ ' + v.name + ' −' + def.bonus + ' сек';
       sub = D.SUPPLY_NAME[k] + ' на ' + D.SUPPLY[k] + ' с' + (wasEmpty ? ' · каденс +' + D.CAD.empty : '');
     } else if (o.type === 'boost') {
-      g.boostT = D.BOOST_T; g.boostKind = v.id;
-      if (g.cad < D.CAD.min) { g.cad = D.CAD.min; g.knock = false; } // бустер поднимает сбитый каденс до 160
-      sub = D.BOOST_T + ' с на каденсе ' + D.CAD.boost;
+      const full = g.pocket.length >= D.SHOT.pocket;
+      if (!full) g.pocket.push(v.id);
+      title = full ? 'КАРМАН ПОЛОН' : v.name.toUpperCase() + '-ШОТ В КАРМАНЕ';
+      sub = full ? 'больше двух шотов не влезает — пей' : g.stats.shots ? '' : 'кнопка внизу или смахни вниз';
     } else if (o.type === 'pacer') g.pacerT = 8;
     g.pickT = 0.5; g.pickColor = v ? v.color : def.color;
     g.events.push({ kind: 'item', type: o.type, variant: o.variant, title, sub, good: true });
   }
+
+  // можно ли стереть ошибку шотом: одно столкновение за забег, шот в кармане, больше замедлений не было
+  D.canForgive = (g) => g.pocket.length > 0 && !g.forgiven && !g.stats.walks && !g.stats.empties && Object.values(g.stats.hits).reduce((a, b) => a + b, 0) === 1;
 
   function hit(g, o) {
     const def = D.OBST[o.type];
@@ -1652,8 +1687,10 @@ details.part[open] summary::after { content: " ▴"; }
     g.stats.hits[o.type] = (g.stats.hits[o.type] || 0) + 1;
     // выбранный каденс сбит до 120 и сам не вернётся — игрок разгоняется кнопкой «+»
     g.cad = D.CAD.hit; g.knock = true;
-    const parts = ['каденс ' + D.CAD.hit + ' — разгоняйся кнопкой «+»'];
-    if (g.boostT > 0) { g.boostT = 0; parts.push('бустер прерван'); }
+    const parts = ['каденс ' + D.CAD.hit + (g.pocket.length ? ' — выпей шот, и сразу 200' : ' — разгоняется сам')];
+    if (g.boostT > 0) { g.boostT = 0; parts.push('шот прерван'); }
+    g.oopsT = D.canForgive(g) ? D.SHOT.oops : 0;
+    if (g.oopsT) { parts.length = 0; parts.push('выпей шот за ' + D.SHOT.oops + ' секунды — ошибка сотрётся'); }
     if (o.type === 'photographer') g.flashT = 0.4;
     g.invulnT = 1.0; g.hitT = 0.45;
     g.events.push({ kind: 'hit', type: o.type, title: def.label + ' +' + def.pen + ' сек', sub: parts.join(', '), good: false });
@@ -1682,7 +1719,7 @@ details.part[open] summary::after { content: " ▴"; }
 
     // таймеры эффектов идут в реальном времени симуляции
     g.pacerT = Math.max(0, g.pacerT - dt); g.invulnT = Math.max(0, g.invulnT - dt); g.flashT = Math.max(0, g.flashT - dt);
-    g.hitT = Math.max(0, g.hitT - dt); g.pickT = Math.max(0, g.pickT - dt);
+    g.hitT = Math.max(0, g.hitT - dt); g.shotT = Math.max(0, g.shotT - dt); g.oopsT = Math.max(0, g.oopsT - dt); g.pickT = Math.max(0, g.pickT - dt);
     if (g.boostT > 0) { g.boostT = Math.max(0, g.boostT - dt); if (g.boostT === 0) g.events.push({ kind: 'boostEnd' }); }
 
     // запасы тают по секундам игры; за 5 с до конца — предупреждение, на нуле — каденс −10
@@ -1705,6 +1742,10 @@ details.part[open] summary::after { content: " ▴"; }
       }
     } else if (!dry.length) g.walkGraceT = 0;
     if (g.walking) { g.walkT += dt; g.stats.walkSec += dt; }
+
+    // каденс поднимается сам, пока есть гель и питьё
+    if (!g.walking && g.gel > 0 && g.drink > 0 && g.cad < D.CAD.max) g.cad = Math.min(D.CAD.max, g.cad + D.CAD.rise * dt);
+    if (g.cad >= D.CAD.max) g.knock = false;
 
     const f = D.speedFactors(g);
     g.cadEff = f.cad;
@@ -1760,7 +1801,7 @@ details.part[open] summary::after { content: " ▴"; }
       if (dz < -1.2 || dz > 1.2) continue;
       if (o.kind === 'item') {
         if (Math.abs(dz) < 0.9) {
-          const ok = o.type === 'highfive' ? g.px > 0.8 : (Math.abs(o.x - g.px) < 0.8 && g.y < 1.5);
+          const ok = o.type === 'highfive' ? g.px > 0.8 : (Math.abs(o.x - g.px) < 0.8 && g.y < 1.5 && (!o.high || g.y > 0.35));
           if (ok) collect(g, o);
         }
       } else {
@@ -1839,6 +1880,7 @@ details.part[open] summary::after { content: " ▴"; }
     const di = D.findDistrict(Math.min(km, 42.19));
     if (di !== g.district) { g.district = di; g.events.push({ kind: 'district', title: D.DISTRICTS[di].name, sub: '' }); }
     const unlockMsgs = [
+      ...(g.level === 1 ? [[0.35, 'shot', 'ШОТ В КАРМАНЕ', 'кнопка внизу: сразу каденс 200 и рывок']] : []),
       [D.UNLOCK.volunteer, 'u2', 'НОВОЕ НА ТРАССЕ', 'волонтёры — их не перепрыгнуть'],
       [5, 'u5', 'НОВОЕ НА ТРАССЕ', 'собаки носятся через всю дорогу'],
       [D.UNLOCK.scooter, 'u8', 'ОСТОРОЖНО', 'самокатчики петляют по всем полосам'],
@@ -2029,6 +2071,8 @@ details.part[open] summary::after { content: " ▴"; }
       case 'shield': tone(520, t, 0.25, 'sine', 0.3, sfx, 1040); break;
       case 'boost': hiss(t, 0.5, 0.2, 1200, sfx, 'bandpass'); tone(300, t, 0.45, 'sawtooth', 0.12, sfx, 900); break;
       case 'clap': hiss(t, 0.08, 0.45, 1500); hiss(t + 0.03, 0.1, 0.35, 1500); break;
+      case 'pocket': tone(740, t, 0.1, 'triangle', 0.26); tone(1109, t + 0.08, 0.1, 'triangle', 0.24); tone(1480, t + 0.16, 0.3, 'triangle', 0.22); break;
+      case 'shot': for (const d of [0, 0.09]) tone(260, t + d, 0.07, 'sine', 0.35, sfx, 420); hiss(t + 0.16, 0.7, 0.38, 900, sfx, 'bandpass'); tone(160, t + 0.16, 0.5, 'sawtooth', 0.2, sfx, 900); break;
       case 'honk': for (const d of [0, 0.34]) { tone(311, t + d, 0.24, 'sawtooth', 0.14); tone(392, t + d, 0.24, 'square', 0.07); } hiss(t + 0.2, 1.6, 0.14, 2600, sfx, 'bandpass'); break;
       case 'jump': tone(420, t, 0.12, 'sine', 0.15, sfx, 700); break;
       case 'flash': hiss(t, 0.06, 0.25, 4000); tone(2400, t, 0.05, 'square', 0.05); break;
@@ -3379,7 +3423,7 @@ details.part[open] summary::after { content: " ▴"; }
         case 'rave': at(4.4); raveSmall(ctx, time); ctx.restore(); break;
         case 'stage': at(o.x - 1.4); raveSmall(ctx, time); ctx.restore(); break;
         case 'arch': at(0); arch(ctx, o.text, o.kind, time, g.rivalLane ? D.RIVAL_LANE.left - 0.45 : null); ctx.restore(); break;
-        case 'item': at(o.x); itemSprite(ctx, o.type, time, o.z, o.variant); ctx.restore(); break;
+        case 'item': at(o.x); if (o.high) ctx.translate(0, -0.75); itemSprite(ctx, o.type, time, o.z, o.variant); ctx.restore(); break;
         case 'hf': {
           at(o.x); shadow(ctx, 0.3);
           personFront(ctx, { skin: '#f1c9a5', hair: '#5a3a22', shirt: PINK, shorts: '#1e1e28', shoes: '#fff', cap: LIME }, 'stand', time, o.z);
@@ -5920,7 +5964,7 @@ details.part[open] summary::after { content: " ▴"; }
   function buildFx() {
     fx.shield = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: '#8b5cff', transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
     fx.shield.scale.set(0.7, 1.1, 0.7); scene.add(fx.shield);
-    fx.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: D.Tex.radial('rgba(255,255,255,0.7)', 'rgba(255,255,255,0)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    fx.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: D.Tex.radial('rgba(255,255,255,0.7)', 'rgba(255,255,255,0)'), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending }));
     fx.aura.scale.set(2.4, 2.8, 1); scene.add(fx.aura);
     fx.rings = [];
     for (let i = 0; i < 3; i++) {
@@ -6064,6 +6108,9 @@ details.part[open] summary::after { content: " ▴"; }
     if (fx.shield.visible) { fx.shield.position.set(g.px, g.y + 0.95, Z(g.pz)); fx.shield.material.opacity = g.pacerT < 2 ? 0.08 + 0.08 * Math.abs(Math.sin(time * 8)) : 0.16; }
     fx.aura.visible = !!bk;
     if (fx.aura.visible) { fx.aura.position.set(g.px, g.y + 1.0, Z(g.pz) + 0.3); fx.aura.material.color.set(BOOST_COL[bk]); }
+    // выпил шот: вспышка под ногами и цветной хвост, пока держится
+    if (g.shotT > 0.5 && !an.shot) { bits.burst(g.px, 0.6, Z(g.pz), -g.speed * 0.2, [BOOST_COL[g.boostKind] || '#ff9b2e', '#ffffff', '#ffe14a']); if (!reduced) an.shake = 0.5; } an.shot = g.shotT > 0.5;
+    if (bk && !reduced) bits.one(g.px + (Math.random() - 0.5) * 0.5, g.y + 0.15 + Math.random() * 0.9, Z(g.pz) + 0.25, (Math.random() - 0.5) * 0.8, 0.8 + Math.random(), 3 + Math.random() * 3, 0.06 + Math.random() * 0.07, 0.34, Math.random() < 0.4 ? '#ffe14a' : BOOST_COL[bk], -2);
     fx.rings.forEach((r, i) => {
       r.visible = bk === 'magnesium';
       if (!r.visible) return;
@@ -6153,7 +6200,8 @@ details.part[open] summary::after { content: " ▴"; }
         const it = take('item_' + o.type + (o.variant || ''), () => makeItem(o.type, o.variant));
         it.position.set(o.x, 0, Z(o.z));
         const m = it.userData.model;
-        if (m) { m.position.y = 0.95 + (reduced ? 0 : Math.sin(time * 3 + o.z) * 0.09); m.scale.setScalar(1.38); m.rotation.y = reduced ? 0.4 : time * 1.6 + o.z; }
+        it.userData.ring.visible = !o.high; // шот над барьером висит на высоте прыжка
+        if (m) { m.position.y = (o.high ? 1.72 : 0.95) + (reduced ? 0 : Math.sin(time * 3 + o.z) * 0.09); m.scale.setScalar(1.38); m.rotation.y = reduced ? 0.4 : time * 1.6 + o.z; }
         it.userData.ring.material.opacity = 0.4 + 0.3 * Math.sin(time * 4 + o.z);
       } else {
         if (o.hit && !o._k) { o._k = { t: 0, s: g.px > o.x ? -1 : 1 }; if (o.z > g.pz - 2) { if (o.type === 'puddle') bits.splash(o.wide ? g.px : o.x, Z(o.z), -g.speed * 0.3); else bits.crash(o.x, 0.7, Z(o.z), -g.speed * 0.4); } }
@@ -7151,11 +7199,14 @@ details.part[open] summary::after { content: " ▴"; }
     }
     meter('mHr', Math.round(g.hr), (g.hr - 60) / 1.4, g.hr > 180);
     // фактический каденс: с бустером, пустыми запасами и сбитым темпом
-    meter('mCad', g.cadEff, (g.cadEff - 120) / (D.CAD.boost - 120) * 100, g.cadEff < g.cad);
-    // у кнопок — выбранный каденс (сразу видно, что «+» сработал); фактический — в плашке сверху
-    setT('cCad', g.cad); setC('cCad', 'low', g.cadEff < g.cad);
-    setC('cadPlus', 'lim', g.cad >= D.CAD.max); setC('cadMinus', 'lim', g.cad <= D.CAD.min);
-    setC('cadPlus', 'need', !!g.knock); // каденс сбит столкновением — «+» зовёт нажать
+    meter('mCad', Math.round(g.cadEff), (g.cadEff - 120) / (D.CAD.boost - 120) * 100, g.cadEff < g.cad);
+    // кнопка шота: что в кармане и сколько; светится, а «дышит» — только когда шот правда нужен
+    const kind = g.pocket[0] || '', need = !!kind && (g.knock || g.walking || g.warn.gel || g.warn.drink || g.oopsT > 0);
+    for (const v of D.ITEMS.boost.variants) setC('shotBtn', v.id, kind === v.id);
+    setC('shotBtn', 'has', !!kind); setC('shotBtn', 'two', g.pocket.length > 1);
+    setC('shotBtn', 'beat', need && !reduced() && Math.floor(performance.now() / 300) % 2); // переключение класса, а не CSS-анимация
+    setT('shotName', kind ? D.ITEMS.boost.variants.find((v) => v.id === kind).name : 'пусто');
+    const left = (g.oopsT / D.SHOT.oops * 283).toFixed(0); if (!same('oops', left)) $('shotLeft').setAttribute('stroke-dasharray', left + ' 283');
     setT('hDistrict', D.DISTRICTS[g.district].name);
     const pr = (km / D.KM_TOTAL * 100).toFixed(1); if (!same('prog', pr)) $('hProg').style.width = pr + '%';
     for (const [id, k, what] of [['wGel', 'gel', 'гель'], ['wDrink', 'drink', 'питьё'], ['wFood', 'food', 'еда']]) {
@@ -7168,7 +7219,8 @@ details.part[open] summary::after { content: " ▴"; }
     if (g.boostT > 0) chips += '<span class="chip c-caff">' + D.ITEMS.boost.variants.find((v) => v.id === g.boostKind).name + ' · ' + D.CAD.boost + ' · ' + Math.ceil(g.boostT) + ' с</span>';
     if (g.pacerT > 0) chips += '<span class="chip c-pacer">Пейсер ' + Math.ceil(g.pacerT) + ' с</span>';
     if (g.walking) chips += '<span class="chip c-walk">Идёшь шагом — нужен ' + D.WALK.supplies.filter((k) => g[k] <= 0).map((k) => D.SUPPLY_NAME[k]).join(' и ') + '</span>';
-    if (g.knock && !g.walking) chips += '<span class="chip c-slow">Каденс сбит до ' + g.cad + ' — жми «+»</span>';
+    if (g.oopsT > 0) chips += '<span class="chip c-walk">Пей шот: ' + Math.ceil(g.oopsT) + ' с — и ошибка сотрётся</span>';
+    else if (g.knock && !g.walking) chips += '<span class="chip c-slow">' + (g.gel > 0 && g.drink > 0 ? 'Разгоняешься: ' + Math.round(g.cad) : 'Каденс не растёт — нужен ' + D.WALK.supplies.filter((k) => g[k] <= 0).map((k) => D.SUPPLY_NAME[k]).join(' и ')) + '</span>';
     if (chips !== lastChips) { $('chips').innerHTML = chips; lastChips = chips; }
     const sh = (chips ? 1 : 0) + '' + g.warn.gel + g.warn.drink + g.warn.food;
     if (force === 1 || !same('hudH', sh)) D.Msg.top = Math.round($('hud').getBoundingClientRect().bottom) || 130; // под плашкой — место для сообщений
@@ -7204,7 +7256,7 @@ details.part[open] summary::after { content: " ▴"; }
       switch (e.kind) {
         case 'item':
           toast(e.title, e.sub, 'good');
-          A.play(e.type === 'boost' ? 'boost' : e.type === 'highfive' ? 'clap' : e.type === 'pacer' ? 'bonus' : 'pickup');
+          A.play(e.type === 'boost' ? 'pocket' : e.type === 'highfive' ? 'clap' : e.type === 'pacer' ? 'bonus' : 'pickup');
           if (e.type === 'highfive') A.cheer(1);
           if (G.navigator && navigator.vibrate && !reduced()) try { navigator.vibrate(12); } catch (x) { /* нет вибрации */ }
           break;
@@ -7214,6 +7266,11 @@ details.part[open] summary::after { content: " ▴"; }
           A.groan(crowdLevel(g));
           if (G.navigator && navigator.vibrate) try { navigator.vibrate(40); } catch (x) { /* нет вибрации */ }
           break;
+        case 'shot': case 'forgive':
+          toast(e.title, e.sub, 'good'); A.play('shot'); A.cheer(e.kind === 'forgive' ? 1 : 0.6); updateHUD();
+          if (G.navigator && navigator.vibrate && !reduced()) try { navigator.vibrate(30); } catch (x) { /* нет вибрации */ }
+          break;
+        case 'shotNo': toast(e.title, e.sub, 'info'); A.play('tick'); break;
         case 'cutWarn': toast(e.title, e.sub, 'bad'); A.play('tick'); break;
         case 'cut': toast(e.title, e.sub, 'bad'); A.play('hit'); break;
         case 'shield': toast(e.title, e.sub, 'good'); A.play('shield'); break;
@@ -7276,12 +7333,12 @@ details.part[open] summary::after { content: " ▴"; }
     $('fOvt').textContent = g.overtakes;
     $('fBonus').textContent = '−' + fmtMS(g.bonus);
     $('fPen').textContent = '+' + fmtMS(g.penalty);
-    const names = { gel: 'гели', drink: 'питьё', food: 'еда', boost: 'бустеры', pacer: 'пейсер', highfive: '«дай пять»' };
+    const names = { gel: 'гели', drink: 'питьё', food: 'еда', boost: 'шоты', pacer: 'пейсер', highfive: '«дай пять»' };
     const hn = { puddle: 'лужи', fanbarrier: 'фан-барьеры', photographer: 'фотографы', dog: 'собаки', scooter: 'самокатчики', rider: 'встречные самокаты', truck: 'поливалка', volunteer: 'волонтёры', runner: 'бегуны' };
     const it = Object.keys(g.stats.items).map((k) => names[k] + ' ×' + g.stats.items[k]).join(', ');
     const ht = Object.keys(g.stats.hits).map((k) => hn[k] + ' ×' + g.stats.hits[k]).join(', ');
     $('fItems').textContent = 'Подобрано: ' + (it || 'ничего') + '.';
-    $('fHits').textContent = 'Столкновения: ' + (ht || 'ни одного') + (g.stats.shield ? '; пейсер защитил ×' + g.stats.shield : '') + '.';
+    $('fHits').textContent = 'Столкновения: ' + (ht || 'ни одного') + (g.forgiven ? ', одно стёрто шотом' : '') + (g.stats.shield ? '; пейсер защитил ×' + g.stats.shield : '') + '.';
     // сколько шли пешком (секунда игры = минута марафона)
     if (g.stats.walks) $('fHits').textContent += ' Шагом: ' + g.stats.walks + ' раз, ' + Math.round(g.stats.walkSec) + ' мин марафона — вовремя бери гель и питьё.';
     // звёзды — лидеры и входят в место; обойти их в итоге можно только чистым забегом
@@ -7291,7 +7348,7 @@ details.part[open] summary::after { content: " ▴"; }
     if (g.stats.walks) slips.push('шаг ×' + g.stats.walks);
     if (g.stats.empties) slips.push('кончался запас ×' + g.stats.empties);
     const starNote = !nSt ? '' : g.clean
-      ? 'Ни одного замедления. Звёзд бега впереди тебя: ' + g.starsAhead + ' из ' + nSt + '. ' + (g.starsAhead ? 'Бежал чисто, но не добрал секунд: каденс 200, все бустеры, ништяки и «дай пять». ' : '')
+      ? 'Ни одного замедления. Звёзд бега впереди тебя: ' + g.starsAhead + ' из ' + nSt + '. ' + (g.starsAhead ? 'Бежал чисто, но не добрал секунд: пей все шоты, хватай ништяки и «дай пять». ' : '')
       : 'Замедления: ' + slips.join(', ') + '. Звёзды бега бегут без ошибок, поэтому все ' + nSt + ' выше — первое место только за чистый забег. ';
     $('fNote').textContent = up + starNote +
       (roster.mode === 'demo' ? 'Соперники — демонстрационный список вымышленных бегунов.' : roster.mode === 'club' ? 'Соперники — участники клуба «Пыльные Гантели».' : 'Соперники загружены из файла «' + roster.file + '».') +
@@ -7305,7 +7362,7 @@ details.part[open] summary::after { content: " ▴"; }
   function act(a) {
     if (!g || paused || state !== 'run') return;
     D.act(g, a);
-    if (a === 'cadUp' || a === 'cadDown') updateHUD(); // кнопка отвечает сразу
+    if (a === 'shot') updateHUD(); // кнопка отвечает сразу
   }
   G.addEventListener('keydown', (e) => {
     const k = e.key, c = e.code;
@@ -7314,24 +7371,18 @@ details.part[open] summary::after { content: " ▴"; }
     else if (k === 'ArrowLeft' || c === 'KeyA') act('left');
     else if (k === 'ArrowRight' || c === 'KeyD') act('right');
     else if (k === ' ' || k === 'ArrowUp' || c === 'KeyW') { if (state === 'run' || state === 'countdown') act('jump'); else handled = false; }
-    else if (k === '+' || k === '=' || c === 'NumpadAdd') act('cadUp');
-    else if (k === '-' || k === '_' || c === 'NumpadSubtract') act('cadDown');
+    else if (k === 'ArrowDown') act('shot');
     else if (k === 'p' || k === 'P' || c === 'KeyP' || k === 'Escape') { if (state === 'run' || state === 'countdown') setPause(!paused); else handled = false; }
     else if (c === 'KeyM') toggleSound();
     else handled = false;
     if (handled && (state === 'run' || state === 'countdown')) e.preventDefault();
   });
-  document.querySelectorAll('#controls [data-act]').forEach((b) => {
-    // нажатие — один шаг каденса; если держать — шаги идут подряд (со 120 до 200 — около двух секунд)
-    let hold = 0, rep = 0;
-    const stop = () => { clearTimeout(hold); clearInterval(rep); hold = rep = 0; b.classList.remove('on'); };
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); stop(); act(b.dataset.act); b.classList.add('on');
-      hold = setTimeout(() => { rep = setInterval(() => { if (state === 'run') act(b.dataset.act); else stop(); }, 90); }, 260);
-    });
+  {
+    const b = $('shotBtn'), stop = () => b.classList.remove('on');
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('on'); act('shot'); });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, stop);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
-  });
+  }
   // свайпы по игровому полю
   let ts = null;
   const cvs = $('game');
@@ -7351,7 +7402,7 @@ details.part[open] summary::after { content: " ▴"; }
     const dx = t.clientX - ts.x, dy = t.clientY - ts.y, dur = performance.now() - ts.t; ts = null;
     // короткое касание в любом месте поля — прыжок; свайп — перестроение
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) { if (dur < 450) act('jump'); return; }
-    if (Math.abs(dx) > Math.abs(dy)) act(dx < 0 ? 'left' : 'right'); else if (dy < 0) act('jump');
+    if (Math.abs(dx) > Math.abs(dy)) act(dx < 0 ? 'left' : 'right'); else act(dy < 0 ? 'jump' : 'shot'); // вверх — прыжок, вниз — выпить шот: палец не надо уводить с дороги
   }, { passive: true });
   // мышь: клик по полю — прыжок
   cvs.addEventListener('mousedown', (e) => { if (e.button === 0) act('jump'); });
@@ -7450,7 +7501,7 @@ details.part[open] summary::after { content: " ▴"; }
      если забег оборвался без финиша, паузы и кнопки «Меню», при следующем запуске показываем на заставке, что было в последнюю
      секунду. `?gfx=2d` в адресе — запуск без 3D (проверить, не в графике ли дело); звук отключается кнопкой. */
   const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
-  const VER = '27.12-и'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
+  const VER = '27.12-л'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
   const BB = 'dusty_blackbox', bbLog = [];
   let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
   // последнее касание: где началось (в долях экрана), куда и на сколько сдвинулось — жест от края экрана iPhone может увести страницу

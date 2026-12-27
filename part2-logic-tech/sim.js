@@ -17,10 +17,11 @@
   }
   D.rng = mulberry32;
 
-  // Каденс: игрок выбирает 160…200. Каждый пустой запас (гель, питьё, еда) −10, бустер — 5 с на 210.
+  // Каденс растёт сам: со старта 160 → 200, после столкновения 120 → 200 за 5 с (rise — в секунду), но только пока есть гель и
+  // питьё (заказчик, 27.12.2026; кнопок «+» и «−» больше нет). Каждый пустой запас −10, шот — 5 с на 210.
   // Столкновение с препятствием сбивает выбранный каденс до 120 (hit) — сам он не возвращается, поднимать обратно
   // кнопкой «+» (решение заказчика, 09.12.2026). Скорость растёт со степенью каденса: шаг чаще и длиннее.
-  D.CAD = { min: 160, max: 200, start: 160, step: 4, hit: 120, ref: 180, exp: 1.8, empty: 10, boost: 210, floor: 60 };
+  D.CAD = { min: 160, max: 200, start: 160, rise: 16, hit: 120, ref: 180, exp: 1.8, empty: 10, boost: 210, floor: 60 };
   D.BASE_SPEED = 16.2 * L / 2600; // средняя скорость мира на каденсе 180; по ходу забега × D.paceAt(z)
   D.V200 = (z) => L / 133 * D.paceAt(z); // скорость мира на каденсе 200 в этом месте трассы, ед./с
   D.JUMP_V = 9.2; D.GRAVITY = 30; // в воздухе 0,61 с: ряды к финишу идут чаще, прыжок должен успевать
@@ -28,7 +29,12 @@
   // Запасы: сколько игровых секунд действует порция (секунда игры = минута марафона: гель — 20 минут бега)
   D.SUPPLY = { gel: 20, drink: 25, food: 30 };
   D.SUPPLY_WARN = 5;   // предупреждение за 5 с до конца запаса
-  D.BOOST_T = 5;       // бустер: 5 с на каденсе 210
+  D.BOOST_T = 5;       // шот: 5 с на каденсе 210
+  /* Шоты (кофеин, магний, пуэр) не срабатывают сразу, а ложатся в карман; выпить можно когда угодно — кнопкой внизу или
+     свайпом вниз (заказчик, 27.12.2026). start — сколько с собой на старте, pocket — сколько влезает, supply — до скольких
+     секунд шот подтягивает кончающиеся запасы, oops — сколько секунд после столкновения есть, чтобы стереть ошибку шотом:
+     один раз за забег, и только если до неё забег был чистым. */
+  D.SHOT = { start: ['caffeine'], pocket: 2, supply: 6, oops: 3 };
   // Переход на шаг: кончился гель или питьё — через WALK_GRACE секунд герой выдыхается и идёт пешком
   // (каденс шага WALK_CAD, скорость WALK_SPEED), пока не подберёт то, чего не хватает. Еда по-прежнему даёт каденс −10.
   D.WALK = { supplies: ['gel', 'drink'], grace: 1.5, cad: 116, speed: 7.0, accel: 1.2 };
@@ -42,7 +48,7 @@
       { id: 'water', name: 'Вода', color: '#9fdcff' }, { id: 'iso', name: 'Изотоник', color: '#ffb21a' }, { id: 'cola', name: 'Кола', color: '#c8102e' }] },
     food: { label: 'ЕДА', supply: 'food', bonus: 8, color: '#ffd23f', variants: [
       { id: 'banana', name: 'Банан', color: '#ffd23f' }, { id: 'orange', name: 'Апельсин', color: '#ff8c1a' }, { id: 'burger', name: 'Бургер', color: '#c9772e' }] },
-    boost: { label: 'БУСТЕР', bonus: 12, color: '#ff9b2e', variants: [
+    boost: { label: 'ШОТ', bonus: 12, color: '#ff9b2e', variants: [
       { id: 'caffeine', name: 'Кофеин', color: '#8a4f22' }, { id: 'magnesium', name: 'Магний', color: '#39e27a' }, { id: 'puer', name: 'Пуэр', color: '#7a2e1c' }] },
     pacer: { label: 'ПЕЙСЕР', bonus: 5, sub: 'защита от столкновений 8 с', color: '#8b5cff' },
     highfive: { label: 'ДАЙ ПЯТЬ', bonus: 4, sub: 'болельщики заряжают', color: '#c8ff1a' }
@@ -87,9 +93,9 @@
   /* Уровни: выиграл забег — следующий сложнее (ряды плотнее, собаки и самокаты быстрее, трудное начинается раньше).
      Так попотеть придётся любому: сложность догоняет игрока. */
   D.LEVEL_MAX = 10;
-  D.starBonus = (g) => D.STAR_BONUS + 1.5 * (g.level - 1); // звёзды с уровнем тоже прибавляют
+  D.starBonus = (g) => D.STAR_BONUS + (g.level - 1); // звёзды с уровнем тоже прибавляют
   const levelOf = (l) => clamp(Math.round(l) || 1, 1, D.LEVEL_MAX);
-  const HARD = (l) => 3.6 + 0.33 * (l - 1); // «градус» сложности: первый уровень уже не прогулка, дальше растёт ровно
+  const HARD = (l) => 4 + 0.3 * (l - 1); // «градус» сложности: первый уровень уже не прогулка, дальше растёт ровно
   // «Стена» — как в настоящем марафоне после 30 км: запасы тают быстрее
   D.WALL = { from: 30, to: 36, drain: 1.5 };
   // Дорожка соперников — для обгона, а не чтобы прятаться от препятствий: дольше free секунд подряд — штраф pen каждую секунду
@@ -99,7 +105,7 @@
   const IDEAL_T = D.RECORD_SEC / TS;
   D.ITEM_COUNT = {
     gel: 2 * Math.ceil(IDEAL_T / D.SUPPLY.gel), drink: 2 * Math.ceil(IDEAL_T / D.SUPPLY.drink), food: 2 * Math.ceil(IDEAL_T / D.SUPPLY.food),
-    boost: 8, pacer: 3, highfive: 7
+    boost: 6, pacer: 3, highfive: 7
   };
 
   /* ---------------- План трассы ---------------- */
@@ -195,11 +201,12 @@
       };
       const wide = (lane, extra) => add('puddle', lane, Object.assign({ wide: true, x: (LANES[lane] + LANES[lane + 1]) / 2 }, extra)); // одна большая лужа вместо двух рядом
       const djCalm = k >= 23.2 && k <= 24.9;
-      const overdue = want.length && k - want[0].km > 0.8; // ништяк опаздывает — ряд без препятствий
+      const due = want.find((w) => w.type !== 'boost'), overdue = due && k - due.km > 0.8; // ништяк опаздывает — ряд без препятствий
       const wet = truck && z < truck.until ? truck : null;
+      const shotDue = want.find((w) => w.type === 'boost' && w.km <= k);
       let t = '';
       // один и тот же ряд два раза подряд не ставим — пробуем другой
-      for (let n = 0; n < 4 && (!n || (t === last && t !== 'empty' && t !== 'wet' && t !== 'snake')); n++) t = wet ? 'wet' : snake.length ? 'snake' : overdue ? 'empty' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.4], ['fanbarrier', 0.4]]) : weighted(r, [
+      for (let n = 0; n < 4 && (!n || (t === last && t !== 'empty' && t !== 'wet' && t !== 'snake')); n++) t = wet ? 'wet' : snake.length ? 'snake' : overdue ? 'empty' : shotDue && held < 0 ? 'shot' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.4], ['fanbarrier', 0.4]]) : weighted(r, [
         ['empty', 0.1 + 1.1 * (1 - d) * (1 - d)],
         ['puddle', 2.2 - 0.6 * d],
         ['fanbarrier', 1.6],
@@ -235,11 +242,19 @@
         if (k >= D.UNLOCK.riders && r() < 0.3 + 0.2 * d) ride(others[0], true);
         else if (r() < 0.2 + 0.6 * d) add(r() < 0.5 ? 'volunteer' : 'fanbarrier', others[0]);
         row.held = lane; reserve = { lane, until: z + D.RIDER.v * D.RIDER.far * 0.8 };
+      } else if (t === 'shot') {
+        // шот висит над барьером: взять можно только в прыжке; дальше по трассе соседнюю полосу ещё и сторожат
+        const ls = shuffle(r, [0, 1, 2].filter((l) => l !== lastItemLane)), l = ls[0];
+        add('fanbarrier', l);
+        add('boost', l, { variant: variant('boost', k), high: true }); lastItemLane = l; want.splice(want.indexOf(shotDue), 1);
+        if (r() < 0.25 + 0.6 * d) add(r() < 0.6 ? 'volunteer' : 'puddle', [0, 1, 2].filter((i) => i !== l)[Math.floor(r() * 2)]);
       } else if (t === 'truck') {
         // свободна только крайняя полоса
         const lane = r() < 0.5 ? 0 : 1;
         const o = add('truck', lane, { x: (LANES[lane] + LANES[lane + 1]) / 2, zr: z });
         truck = { o, lane, free: lane ? 0 : 2, n: 0, until: z + D.TRUCK.v * D.TRUCK.far + D.TRUCK.len }; truckKm = k;
+        const w = want.find((q) => q.type === 'boost' && q.km <= k + 3); // иногда на узкой свободной полосе лежит шот
+        if (w && truck.free !== lastItemLane && r() < 0.6) { add('boost', truck.free, { variant: variant('boost', k) }); lastItemLane = truck.free; want.splice(want.indexOf(w), 1); }
       } else if (t === 'wet') {
         // мокрый след: лужи там, где проехала машина. В первом ряду свободная полоса занята — через лужу придётся прыгать
         const n = truck.n++, one = Math.floor(r() * 2);
@@ -270,6 +285,8 @@
         const w = want[j];
         // «дай пять» — болельщик у правого края, а не предмет на полосе: правило линии на него не действует
         const hf = w.type === 'highfive';
+        if (row.objs.some((o) => o.kind === 'item')) break;
+        if (w.type === 'boost' && t !== 'truck') continue; // шоты — только над барьером или на узкой полосе рядом с поливалкой
         const lanes = (hf ? [2] : shuffle(r, [0, 1, 2])).filter((l) => !row.block[l] && (hf || l !== lastItemLane));
         if (!lanes.length) continue;
         const l = lanes[0];
@@ -569,11 +586,11 @@
       t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0, pace: D.paceAt(0),
       cad: D.CAD.start, cadEff: D.CAD.start, gel: D.SUPPLY.gel, drink: D.SUPPLY.drink, food: D.SUPPLY.food, hr: 92,
       walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, knock: false,
-      flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff', cutT: 0,
+      flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff', cutT: 0, pocket: D.SHOT.start.slice(), shotT: 0, oopsT: 0, forgiven: '',
       objIdx: 0, overtakes: 0, position: 1 + rivals.filter((rv) => rv.z0 > 0).length, total: rivals.length + 1,
       district: 0, unlocked: {}, warn: { gel: false, drink: false, food: false }, splits: [],
       finished: false, finishT: 0, result: 0, finalPos: 0, phase: 0,
-      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0, walkSec: 0, walks: 0, empties: 0, cuts: 0 },
+      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0, walkSec: 0, walks: 0, empties: 0, cuts: 0, shots: 0 },
       events: []
     };
   };
@@ -583,10 +600,10 @@
      снимок, после перезагрузки забег собирается заново из того же сида и продолжается с того же места. В снимке только то,
      что не восстановить из сида: состояние героя, счётчики и какие ништяки и препятствия уже пройдены. */
   const SAVE_NUM = ['t', 'pz', 'px', 'lane', 'speed', 'cad', 'cadEff', 'gel', 'drink', 'food', 'hr', 'walkT', 'walkGraceT', 'walkFrac', 'bonus', 'penalty',
-    'boostT', 'pacerT', 'objIdx', 'shoutIdx', 'district', 'phase', 'position', 'overtakes'];
+    'boostT', 'pacerT', 'objIdx', 'shoutIdx', 'district', 'phase', 'position', 'overtakes', 'oopsT'];
   D.saveGame = function (g) {
     if (!g || g.finished) return null;
-    const s = { v: 3, seed: g.seed, level: g.level, rivalLane: g.rivalLane, objs: g.plan.objs.length, riv: g.rivals.length };
+    const s = { v: 5, pocket: g.pocket, forgiven: g.forgiven, seed: g.seed, level: g.level, rivalLane: g.rivalLane, objs: g.plan.objs.length, riv: g.rivals.length };
     for (const k of SAVE_NUM) s[k] = Math.round(g[k] * 1e4) / 1e4;
     s.walking = g.walking; s.knock = g.knock; s.boostKind = g.boostKind; s.unlocked = Object.keys(g.unlocked); s.splits = g.splits; s.stats = g.stats;
     s.taken = []; s.hit = [];
@@ -595,11 +612,12 @@
   };
   // null — снимок не подходит (другая версия трассы или другой список соперников): тогда просто меню
   D.loadGame = function (participants, s) {
-    if (!s || s.v !== 3 || !(s.pz >= 0 && s.pz < L)) return null;
+    if (!s || s.v !== 5 || !(s.pz >= 0 && s.pz < L)) return null;
     for (const k of SAVE_NUM) if (typeof s[k] !== 'number' || !isFinite(s[k])) return null;
     const g = D.newGame(participants, s.seed, { rivalLane: s.rivalLane, level: s.level });
     if (g.plan.objs.length !== s.objs || g.rivals.length !== s.riv) return null;
     for (const k of SAVE_NUM) g[k] = s[k];
+    g.pocket = (s.pocket || []).slice(0, D.SHOT.pocket); g.forgiven = s.forgiven || '';
     g.pace = D.paceAt(g.pz); g.walking = !!s.walking; g.knock = !!s.knock; g.boostKind = s.boostKind || '';
     (s.unlocked || []).forEach((k) => { g.unlocked[k] = true; });
     g.splits = s.splits || []; g.stats = Object.assign(g.stats, s.stats);
@@ -619,8 +637,21 @@
     if (a === 'left') g.lane = Math.max(g.rivalLane ? -1 : 0, g.lane - 1); // −1 — дорожка соперников
     else if (a === 'right') g.lane = Math.min(2, g.lane + 1);
     else if (a === 'jump') { if (g.y <= 0.001) { g.vy = D.JUMP_V; g.events.push({ kind: 'jump' }); } }
-    else if (a === 'cadUp') { g.cad = Math.min(D.CAD.max, g.cad + D.CAD.step); if (g.cad >= D.CAD.min) g.knock = false; }
-    else if (a === 'cadDown') { if (g.cad > D.CAD.min) g.cad = Math.max(D.CAD.min, g.cad - D.CAD.step); } // сбитый (ниже 160) «−» не трогает
+    else if (a === 'shot') {
+      const id = g.pocket.shift();
+      if (!id) { g.events.push({ kind: 'shotNo', title: 'КАРМАН ПУСТ', sub: 'шоты висят над барьерами — хватай в прыжке' }); return; }
+      const v = D.ITEMS.boost.variants.find((x) => x.id === id), oops = g.oopsT > 0 && Object.keys(g.stats.hits)[0];
+      g.stats.shots++; g.cad = D.CAD.max; g.knock = false; g.oopsT = 0;
+      g.boostT += D.BOOST_T; g.boostKind = id; g.shotT = 0.6;
+      // тянет ещё несколько секунд, если запасы на исходе; с шага — сразу на бег
+      for (const k of ['gel', 'drink', 'food']) g[k] = Math.max(g[k], D.SHOT.supply);
+      g.walking = false; g.walkGraceT = 0;
+      g.speed = Math.max(g.speed, D.BASE_SPEED * Math.pow(D.CAD.max / D.CAD.ref, D.CAD.exp) * g.pace * 0.95); // рывок: скорость сразу, без разгона
+      if (oops) {
+        g.forgiven = oops; g.penalty -= D.OBST[oops].pen; g.stats.penaltySec -= D.OBST[oops].pen; delete g.stats.hits[oops];
+        g.events.push({ kind: 'forgive', title: 'ОШИБКА СТЁРТА', sub: 'забег снова чистый. Второй раз не простится' });
+      } else g.events.push({ kind: 'shot', title: v.name.toUpperCase() + '-ШОТ!', sub: 'каденс ' + D.CAD.boost + ' на ' + D.BOOST_T + ' секунд' });
+    }
   };
 
   // Фактический каденс: бустер — 210; иначе выбранный (после столкновения он сбит до 120) минус 10 за каждый пустой запас
@@ -646,13 +677,17 @@
       if (o.type === 'gel') title = 'ГЕЛЬ ' + v.name + ' −' + def.bonus + ' сек';
       sub = D.SUPPLY_NAME[k] + ' на ' + D.SUPPLY[k] + ' с' + (wasEmpty ? ' · каденс +' + D.CAD.empty : '');
     } else if (o.type === 'boost') {
-      g.boostT = D.BOOST_T; g.boostKind = v.id;
-      if (g.cad < D.CAD.min) { g.cad = D.CAD.min; g.knock = false; } // бустер поднимает сбитый каденс до 160
-      sub = D.BOOST_T + ' с на каденсе ' + D.CAD.boost;
+      const full = g.pocket.length >= D.SHOT.pocket;
+      if (!full) g.pocket.push(v.id);
+      title = full ? 'КАРМАН ПОЛОН' : v.name.toUpperCase() + '-ШОТ В КАРМАНЕ';
+      sub = full ? 'больше двух шотов не влезает — пей' : g.stats.shots ? '' : 'кнопка внизу или смахни вниз';
     } else if (o.type === 'pacer') g.pacerT = 8;
     g.pickT = 0.5; g.pickColor = v ? v.color : def.color;
     g.events.push({ kind: 'item', type: o.type, variant: o.variant, title, sub, good: true });
   }
+
+  // можно ли стереть ошибку шотом: одно столкновение за забег, шот в кармане, больше замедлений не было
+  D.canForgive = (g) => g.pocket.length > 0 && !g.forgiven && !g.stats.walks && !g.stats.empties && Object.values(g.stats.hits).reduce((a, b) => a + b, 0) === 1;
 
   function hit(g, o) {
     const def = D.OBST[o.type];
@@ -668,8 +703,10 @@
     g.stats.hits[o.type] = (g.stats.hits[o.type] || 0) + 1;
     // выбранный каденс сбит до 120 и сам не вернётся — игрок разгоняется кнопкой «+»
     g.cad = D.CAD.hit; g.knock = true;
-    const parts = ['каденс ' + D.CAD.hit + ' — разгоняйся кнопкой «+»'];
-    if (g.boostT > 0) { g.boostT = 0; parts.push('бустер прерван'); }
+    const parts = ['каденс ' + D.CAD.hit + (g.pocket.length ? ' — выпей шот, и сразу 200' : ' — разгоняется сам')];
+    if (g.boostT > 0) { g.boostT = 0; parts.push('шот прерван'); }
+    g.oopsT = D.canForgive(g) ? D.SHOT.oops : 0;
+    if (g.oopsT) { parts.length = 0; parts.push('выпей шот за ' + D.SHOT.oops + ' секунды — ошибка сотрётся'); }
     if (o.type === 'photographer') g.flashT = 0.4;
     g.invulnT = 1.0; g.hitT = 0.45;
     g.events.push({ kind: 'hit', type: o.type, title: def.label + ' +' + def.pen + ' сек', sub: parts.join(', '), good: false });
@@ -698,7 +735,7 @@
 
     // таймеры эффектов идут в реальном времени симуляции
     g.pacerT = Math.max(0, g.pacerT - dt); g.invulnT = Math.max(0, g.invulnT - dt); g.flashT = Math.max(0, g.flashT - dt);
-    g.hitT = Math.max(0, g.hitT - dt); g.pickT = Math.max(0, g.pickT - dt);
+    g.hitT = Math.max(0, g.hitT - dt); g.shotT = Math.max(0, g.shotT - dt); g.oopsT = Math.max(0, g.oopsT - dt); g.pickT = Math.max(0, g.pickT - dt);
     if (g.boostT > 0) { g.boostT = Math.max(0, g.boostT - dt); if (g.boostT === 0) g.events.push({ kind: 'boostEnd' }); }
 
     // запасы тают по секундам игры; за 5 с до конца — предупреждение, на нуле — каденс −10
@@ -721,6 +758,10 @@
       }
     } else if (!dry.length) g.walkGraceT = 0;
     if (g.walking) { g.walkT += dt; g.stats.walkSec += dt; }
+
+    // каденс поднимается сам, пока есть гель и питьё
+    if (!g.walking && g.gel > 0 && g.drink > 0 && g.cad < D.CAD.max) g.cad = Math.min(D.CAD.max, g.cad + D.CAD.rise * dt);
+    if (g.cad >= D.CAD.max) g.knock = false;
 
     const f = D.speedFactors(g);
     g.cadEff = f.cad;
@@ -776,7 +817,7 @@
       if (dz < -1.2 || dz > 1.2) continue;
       if (o.kind === 'item') {
         if (Math.abs(dz) < 0.9) {
-          const ok = o.type === 'highfive' ? g.px > 0.8 : (Math.abs(o.x - g.px) < 0.8 && g.y < 1.5);
+          const ok = o.type === 'highfive' ? g.px > 0.8 : (Math.abs(o.x - g.px) < 0.8 && g.y < 1.5 && (!o.high || g.y > 0.35));
           if (ok) collect(g, o);
         }
       } else {
@@ -855,6 +896,7 @@
     const di = D.findDistrict(Math.min(km, 42.19));
     if (di !== g.district) { g.district = di; g.events.push({ kind: 'district', title: D.DISTRICTS[di].name, sub: '' }); }
     const unlockMsgs = [
+      ...(g.level === 1 ? [[0.35, 'shot', 'ШОТ В КАРМАНЕ', 'кнопка внизу: сразу каденс 200 и рывок']] : []),
       [D.UNLOCK.volunteer, 'u2', 'НОВОЕ НА ТРАССЕ', 'волонтёры — их не перепрыгнуть'],
       [5, 'u5', 'НОВОЕ НА ТРАССЕ', 'собаки носятся через всю дорогу'],
       [D.UNLOCK.scooter, 'u8', 'ОСТОРОЖНО', 'самокатчики петляют по всем полосам'],

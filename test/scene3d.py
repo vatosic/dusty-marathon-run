@@ -15,6 +15,7 @@ SCENES = {
  'cross': [31, [dict(type='scooter', x=1.2, dz=4.2, dir=1, turn=1), dict(type='scooter', x=-0.9, dz=5.5, dir=-1, turn=-1), dict(type='dog', x=0.75, dz=8, dir=1, turn=1), dict(type='dog', x=-0.75, dz=8, dir=-1, turn=-1)], dict(phase=2)],
  'truck': [31, [dict(type='truck', x=-0.725, lane=0, dz=9, zr=5000, moving=True)], dict(phase=2, lane=2, px=1.3)],
  'truck2': [31, [dict(type='truck', x=0.725, lane=1, dz=30, zr=5000, moving=True), dict(type='puddle', x=0, dz=5)], dict(phase=2, lane=0, px=-1.45)],
+ 'shot': [13, [dict(type='fanbarrier', x=0, lane=0, dz=4.4), dict(type='boost', variant='magnesium', high=True, x=0, dz=4.4), dict(type='volunteer', x=1.45, dz=4.4)], dict(phase=2, y=0.2, vy=6)],
  'mix': [31, [dict(type='puddle', x=-0.725, lane=0, wide=True, dz=4), dict(type='fanbarrier', x=1.45, dz=4), dict(type='volunteer', x=-1.45, dz=11), dict(type='puddle', x=0, dz=11)], dict(phase=2)],
  'duo': [31, [dict(type='rider', x=0, dz=4.5, turn=0), dict(type='rider', x=1.45, dz=8.5, turn=0, alt=True), dict(type='dog', x=-0.7, dz=2.6, turn=-1), dict(type='dog', x=-1.4, dz=4.2, turn=1, alt=True)], dict(phase=2, lane=0, px=-1.45)],
  'rider': [31, [dict(type='rider', x=0, dz=5, turn=0), dict(type='volunteer', x=1.45, dz=5), dict(type='rider', x=-1.45, dz=17, turn=0)], dict(phase=2, lane=2, px=0.75, vx=8)],

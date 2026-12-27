@@ -28,7 +28,7 @@ function play(seed, P) {
         for (let l = 0; l < 3; l++) {
           let s = -Math.abs(l - g.lane) * 3;
           for (const o of row.objs) {
-            if (o.kind === 'item') { if (!o.taken && o.lane === l) s += { gel: val('gel'), drink: val('drink'), food: val('food'), boost: 14, pacer: 12 }[o.type] || 0; continue; }
+            if (o.kind === 'item') { if (!o.taken && o.lane === l) s += { gel: val('gel'), drink: val('drink'), food: val('food'), boost: !D.SHOT ? 14 : g.pocket.length < D.SHOT.pocket ? 30 : 0, pacer: 12 }[o.type] || 0; continue; }
             const def = D.OBST[o.type]; let x = o.x;
             if (o.type === 'photographer') x = LANES[o.target];
             else x = see(o, g, tt, row, P);
@@ -43,7 +43,9 @@ function play(seed, P) {
           if (tt < 0.3 + jumpErr && tt > 0.02) D.act(g, 'jump');
         }
       }
-      if (g.cad < (g.knock ? 200 : P.cad)) D.act(g, 'cadUp');
+      if (!D.SHOT) { if (g.cad < (g.knock ? 200 : P.cad)) D.act(g, 'cadUp'); }
+      // шот: после удара — как только сообразит (0,5–1,5 с), перед концом запаса, при полном кармане и на последних километрах
+      else if (g.pocket.length && g.boostT <= 0 && r() < 0.06 && (g.knock || g.walking || Math.min(g.gel, g.drink) < 1.5 || g.pocket.length === D.SHOT.pocket || D.zToKm(g.pz) > 36)) D.act(g, 'shot');
     }
     D.update(g, dt); g.events.length = 0;
   }
