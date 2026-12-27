@@ -260,9 +260,25 @@ const cadOf = (g) => D.speedFactors(g).cad;
   ok(g.cad === 120 && cadOf(g) === 120 && g.penalty === 5, 'лужа: каденс сбит с 200 до 120 и +5 с');
   run(g, 6); ok(g.cad === 120 && cadOf(g) === 120 && g.knock, 'сам каденс после столкновения не возвращается');
   D.act(g, 'cadDown'); ok(g.cad === 120, '«−» сбитый каденс не трогает');
-  D.act(g, 'cadUp'); ok(g.cad === 124 && g.knock, '«+» поднимает сбитый каденс по шагу');
-  for (let i = 0; i < 9; i++) D.act(g, 'cadUp'); ok(g.cad === 160 && !g.knock, 'десять нажатий «+» — снова 160');
-  for (let i = 0; i < 12; i++) D.act(g, 'cadUp'); ok(g.cad === 200, 'и дальше до 200');
+  D.act(g, 'cadUp'); ok(g.cad === 140 && g.knock, '«+» поднимает сбитый каденс по шагу');
+  D.act(g, 'cadUp'); ok(g.cad === 160 && !g.knock, 'два нажатия «+» — снова 160');
+  D.act(g, 'cadUp'); D.act(g, 'cadUp'); ok(g.cad === 200, 'четыре нажатия — со 120 до 200');
+  // рывок: три ништяка подряд без столкновений — и каденс сразу 200
+  {
+    const three = (z) => [0, 1, 2].map((i) => mk('gel', z + i * 14, 1, { variant: 'sis' }));
+    let q = rigged(three(20)); D.act(q, 'rush'); ok(q.cad === 160 && q.charge === 0 && !q.stats.rushes, 'незаряженный рывок не срабатывает');
+    until(q, (x) => x.stats.items.gel === 2, 8); ok(q.charge === 2, 'два ништяка — две трети заряда');
+    const ev = []; until(q, (x) => { for (const e of x.events) ev.push(e.kind); x.events.length = 0; return x.charge === 3; }, 5); for (const e of q.events) ev.push(e.kind);
+    ok(q.charge === 3 && ev.includes('rushReady'), 'третий ништяк зажигает рывок');
+    q.plan.objs.push(mk('puddle', q.pz + 14, 1)); until(q, (x) => x.knock, 4);
+    ok(q.knock && q.cad === 120 && q.charge === 3, 'столкновение готовый рывок не отнимает');
+    run(q, 1.5); D.act(q, 'rush');
+    ok(q.cad === 200 && !q.knock && q.charge === 0 && cadOf(q) === D.CAD.boost && q.speed > D.BASE_SPEED * q.pace, 'рывок: со 120 сразу 200, скорость тоже сразу');
+    run(q, D.RUSH.t + 0.1); ok(cadOf(q) === 200 && q.boostT === 0, 'после рывка остаётся 200');
+    q = rigged(three(20).slice(0, 2).concat([mk('puddle', 48, 1)])); until(q, (x) => x.knock, 8); ok(q.charge === 0, 'столкновение сбивает недобранный заряд');
+    q = rigged([]); q.charge = 3; q.gel = 0; run(q, D.WALK.grace + 0.2); D.act(q, 'rush'); ok(q.walking && q.charge === 3 && !q.stats.rushes, 'на шаге рывок не тратится');
+    q = rigged([]); q.charge = 2; const w = D.saveGame(D.newGame(D.clubParticipants(), 5)); w.charge = 2; ok(D.loadGame(D.clubParticipants(), w).charge === 2, 'заряд сохраняется при обрыве забега');
+  }
   for (const t of ['fanbarrier', 'volunteer']) {
     g = rigged([mk(t, 12, 1)]); g.cad = 180; until(g, (gg) => gg.knock, 4);
     ok(g.cad === 120 && cadOf(g) === 120 && g.stats.hits[t] === 1, t + ': каденс сбит до 120');

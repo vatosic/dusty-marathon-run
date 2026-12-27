@@ -20,9 +20,13 @@
   // Каденс: игрок выбирает 160…200. Каждый пустой запас (гель, питьё, еда) −10, бустер — 5 с на 210.
   // Столкновение с препятствием сбивает выбранный каденс до 120 (hit) — сам он не возвращается, поднимать обратно
   // кнопкой «+» (решение заказчика, 09.12.2026). Скорость растёт со степенью каденса: шаг чаще и длиннее.
-  D.CAD = { min: 160, max: 200, start: 160, step: 4, hit: 120, ref: 180, exp: 1.8, empty: 10, boost: 210, floor: 60 };
+  D.CAD = { min: 160, max: 200, start: 160, step: 20, hit: 120, ref: 180, exp: 1.8, empty: 10, boost: 210, floor: 60 };
   D.BASE_SPEED = 16.2 * L / 2600; // средняя скорость мира на каденсе 180; по ходу забега × D.paceAt(z)
   D.V200 = (z) => L / 133 * D.paceAt(z); // скорость мира на каденсе 200 в этом месте трассы, ед./с
+  /* Рывок (заказчик, 27.12.2026: «со 120 до 200 очень долго набирать плюсиком»). Собрал need ништяков подряд, ни во что не
+     врезавшись, — кнопка загорается: каденс сразу 200 и t секунд на 210. Готовый заряд столкновение не отнимает — он как раз
+     на этот случай; сбивается только недобранный. «Минуса» больше нет, а «+» поднимает по 20: со 120 до 200 — четыре нажатия. */
+  D.RUSH = { need: 3, t: 2 };
   D.JUMP_V = 9.2; D.GRAVITY = 30; // в воздухе 0,61 с: ряды к финишу идут чаще, прыжок должен успевать
 
   // Запасы: сколько игровых секунд действует порция (секунда игры = минута марафона: гель — 20 минут бега)
@@ -569,11 +573,11 @@
       t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0, pace: D.paceAt(0),
       cad: D.CAD.start, cadEff: D.CAD.start, gel: D.SUPPLY.gel, drink: D.SUPPLY.drink, food: D.SUPPLY.food, hr: 92,
       walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, knock: false,
-      flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff', cutT: 0,
+      flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff', cutT: 0, charge: 0, rushT: 0,
       objIdx: 0, overtakes: 0, position: 1 + rivals.filter((rv) => rv.z0 > 0).length, total: rivals.length + 1,
       district: 0, unlocked: {}, warn: { gel: false, drink: false, food: false }, splits: [],
       finished: false, finishT: 0, result: 0, finalPos: 0, phase: 0,
-      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0, walkSec: 0, walks: 0, empties: 0, cuts: 0 },
+      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0, walkSec: 0, walks: 0, empties: 0, cuts: 0, rushes: 0 },
       events: []
     };
   };
@@ -583,10 +587,10 @@
      снимок, после перезагрузки забег собирается заново из того же сида и продолжается с того же места. В снимке только то,
      что не восстановить из сида: состояние героя, счётчики и какие ништяки и препятствия уже пройдены. */
   const SAVE_NUM = ['t', 'pz', 'px', 'lane', 'speed', 'cad', 'cadEff', 'gel', 'drink', 'food', 'hr', 'walkT', 'walkGraceT', 'walkFrac', 'bonus', 'penalty',
-    'boostT', 'pacerT', 'objIdx', 'shoutIdx', 'district', 'phase', 'position', 'overtakes'];
+    'boostT', 'pacerT', 'objIdx', 'shoutIdx', 'district', 'phase', 'position', 'overtakes', 'charge'];
   D.saveGame = function (g) {
     if (!g || g.finished) return null;
-    const s = { v: 3, seed: g.seed, level: g.level, rivalLane: g.rivalLane, objs: g.plan.objs.length, riv: g.rivals.length };
+    const s = { v: 4, seed: g.seed, level: g.level, rivalLane: g.rivalLane, objs: g.plan.objs.length, riv: g.rivals.length };
     for (const k of SAVE_NUM) s[k] = Math.round(g[k] * 1e4) / 1e4;
     s.walking = g.walking; s.knock = g.knock; s.boostKind = g.boostKind; s.unlocked = Object.keys(g.unlocked); s.splits = g.splits; s.stats = g.stats;
     s.taken = []; s.hit = [];
@@ -595,7 +599,7 @@
   };
   // null — снимок не подходит (другая версия трассы или другой список соперников): тогда просто меню
   D.loadGame = function (participants, s) {
-    if (!s || s.v !== 3 || !(s.pz >= 0 && s.pz < L)) return null;
+    if (!s || s.v !== 4 || !(s.pz >= 0 && s.pz < L)) return null;
     for (const k of SAVE_NUM) if (typeof s[k] !== 'number' || !isFinite(s[k])) return null;
     const g = D.newGame(participants, s.seed, { rivalLane: s.rivalLane, level: s.level });
     if (g.plan.objs.length !== s.objs || g.rivals.length !== s.riv) return null;
@@ -620,7 +624,15 @@
     else if (a === 'right') g.lane = Math.min(2, g.lane + 1);
     else if (a === 'jump') { if (g.y <= 0.001) { g.vy = D.JUMP_V; g.events.push({ kind: 'jump' }); } }
     else if (a === 'cadUp') { g.cad = Math.min(D.CAD.max, g.cad + D.CAD.step); if (g.cad >= D.CAD.min) g.knock = false; }
-    else if (a === 'cadDown') { if (g.cad > D.CAD.min) g.cad = Math.max(D.CAD.min, g.cad - D.CAD.step); } // сбитый (ниже 160) «−» не трогает
+    else if (a === 'rush') {
+      const left = D.RUSH.need - g.charge;
+      if (left > 0) { g.events.push({ kind: 'rushNo', title: 'РЫВОК ЗАРЯЖАЕТСЯ', sub: 'собери ещё ' + left + (left === 1 ? ' ништяк' : ' ништяка') + ' подряд без столкновений' }); return; }
+      if (g.walking) { g.events.push({ kind: 'rushNo', title: 'НЕТ СИЛ НА РЫВОК', sub: 'сначала подбери ' + D.WALK.supplies.filter((k) => g[k] <= 0).map((k) => D.SUPPLY_NAME[k]).join(' и ') }); return; }
+      g.charge = 0; g.stats.rushes++; g.cad = D.CAD.max; g.knock = false;
+      g.boostT += D.RUSH.t; g.boostKind = 'rush'; g.rushT = 0.6;
+      g.speed = Math.max(g.speed, D.BASE_SPEED * Math.pow(D.CAD.max / D.CAD.ref, D.CAD.exp) * g.pace * 0.95); // именно рывок: скорость сразу, без разгона
+      g.events.push({ kind: 'rush', title: 'РЫВОК!', sub: 'каденс сразу ' + D.CAD.max });
+    } else if (a === 'cadDown') { if (g.cad > D.CAD.min) g.cad = Math.max(D.CAD.min, g.cad - D.CAD.step); } // сбитый (ниже 160) «−» не трогает
   };
 
   // Фактический каденс: бустер — 210; иначе выбранный (после столкновения он сбит до 120) минус 10 за каждый пустой запас
@@ -651,6 +663,7 @@
       sub = D.BOOST_T + ' с на каденсе ' + D.CAD.boost;
     } else if (o.type === 'pacer') g.pacerT = 8;
     g.pickT = 0.5; g.pickColor = v ? v.color : def.color;
+    if (g.charge < D.RUSH.need && ++g.charge === D.RUSH.need) g.events.push({ kind: 'rushReady', title: 'РЫВОК ГОТОВ', sub: 'жми огонь внизу или смахни вниз', first: !g.stats.rushes });
     g.events.push({ kind: 'item', type: o.type, variant: o.variant, title, sub, good: true });
   }
 
@@ -668,7 +681,8 @@
     g.stats.hits[o.type] = (g.stats.hits[o.type] || 0) + 1;
     // выбранный каденс сбит до 120 и сам не вернётся — игрок разгоняется кнопкой «+»
     g.cad = D.CAD.hit; g.knock = true;
-    const parts = ['каденс ' + D.CAD.hit + ' — разгоняйся кнопкой «+»'];
+    if (g.charge < D.RUSH.need) g.charge = 0;
+    const parts = ['каденс ' + D.CAD.hit + (g.charge >= D.RUSH.need ? ' — жми рывок!' : ' — разгоняйся кнопкой «+»')];
     if (g.boostT > 0) { g.boostT = 0; parts.push('бустер прерван'); }
     if (o.type === 'photographer') g.flashT = 0.4;
     g.invulnT = 1.0; g.hitT = 0.45;
@@ -698,7 +712,7 @@
 
     // таймеры эффектов идут в реальном времени симуляции
     g.pacerT = Math.max(0, g.pacerT - dt); g.invulnT = Math.max(0, g.invulnT - dt); g.flashT = Math.max(0, g.flashT - dt);
-    g.hitT = Math.max(0, g.hitT - dt); g.pickT = Math.max(0, g.pickT - dt);
+    g.hitT = Math.max(0, g.hitT - dt); g.rushT = Math.max(0, g.rushT - dt); g.pickT = Math.max(0, g.pickT - dt);
     if (g.boostT > 0) { g.boostT = Math.max(0, g.boostT - dt); if (g.boostT === 0) g.events.push({ kind: 'boostEnd' }); }
 
     // запасы тают по секундам игры; за 5 с до конца — предупреждение, на нуле — каденс −10

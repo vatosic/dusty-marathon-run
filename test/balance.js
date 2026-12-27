@@ -43,6 +43,7 @@ function play(seed, P) {
           if (tt < 0.3 + jumpErr && tt > 0.02) D.act(g, 'jump');
         }
       }
+      if (D.RUSH && g.charge >= D.RUSH.need && g.boostT <= 0 && !g.walking && r() < 0.05) D.act(g, 'rush'); // жмёт не мгновенно, в среднем за секунду
       if (g.cad < (g.knock ? 200 : P.cad)) D.act(g, 'cadUp');
     }
     D.update(g, dt); g.events.length = 0;

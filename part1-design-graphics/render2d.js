@@ -1084,7 +1084,7 @@
     ctx.restore();
     // бустер: цветной след (кофеин — розовый, магний — зелёный, пуэр — янтарный)
     if (g.boostT > 0) {
-      const bc = { caffeine: '255,46,147', magnesium: '57,226,122', puer: '255,155,46' }[g.boostKind] || '255,46,147';
+      const bc = { caffeine: '255,46,147', magnesium: '57,226,122', puer: '255,155,46', rush: '255,90,31' }[g.boostKind] || '255,46,147';
       for (let i = 3; i >= 1; i--) {
         const dz2 = dz - i * 0.55; if (dz2 < 0.9) continue;
         const s2 = f / dz2;

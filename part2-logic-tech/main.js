@@ -241,8 +241,11 @@
     meter('mCad', g.cadEff, (g.cadEff - 120) / (D.CAD.boost - 120) * 100, g.cadEff < g.cad);
     // у кнопок — выбранный каденс (сразу видно, что «+» сработал); фактический — в плашке сверху
     setT('cCad', g.cad); setC('cCad', 'low', g.cadEff < g.cad);
-    setC('cadPlus', 'lim', g.cad >= D.CAD.max); setC('cadMinus', 'lim', g.cad <= D.CAD.min);
-    setC('cadPlus', 'need', !!g.knock); // каденс сбит столкновением — «+» зовёт нажать
+    setC('cadPlus', 'lim', g.cad >= D.CAD.max);
+    const hot = g.charge >= D.RUSH.need;
+    for (let i = 1; i <= 3; i++) setC('rushBtn', 'k' + i, g.charge >= i);
+    setC('rushBtn', 'hot', hot); setC('rushBtn', 'beat', hot && !reduced() && Math.floor(performance.now() / 400) % 2); // «дышит» переключением раз в 0,4 с, без CSS-анимации
+    setC('cadPlus', 'need', !!g.knock && !hot); // каденс сбит столкновением — «+» зовёт нажать
     setT('hDistrict', D.DISTRICTS[g.district].name);
     const pr = (km / D.KM_TOTAL * 100).toFixed(1); if (!same('prog', pr)) $('hProg').style.width = pr + '%';
     for (const [id, k, what] of [['wGel', 'gel', 'гель'], ['wDrink', 'drink', 'питьё'], ['wFood', 'food', 'еда']]) {
@@ -252,10 +255,10 @@
       if (g.warn[k]) setT(id, out ? 'Нет: ' + what + (walkRes ? ' — идёшь шагом' : ' — каденс −' + D.CAD.empty) : what[0].toUpperCase() + what.slice(1) + ' закончится через ' + Math.ceil(g[k]) + ' с');
     }
     let chips = '';
-    if (g.boostT > 0) chips += '<span class="chip c-caff">' + D.ITEMS.boost.variants.find((v) => v.id === g.boostKind).name + ' · ' + D.CAD.boost + ' · ' + Math.ceil(g.boostT) + ' с</span>';
+    if (g.boostT > 0) chips += '<span class="chip c-caff">' + (g.boostKind === 'rush' ? 'Рывок' : D.ITEMS.boost.variants.find((v) => v.id === g.boostKind).name) + ' · ' + D.CAD.boost + ' · ' + Math.ceil(g.boostT) + ' с</span>';
     if (g.pacerT > 0) chips += '<span class="chip c-pacer">Пейсер ' + Math.ceil(g.pacerT) + ' с</span>';
     if (g.walking) chips += '<span class="chip c-walk">Идёшь шагом — нужен ' + D.WALK.supplies.filter((k) => g[k] <= 0).map((k) => D.SUPPLY_NAME[k]).join(' и ') + '</span>';
-    if (g.knock && !g.walking) chips += '<span class="chip c-slow">Каденс сбит до ' + g.cad + ' — жми «+»</span>';
+    if (g.knock && !g.walking) chips += '<span class="chip c-slow">Каденс сбит до ' + g.cad + (g.charge >= D.RUSH.need ? ' — жми рывок' : ' — жми «+»') + '</span>';
     if (chips !== lastChips) { $('chips').innerHTML = chips; lastChips = chips; }
     const sh = (chips ? 1 : 0) + '' + g.warn.gel + g.warn.drink + g.warn.food;
     if (force === 1 || !same('hudH', sh)) D.Msg.top = Math.round($('hud').getBoundingClientRect().bottom) || 130; // под плашкой — место для сообщений
@@ -301,6 +304,9 @@
           A.groan(crowdLevel(g));
           if (G.navigator && navigator.vibrate) try { navigator.vibrate(40); } catch (x) { /* нет вибрации */ }
           break;
+        case 'rushReady': if (e.first) toast(e.title, e.sub, 'good'); A.play('ready'); updateHUD(); break;
+        case 'rush': toast(e.title, e.sub, 'good'); A.play('rush'); A.cheer(0.7); if (G.navigator && navigator.vibrate && !reduced()) try { navigator.vibrate(30); } catch (x) { /* нет вибрации */ } break;
+        case 'rushNo': toast(e.title, e.sub, 'info'); A.play('tick'); break;
         case 'cutWarn': toast(e.title, e.sub, 'bad'); A.play('tick'); break;
         case 'cut': toast(e.title, e.sub, 'bad'); A.play('hit'); break;
         case 'shield': toast(e.title, e.sub, 'good'); A.play('shield'); break;
@@ -378,7 +384,7 @@
     if (g.stats.walks) slips.push('шаг ×' + g.stats.walks);
     if (g.stats.empties) slips.push('кончался запас ×' + g.stats.empties);
     const starNote = !nSt ? '' : g.clean
-      ? 'Ни одного замедления. Звёзд бега впереди тебя: ' + g.starsAhead + ' из ' + nSt + '. ' + (g.starsAhead ? 'Бежал чисто, но не добрал секунд: каденс 200, все бустеры, ништяки и «дай пять». ' : '')
+      ? 'Ни одного замедления. Звёзд бега впереди тебя: ' + g.starsAhead + ' из ' + nSt + '. ' + (g.starsAhead ? 'Бежал чисто, но не добрал секунд: каденс 200, рывки, все бустеры, ништяки и «дай пять». ' : '')
       : 'Замедления: ' + slips.join(', ') + '. Звёзды бега бегут без ошибок, поэтому все ' + nSt + ' выше — первое место только за чистый забег. ';
     $('fNote').textContent = up + starNote +
       (roster.mode === 'demo' ? 'Соперники — демонстрационный список вымышленных бегунов.' : roster.mode === 'club' ? 'Соперники — участники клуба «Пыльные Гантели».' : 'Соперники загружены из файла «' + roster.file + '».') +
@@ -392,7 +398,7 @@
   function act(a) {
     if (!g || paused || state !== 'run') return;
     D.act(g, a);
-    if (a === 'cadUp' || a === 'cadDown') updateHUD(); // кнопка отвечает сразу
+    if (a === 'cadUp' || a === 'cadDown' || a === 'rush') updateHUD(); // кнопка отвечает сразу
   }
   G.addEventListener('keydown', (e) => {
     const k = e.key, c = e.code;
@@ -409,12 +415,12 @@
     if (handled && (state === 'run' || state === 'countdown')) e.preventDefault();
   });
   document.querySelectorAll('#controls [data-act]').forEach((b) => {
-    // нажатие — один шаг каденса; если держать — шаги идут подряд (со 120 до 200 — около двух секунд)
+    // нажатие — один шаг каденса; если держать — шаги идут подряд (со 120 до 200 — четыре шага); у рывка повтора нет
     let hold = 0, rep = 0;
     const stop = () => { clearTimeout(hold); clearInterval(rep); hold = rep = 0; b.classList.remove('on'); };
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault(); stop(); act(b.dataset.act); b.classList.add('on');
-      hold = setTimeout(() => { rep = setInterval(() => { if (state === 'run') act(b.dataset.act); else stop(); }, 90); }, 260);
+      if (b.dataset.act !== 'rush') hold = setTimeout(() => { rep = setInterval(() => { if (state === 'run') act(b.dataset.act); else stop(); }, 130); }, 240);
     });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, stop);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -438,7 +444,7 @@
     const dx = t.clientX - ts.x, dy = t.clientY - ts.y, dur = performance.now() - ts.t; ts = null;
     // короткое касание в любом месте поля — прыжок; свайп — перестроение
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) { if (dur < 450) act('jump'); return; }
-    if (Math.abs(dx) > Math.abs(dy)) act(dx < 0 ? 'left' : 'right'); else if (dy < 0) act('jump');
+    if (Math.abs(dx) > Math.abs(dy)) act(dx < 0 ? 'left' : 'right'); else act(dy < 0 ? 'jump' : 'rush'); // вверх — прыжок, вниз — рывок: палец не надо уводить с дороги на кнопку
   }, { passive: true });
   // мышь: клик по полю — прыжок
   cvs.addEventListener('mousedown', (e) => { if (e.button === 0) act('jump'); });
@@ -537,7 +543,7 @@
      если забег оборвался без финиша, паузы и кнопки «Меню», при следующем запуске показываем на заставке, что было в последнюю
      секунду. `?gfx=2d` в адресе — запуск без 3D (проверить, не в графике ли дело); звук отключается кнопкой. */
   const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
-  const VER = '27.12-и'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
+  const VER = '27.12-к'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
   const BB = 'dusty_blackbox', bbLog = [];
   let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
   // последнее касание: где началось (в долях экрана), куда и на сколько сдвинулось — жест от края экрана iPhone может увести страницу

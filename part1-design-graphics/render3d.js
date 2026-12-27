@@ -304,7 +304,7 @@
   function poolsEnd() { for (const k in pools) { const p = pools[k]; for (let i = p.used; i < p.list.length; i++) p.list[i].visible = false; } }
 
   /* ---------- эффекты вокруг героя ---------- */
-  const BOOST_COL = { caffeine: '#ff2e93', magnesium: '#39e27a', puer: '#ff9b2e' };
+  const BOOST_COL = { caffeine: '#ff2e93', magnesium: '#39e27a', puer: '#ff9b2e', rush: '#ff5a1f' };
   let fx = {};
   function buildFx() {
     fx.shield = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: '#8b5cff', transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -453,6 +453,9 @@
     if (fx.shield.visible) { fx.shield.position.set(g.px, g.y + 0.95, Z(g.pz)); fx.shield.material.opacity = g.pacerT < 2 ? 0.08 + 0.08 * Math.abs(Math.sin(time * 8)) : 0.16; }
     fx.aura.visible = !!bk;
     if (fx.aura.visible) { fx.aura.position.set(g.px, g.y + 1.0, Z(g.pz) + 0.3); fx.aura.material.color.set(BOOST_COL[bk]); }
+    // рывок: вспышка из-под ног и огненный хвост, пока держится
+    if (g.rushT > 0.5 && !an.rush) { bits.burst(g.px, 0.5, Z(g.pz), -g.speed * 0.2, ['#ffd23f', '#ff7a1a', '#ff2e55', '#ffffff']); an.shake = reduced ? 0 : 0.6; } an.rush = g.rushT > 0.5;
+    if (bk === 'rush' && !reduced) for (let i = 0; i < 2; i++) bits.one(g.px + (Math.random() - 0.5) * 0.5, g.y + 0.15 + Math.random() * 0.9, Z(g.pz) + 0.25, (Math.random() - 0.5) * 0.8, 0.8 + Math.random(), 3 + Math.random() * 3, 0.07 + Math.random() * 0.08, 0.34, ['#ffd23f', '#ff7a1a', '#ff2e55'][i + (Math.random() * 2 | 0)], -2);
     fx.rings.forEach((r, i) => {
       r.visible = bk === 'magnesium';
       if (!r.visible) return;
