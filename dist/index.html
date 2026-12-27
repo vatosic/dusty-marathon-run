@@ -57,7 +57,7 @@ body.playing #hud { display: flex; }
 .meter .lab { display: flex; justify-content: space-between; gap: 2px; color: var(--muted); white-space: nowrap; }
 .meter .lab em { font-style: normal; color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; }
 .bar { height: 6px; border-radius: 4px; background: rgba(255,255,255,0.16); overflow: hidden; margin-top: 3px; }
-.bar i { display: block; height: 100%; width: 50%; border-radius: 4px; transition: width .2s linear; }
+.bar i { display: block; height: 100%; width: 50%; border-radius: 4px; }
 .m-gel i { background: var(--pink); } .m-food i { background: #ffd23f; } .m-drink i { background: #3fb7ff; } .m-hr i { background: #ff5a5a; } .m-cad i { background: var(--lime); }
 .meter.low .lab em { color: #ffb36b; } .meter.empty .lab em { color: #ff6b6b; } .meter.empty .bar { box-shadow: inset 0 0 0 1px #ff6b6b; }
 .route { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; font-size: 12px; }
@@ -2120,6 +2120,42 @@ details.part[open] summary::after { content: " ▴"; }
 
 </script>
 <script>
+/* part1-design-graphics/labels.js */
+/* Часть 1 · Дизайн и графика — фамилии над бегунами (для 3D и 2D).
+   Каждая фамилия рисуется шрифтом ОДИН раз, одним и тем же размером, в общий холст-атлас; дальше в кадре только картинка,
+   растянутая до нужного размера. Раньше шрифт просили заново в каждом кадре с дробным размером («600 13.47px Rubik»): за минуту
+   забега набиралось ~12 000 разных шрифтов. Safari держит каждый в памяти — вероятная причина вылетов на iPhone (27.12.2026).
+   Правило: в кадре забега — никаких ctx.font с вычисляемым размером. Проверка — test/fonts.py. */
+(function (G) {
+  'use strict';
+  const D = G.DUSTY, L = (D.Labels = {});
+  const PX = 34, CW = 512, CH = 50, COLS = 2, ROWS = 24, PAD = 8, BASE = 37; // атлас 1024×1200, 48 мест, самое давнее вытесняется
+  const FONT = '600 ' + PX + 'px "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif';
+  let cv = null, x = null, tick = 0;
+  const slots = new Map();
+  function get(name, star) {
+    const key = (star ? '*' : '') + name; let s = slots.get(key); tick++;
+    if (s) { s.t = tick; return s; }
+    if (!cv) { cv = document.createElement('canvas'); cv.width = CW * COLS; cv.height = CH * ROWS; x = cv.getContext('2d'); x.font = FONT; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round'; x.lineWidth = PX * 0.24; x.strokeStyle = 'rgba(30,11,46,0.9)'; }
+    let i = slots.size;
+    if (i >= COLS * ROWS) { let old = null; for (const [k, v] of slots) if (!old || v.t < old[1].t) old = [k, v]; slots.delete(old[0]); i = old[1].i; }
+    const ox = (i % COLS) * CW, oy = Math.floor(i / COLS) * CH, w = Math.min(CW - PAD * 2, x.measureText(name).width);
+    x.clearRect(ox, oy, CW, CH); x.strokeText(name, ox + PAD, oy + BASE, w); x.fillStyle = star ? '#ffd23f' : '#ffffff'; x.fillText(name, ox + PAD, oy + BASE, w); // звёзды бега — золотом
+    s = { i, ox, oy, w, t: tick }; slots.set(key, s); return s;
+  }
+  L.width = (name, star, size) => get(name, star).w * size / PX;
+  // cx — середина, y — линия текста; amp — высота волны
+  L.draw = function (c, name, star, cx, y, size, amp, time) {
+    const s = get(name, star), k = size / PX, W = Math.ceil(s.w + PAD * 2), x0 = cx - s.w * k / 2 - PAD * k, y0 = y - BASE * k;
+    if (!amp) { c.drawImage(cv, s.ox, s.oy, W, CH, x0, y0, W * k, CH * k); return; }
+    const st = 11;
+    for (let a = 0; a < W; a += st) { const w = Math.min(st + 0.6, W - a); c.drawImage(cv, s.ox + a, s.oy, w, CH, x0 + a * k, y0 + Math.sin(time * 4 + a * 0.026) * amp, w * k, CH * k); }
+  };
+  L._stats = () => slots.size;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
 /* part1-design-graphics/render2d.js */
 /* DUSTY Marathon Run — псевдо-3D отрисовка на Canvas 2D */
 (function (G) {
@@ -3235,23 +3271,12 @@ details.part[open] summary::after { content: " ▴"; }
     const boxes = [];
     for (const lb of labels) {
       const size = clamp(lb.s * 0.3, 10, 17);
-      ctx.font = '700 ' + size + 'px "Rubik", system-ui, sans-serif';
-      const w = ctx.measureText(lb.name).width;
+      const w = D.Labels.width(lb.name, lb.star, size); // шрифт в кадре не трогаем — см. labels.js
       const box = { x0: lb.x - w / 2 - 2, x1: lb.x + w / 2 + 2, y0: lb.y - size - 2, y1: lb.y + 4 };
       if (boxes.some((b) => b.x0 < box.x1 && b.x1 > box.x0 && b.y0 < box.y1 && b.y1 > box.y0)) continue;
       boxes.push(box);
-      let x = lb.x - w / 2;
-      const amp = reduced ? 0 : size * 0.12;
       ctx.globalAlpha = lb.a;
-      ctx.lineWidth = Math.max(2.5, size * 0.24);
-      ctx.strokeStyle = 'rgba(30,11,46,0.85)'; ctx.fillStyle = lb.star ? '#ffd23f' : '#ffffff'; // звёзды бега — золотом
-      let i = 0;
-      for (const ch of lb.name) {
-        const cw = ctx.measureText(ch).width;
-        const y = lb.y + Math.sin(time * 4 + i * 0.55) * amp;
-        ctx.strokeText(ch, x, y); ctx.fillText(ch, x, y);
-        x += cw; i++;
-      }
+      D.Labels.draw(ctx, lb.name, lb.star, lb.x, lb.y, size, reduced ? 0 : size * 0.12, time);
     }
     ctx.globalAlpha = 1;
   }
@@ -5820,21 +5845,14 @@ details.part[open] summary::after { content: " ▴"; }
       const p = project(lb.x, lb.y, lb.z); if (!p) continue;
       const dist = lb.z - (g.pz - camState.back);
       const size = clamp(H * 0.62 / dist * 0.55, 10, 17);
-      c.font = '600 ' + size + 'px \"Rubik\", system-ui, -apple-system, \"Segoe UI\", sans-serif';
-      const w = c.measureText(lb.name).width;
+      const w = D.Labels.width(lb.name, lb.star, size); // шрифт в кадре не трогаем — см. labels.js
       if (p.x < -30 || p.x > W + 30) continue; // за краем экрана — не рисуем
       p.x = clamp(p.x, w / 2 + 6, W - w / 2 - 6); // у края (дорожка соперников слева) имя целиком остаётся на экране
       const box = { x0: p.x - w / 2 - 2, x1: p.x + w / 2 + 2, y0: p.y - size - 2, y1: p.y + 4 };
       if (boxes.some((b) => b.x0 < box.x1 && b.x1 > box.x0 && b.y0 < box.y1 && b.y1 > box.y0)) continue;
       boxes.push(box);
       c.globalAlpha = clamp((70 - lb.dz) / 20, 0, 1);
-      c.lineWidth = Math.max(2.5, size * 0.24); c.strokeStyle = 'rgba(30,11,46,0.85)'; c.fillStyle = lb.star ? '#ffd23f' : '#ffffff'; // звёзды бега — золотом
-      let x = p.x - w / 2, i = 0;
-      const amp = reduced ? 0 : size * 0.12;
-      for (const ch of lb.name) {
-        const cw = c.measureText(ch).width, y = p.y + Math.sin(time * 4 + i * 0.55) * amp;
-        c.strokeText(ch, x, y); c.fillText(ch, x, y); x += cw; i++;
-      }
+      D.Labels.draw(c, lb.name, lb.star, p.x, p.y, size, reduced ? 0 : size * 0.12, time);
     }
     c.globalAlpha = 1;
     const ps = project(g.px, g.y + 1.2, g.pz);
@@ -6687,8 +6705,10 @@ details.part[open] summary::after { content: " ▴"; }
   const fmt = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
   const fmtMS = (s) => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const meter = (id, val, pct, low) => {
-    const el = $(id); el.querySelector('em').textContent = val; el.querySelector('i').style.width = Math.max(0, Math.min(100, pct)) + '%';
-    el.classList.toggle('low', !!low);
+    const el = $(id); pct = Math.round(Math.max(0, Math.min(100, pct)));
+    if (!same('v' + id, String(val))) el.querySelector('em').textContent = val;
+    if (!same('w' + id, pct)) el.querySelector('i').style.width = pct + '%';
+    if (!same('l' + id, !!low)) el.classList.toggle('low', !!low);
   };
   function buildTrackTicks() {
     const tr = $('track');
@@ -6696,31 +6716,36 @@ details.part[open] summary::after { content: " ▴"; }
     D.DISTRICTS.slice(1).forEach((d) => { const s = document.createElement('s'); s.style.left = (d.from / D.KM_TOTAL * 100) + '%'; tr.appendChild(s); });
   }
   let lastChips = '';
+  // Плашки пишем в страницу, только если значение изменилось: каждая запись — это перерисовка слоя HUD поверх 3D
+  const seen = new Map();
+  const same = (k, v) => { if (seen.get(k) === v) return true; seen.set(k, v); return false; };
+  const setT = (id, v) => { v = String(v); if (!same('t' + id, v)) $(id).textContent = v; };
+  const setC = (id, cls, on) => { on = !!on; if (!same('c' + id + cls, on)) $(id).classList.toggle(cls, on); };
   function updateHUD(force) {
     if (!g) return;
     const km = Math.min(D.KM_TOTAL, D.zToKm(g.pz));
-    $('hDist').textContent = km.toFixed(1).replace('.', ',');
-    $('hTime').textContent = fmt(g.finished ? g.result : D.raceTime(g));
-    $('hPos').textContent = g.position + '/' + g.total;
+    setT('hDist', km.toFixed(1).replace('.', ','));
+    setT('hTime', fmt(g.finished ? g.result : D.raceTime(g)));
+    setT('hPos', g.position + '/' + g.total);
     // запасы — в секундах игры; за 5 с до конца шкала жёлтая, пустая — красная
     for (const [id, k] of [['mGel', 'gel'], ['mDrink', 'drink'], ['mFood', 'food']]) {
       meter(id, Math.ceil(g[k]) + ' с', g[k] / D.SUPPLY[k] * 100, g.warn[k]);
-      $(id).classList.toggle('empty', g[k] <= 0);
+      setC(id, 'empty', g[k] <= 0);
     }
     meter('mHr', Math.round(g.hr), (g.hr - 60) / 1.4, g.hr > 180);
     // фактический каденс: с бустером, пустыми запасами и сбитым темпом
     meter('mCad', g.cadEff, (g.cadEff - 120) / (D.CAD.boost - 120) * 100, g.cadEff < g.cad);
     // у кнопок — выбранный каденс (сразу видно, что «+» сработал); фактический — в плашке сверху
-    $('cCad').textContent = g.cad; $('cCad').classList.toggle('low', g.cadEff < g.cad);
-    $('cadPlus').classList.toggle('lim', g.cad >= D.CAD.max); $('cadMinus').classList.toggle('lim', g.cad <= D.CAD.min);
-    $('cadPlus').classList.toggle('need', !!g.knock); // каденс сбит столкновением — «+» зовёт нажать
-    $('hDistrict').textContent = D.DISTRICTS[g.district].name;
-    $('hProg').style.width = (km / D.KM_TOTAL * 100) + '%';
+    setT('cCad', g.cad); setC('cCad', 'low', g.cadEff < g.cad);
+    setC('cadPlus', 'lim', g.cad >= D.CAD.max); setC('cadMinus', 'lim', g.cad <= D.CAD.min);
+    setC('cadPlus', 'need', !!g.knock); // каденс сбит столкновением — «+» зовёт нажать
+    setT('hDistrict', D.DISTRICTS[g.district].name);
+    const pr = (km / D.KM_TOTAL * 100).toFixed(1); if (!same('prog', pr)) $('hProg').style.width = pr + '%';
     for (const [id, k, what] of [['wGel', 'gel', 'гель'], ['wDrink', 'drink', 'питьё'], ['wFood', 'food', 'еда']]) {
-      const el = $(id), out = g[k] <= 0;
-      el.classList.toggle('show', g.warn[k]); el.classList.toggle('out', out);
+      const out = g[k] <= 0;
+      setC(id, 'show', g.warn[k]); setC(id, 'out', out);
       const walkRes = D.WALK.supplies.includes(k);
-      if (g.warn[k]) el.textContent = out ? 'Нет: ' + what + (walkRes ? ' — идёшь шагом' : ' — каденс −' + D.CAD.empty) : what[0].toUpperCase() + what.slice(1) + ' закончится через ' + Math.ceil(g[k]) + ' с';
+      if (g.warn[k]) setT(id, out ? 'Нет: ' + what + (walkRes ? ' — идёшь шагом' : ' — каденс −' + D.CAD.empty) : what[0].toUpperCase() + what.slice(1) + ' закончится через ' + Math.ceil(g[k]) + ' с');
     }
     let chips = '';
     if (g.boostT > 0) chips += '<span class="chip c-caff">' + D.ITEMS.boost.variants.find((v) => v.id === g.boostKind).name + ' · ' + D.CAD.boost + ' · ' + Math.ceil(g.boostT) + ' с</span>';
@@ -6880,6 +6905,7 @@ details.part[open] summary::after { content: " ▴"; }
   function act(a) {
     if (!g || paused || state !== 'run') return;
     D.act(g, a);
+    if (a === 'cadUp' || a === 'cadDown') updateHUD(); // кнопка отвечает сразу
   }
   G.addEventListener('keydown', (e) => {
     const k = e.key, c = e.code;
@@ -6987,7 +7013,7 @@ details.part[open] summary::after { content: " ▴"; }
           stepSound(zk >= D.TRACK_KM[0] && zk <= D.TRACK_KM[1]);
           if (g.finished) { state = 'finishing'; finishDelay = 0; }
           R.render(g, dt, { musicLevel: lvl });
-          hudT -= dt; if (hudT <= 0) { updateHUD(); hudT = 0.1; }
+          hudT -= dt; if (hudT <= 0) { updateHUD(); hudT = 0.2; }
         } else if (state === 'finishing') {
           // после финиша бегун плавно сбавляет; мир для результата уже зафиксирован
           finishDelay += dt;
@@ -7020,6 +7046,7 @@ details.part[open] summary::after { content: " ▴"; }
      если забег оборвался без финиша, паузы и кнопки «Меню», при следующем запуске показываем на заставке, что было в последнюю
      секунду. `?gfx=2d` в адресе — запуск без 3D (проверить, не в графике ли дело); звук отключается кнопкой. */
   const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
+  const VER = '27.12-б'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
   const BB = 'dusty_blackbox', bbLog = [];
   let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
   // последнее касание: где началось (в долях экрана), куда и на сколько сдвинулось — жест от края экрана iPhone может увести страницу
@@ -7037,6 +7064,7 @@ details.part[open] summary::after { content: " ▴"; }
       G.localStorage.setItem(BB, JSON.stringify({
         km: +D.zToKm(g.pz).toFixed(2), t: Math.round(g.t || 0), gfx: gfx3d ? '3D' : '2D', q: q ? q.level : -1, fps: bbFrames, worst: Math.round(bbWorst),
         sound: A.isEnabled ? !!A.isEnabled() : null, audio: A.ready ? A.ready().state : '', heap: mem ? Math.round(mem.usedJSHeapSize / 1e6) : -1,
+        up: Math.round(performance.now() / 1000), res: resumes, ver: VER,
         hidden: bbHidden, paused, log: bbLog, at: new Date().toISOString().slice(11, 19), ms: Date.now(), touch: bbTouch,
       }));
     } catch (e) { /* хранилище недоступно — играем без записи */ }
@@ -7051,7 +7079,7 @@ details.part[open] summary::after { content: " ▴"; }
     let r = null;
     try { r = JSON.parse(G.localStorage.getItem(BB) || 'null'); G.localStorage.removeItem(BB); } catch (e) { return ''; }
     if (!r || r.end) return '';
-    return 'Прошлый забег оборвался на ' + String(r.km).replace('.', ',') + ' км (' + r.at + ' UTC). Графика ' + r.gfx + (r.q >= 0 ? ', качество ' + r.q : '') +
+    return 'Прошлый забег оборвался на ' + String(r.km).replace('.', ',') + ' км (' + r.at + ' UTC), страница работала ' + (r.up || '?') + ' с, обрыв подряд № ' + ((r.res | 0) + 1) + ', сборка ' + (r.ver || '?') + '. Графика ' + r.gfx + (r.q >= 0 ? ', качество ' + r.q : '') +
       ', кадров за последнюю секунду ' + r.fps + ', самый долгий кадр ' + r.worst + ' мс, звук ' + (r.sound ? 'вкл' : 'выкл') + (r.audio ? ' (' + r.audio + ')' : '') +
       (r.heap >= 0 ? ', память ' + r.heap + ' МБ' : '') + (r.hidden ? ', сворачивали ' + r.hidden + ' раз' : '') + (r.paused ? ', стояла пауза' : '') +
       (r.touch ? '. Последнее касание за ' + ((r.ms - r.touch.at) / 1000).toFixed(1) + ' с до записи: начало ' + Math.round(r.touch.x * 100) + '%×' + Math.round(r.touch.y * 100) +

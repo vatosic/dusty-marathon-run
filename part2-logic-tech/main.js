@@ -189,8 +189,10 @@
   const fmt = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
   const fmtMS = (s) => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const meter = (id, val, pct, low) => {
-    const el = $(id); el.querySelector('em').textContent = val; el.querySelector('i').style.width = Math.max(0, Math.min(100, pct)) + '%';
-    el.classList.toggle('low', !!low);
+    const el = $(id); pct = Math.round(Math.max(0, Math.min(100, pct)));
+    if (!same('v' + id, String(val))) el.querySelector('em').textContent = val;
+    if (!same('w' + id, pct)) el.querySelector('i').style.width = pct + '%';
+    if (!same('l' + id, !!low)) el.classList.toggle('low', !!low);
   };
   function buildTrackTicks() {
     const tr = $('track');
@@ -198,31 +200,36 @@
     D.DISTRICTS.slice(1).forEach((d) => { const s = document.createElement('s'); s.style.left = (d.from / D.KM_TOTAL * 100) + '%'; tr.appendChild(s); });
   }
   let lastChips = '';
+  // Плашки пишем в страницу, только если значение изменилось: каждая запись — это перерисовка слоя HUD поверх 3D
+  const seen = new Map();
+  const same = (k, v) => { if (seen.get(k) === v) return true; seen.set(k, v); return false; };
+  const setT = (id, v) => { v = String(v); if (!same('t' + id, v)) $(id).textContent = v; };
+  const setC = (id, cls, on) => { on = !!on; if (!same('c' + id + cls, on)) $(id).classList.toggle(cls, on); };
   function updateHUD(force) {
     if (!g) return;
     const km = Math.min(D.KM_TOTAL, D.zToKm(g.pz));
-    $('hDist').textContent = km.toFixed(1).replace('.', ',');
-    $('hTime').textContent = fmt(g.finished ? g.result : D.raceTime(g));
-    $('hPos').textContent = g.position + '/' + g.total;
+    setT('hDist', km.toFixed(1).replace('.', ','));
+    setT('hTime', fmt(g.finished ? g.result : D.raceTime(g)));
+    setT('hPos', g.position + '/' + g.total);
     // запасы — в секундах игры; за 5 с до конца шкала жёлтая, пустая — красная
     for (const [id, k] of [['mGel', 'gel'], ['mDrink', 'drink'], ['mFood', 'food']]) {
       meter(id, Math.ceil(g[k]) + ' с', g[k] / D.SUPPLY[k] * 100, g.warn[k]);
-      $(id).classList.toggle('empty', g[k] <= 0);
+      setC(id, 'empty', g[k] <= 0);
     }
     meter('mHr', Math.round(g.hr), (g.hr - 60) / 1.4, g.hr > 180);
     // фактический каденс: с бустером, пустыми запасами и сбитым темпом
     meter('mCad', g.cadEff, (g.cadEff - 120) / (D.CAD.boost - 120) * 100, g.cadEff < g.cad);
     // у кнопок — выбранный каденс (сразу видно, что «+» сработал); фактический — в плашке сверху
-    $('cCad').textContent = g.cad; $('cCad').classList.toggle('low', g.cadEff < g.cad);
-    $('cadPlus').classList.toggle('lim', g.cad >= D.CAD.max); $('cadMinus').classList.toggle('lim', g.cad <= D.CAD.min);
-    $('cadPlus').classList.toggle('need', !!g.knock); // каденс сбит столкновением — «+» зовёт нажать
-    $('hDistrict').textContent = D.DISTRICTS[g.district].name;
-    $('hProg').style.width = (km / D.KM_TOTAL * 100) + '%';
+    setT('cCad', g.cad); setC('cCad', 'low', g.cadEff < g.cad);
+    setC('cadPlus', 'lim', g.cad >= D.CAD.max); setC('cadMinus', 'lim', g.cad <= D.CAD.min);
+    setC('cadPlus', 'need', !!g.knock); // каденс сбит столкновением — «+» зовёт нажать
+    setT('hDistrict', D.DISTRICTS[g.district].name);
+    const pr = (km / D.KM_TOTAL * 100).toFixed(1); if (!same('prog', pr)) $('hProg').style.width = pr + '%';
     for (const [id, k, what] of [['wGel', 'gel', 'гель'], ['wDrink', 'drink', 'питьё'], ['wFood', 'food', 'еда']]) {
-      const el = $(id), out = g[k] <= 0;
-      el.classList.toggle('show', g.warn[k]); el.classList.toggle('out', out);
+      const out = g[k] <= 0;
+      setC(id, 'show', g.warn[k]); setC(id, 'out', out);
       const walkRes = D.WALK.supplies.includes(k);
-      if (g.warn[k]) el.textContent = out ? 'Нет: ' + what + (walkRes ? ' — идёшь шагом' : ' — каденс −' + D.CAD.empty) : what[0].toUpperCase() + what.slice(1) + ' закончится через ' + Math.ceil(g[k]) + ' с';
+      if (g.warn[k]) setT(id, out ? 'Нет: ' + what + (walkRes ? ' — идёшь шагом' : ' — каденс −' + D.CAD.empty) : what[0].toUpperCase() + what.slice(1) + ' закончится через ' + Math.ceil(g[k]) + ' с');
     }
     let chips = '';
     if (g.boostT > 0) chips += '<span class="chip c-caff">' + D.ITEMS.boost.variants.find((v) => v.id === g.boostKind).name + ' · ' + D.CAD.boost + ' · ' + Math.ceil(g.boostT) + ' с</span>';
@@ -382,6 +389,7 @@
   function act(a) {
     if (!g || paused || state !== 'run') return;
     D.act(g, a);
+    if (a === 'cadUp' || a === 'cadDown') updateHUD(); // кнопка отвечает сразу
   }
   G.addEventListener('keydown', (e) => {
     const k = e.key, c = e.code;
@@ -489,7 +497,7 @@
           stepSound(zk >= D.TRACK_KM[0] && zk <= D.TRACK_KM[1]);
           if (g.finished) { state = 'finishing'; finishDelay = 0; }
           R.render(g, dt, { musicLevel: lvl });
-          hudT -= dt; if (hudT <= 0) { updateHUD(); hudT = 0.1; }
+          hudT -= dt; if (hudT <= 0) { updateHUD(); hudT = 0.2; }
         } else if (state === 'finishing') {
           // после финиша бегун плавно сбавляет; мир для результата уже зафиксирован
           finishDelay += dt;
@@ -522,6 +530,7 @@
      если забег оборвался без финиша, паузы и кнопки «Меню», при следующем запуске показываем на заставке, что было в последнюю
      секунду. `?gfx=2d` в адресе — запуск без 3D (проверить, не в графике ли дело); звук отключается кнопкой. */
   const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
+  const VER = '27.12-б'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
   const BB = 'dusty_blackbox', bbLog = [];
   let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
   // последнее касание: где началось (в долях экрана), куда и на сколько сдвинулось — жест от края экрана iPhone может увести страницу
@@ -539,6 +548,7 @@
       G.localStorage.setItem(BB, JSON.stringify({
         km: +D.zToKm(g.pz).toFixed(2), t: Math.round(g.t || 0), gfx: gfx3d ? '3D' : '2D', q: q ? q.level : -1, fps: bbFrames, worst: Math.round(bbWorst),
         sound: A.isEnabled ? !!A.isEnabled() : null, audio: A.ready ? A.ready().state : '', heap: mem ? Math.round(mem.usedJSHeapSize / 1e6) : -1,
+        up: Math.round(performance.now() / 1000), res: resumes, ver: VER,
         hidden: bbHidden, paused, log: bbLog, at: new Date().toISOString().slice(11, 19), ms: Date.now(), touch: bbTouch,
       }));
     } catch (e) { /* хранилище недоступно — играем без записи */ }
@@ -553,7 +563,7 @@
     let r = null;
     try { r = JSON.parse(G.localStorage.getItem(BB) || 'null'); G.localStorage.removeItem(BB); } catch (e) { return ''; }
     if (!r || r.end) return '';
-    return 'Прошлый забег оборвался на ' + String(r.km).replace('.', ',') + ' км (' + r.at + ' UTC). Графика ' + r.gfx + (r.q >= 0 ? ', качество ' + r.q : '') +
+    return 'Прошлый забег оборвался на ' + String(r.km).replace('.', ',') + ' км (' + r.at + ' UTC), страница работала ' + (r.up || '?') + ' с, обрыв подряд № ' + ((r.res | 0) + 1) + ', сборка ' + (r.ver || '?') + '. Графика ' + r.gfx + (r.q >= 0 ? ', качество ' + r.q : '') +
       ', кадров за последнюю секунду ' + r.fps + ', самый долгий кадр ' + r.worst + ' мс, звук ' + (r.sound ? 'вкл' : 'выкл') + (r.audio ? ' (' + r.audio + ')' : '') +
       (r.heap >= 0 ? ', память ' + r.heap + ' МБ' : '') + (r.hidden ? ', сворачивали ' + r.hidden + ' раз' : '') + (r.paused ? ', стояла пауза' : '') +
       (r.touch ? '. Последнее касание за ' + ((r.ms - r.touch.at) / 1000).toFixed(1) + ' с до записи: начало ' + Math.round(r.touch.x * 100) + '%×' + Math.round(r.touch.y * 100) +

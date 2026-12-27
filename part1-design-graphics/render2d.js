@@ -1112,23 +1112,12 @@
     const boxes = [];
     for (const lb of labels) {
       const size = clamp(lb.s * 0.3, 10, 17);
-      ctx.font = '700 ' + size + 'px "Rubik", system-ui, sans-serif';
-      const w = ctx.measureText(lb.name).width;
+      const w = D.Labels.width(lb.name, lb.star, size); // шрифт в кадре не трогаем — см. labels.js
       const box = { x0: lb.x - w / 2 - 2, x1: lb.x + w / 2 + 2, y0: lb.y - size - 2, y1: lb.y + 4 };
       if (boxes.some((b) => b.x0 < box.x1 && b.x1 > box.x0 && b.y0 < box.y1 && b.y1 > box.y0)) continue;
       boxes.push(box);
-      let x = lb.x - w / 2;
-      const amp = reduced ? 0 : size * 0.12;
       ctx.globalAlpha = lb.a;
-      ctx.lineWidth = Math.max(2.5, size * 0.24);
-      ctx.strokeStyle = 'rgba(30,11,46,0.85)'; ctx.fillStyle = lb.star ? '#ffd23f' : '#ffffff'; // звёзды бега — золотом
-      let i = 0;
-      for (const ch of lb.name) {
-        const cw = ctx.measureText(ch).width;
-        const y = lb.y + Math.sin(time * 4 + i * 0.55) * amp;
-        ctx.strokeText(ch, x, y); ctx.fillText(ch, x, y);
-        x += cw; i++;
-      }
+      D.Labels.draw(ctx, lb.name, lb.star, lb.x, lb.y, size, reduced ? 0 : size * 0.12, time);
     }
     ctx.globalAlpha = 1;
   }
