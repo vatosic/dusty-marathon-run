@@ -1,0 +1,28 @@
+name: Диагностика вылетов (симулятор iPhone)
+on:
+  push:
+    branches: [diag/ios-crash]
+permissions:
+  contents: read
+concurrency:
+  group: diag-ios
+  cancel-in-progress: true
+jobs:
+  sim:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 3d-play, q: "play=1" }
+          - { name: 2d-play, q: "gfx=2d&play=1" }
+          - { name: 2d-idle, q: "gfx=2d&play=idle" }
+          - { name: 2d-play-noblur, q: "gfx=2d&play=1&blur=0" }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash diag/run.sh "${{ matrix.q }}" 900
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "${{ matrix.name }}", path: out }
