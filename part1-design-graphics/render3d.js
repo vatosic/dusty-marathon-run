@@ -537,7 +537,7 @@
     // мокрый след поливалки виден, и когда сама машина уже позади
     for (const o of g._trucks || (g._trucks = objs.filter((q) => q.type === 'truck'))) {
       const end = o.zr + D.TRUCK.v * D.TRUCK.far, from = Math.max(o.z + 2, g.pz - 14), len = end - from;
-      if (skin || !o.moving || len < 1 || from > g.pz + 200) continue; // мокрый след — только от поливалки
+      if ((skin && !skin.wet) || !o.moving || len < 1 || from > g.pz + 200) continue; // мокрый след — только от поливалки
       const w = take('wettrack', () => makeObstacle('wettrack')); w.position.set(o.x, 0.013, Z(from)); w.scale.set(1, 1, len);
     }
     for (let i = Math.max(0, g.objIdx - 2); i < objs.length; i++) {

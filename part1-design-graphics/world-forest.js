@@ -472,6 +472,7 @@
       return g;
     }
   };
+  D.Kit = { paint, at, merge, cyl, ball, box, rbox, tube, foliage, blades, canv, tx, wrapY, M, cast }; // общий набор для других трасс
   // поза лыжника: конёк — корпус вперёд, вес с ноги на ногу, толчок двумя руками
   const skate = (t) => (J) => {
     D.Chars.posePerson(J, 'scooter', 0, 0); const v = Math.sin(t * 4.4), u = Math.cos(t * 4.4); J.pelvis.position.y = 0.93 - 0.03 * Math.abs(u); J.pelvis.position.x = 0; J.torso.rotation.x = -0.5 - 0.12 * u; J.torso.rotation.z = -0.07 * v; J.head.rotation.x = 0.36;

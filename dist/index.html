@@ -622,6 +622,40 @@ details.part[open] summary::after { content: " ▴"; }
       }
     }
   };
+  // Бостон: настоящие города трассы по порядку (километры переведены из миль, источник — путеводитель организаторов); вид — художественный.
+  // homes — доли домов: col — белый дощатый, vict — с террасой, deck — трёхэтажный с балконами, shop — кирпич с витриной, brown — рядовой с эркером
+  const town = (id, name, from, to, o) => Object.assign({ id, name, from, to, styles: [], palette: ['#7da453'], hMin: 0, hMax: 0, trees: 0, ground: '#86b558', gap: 1, homes: { col: 1 }, tree: 1, bloom: 0.1 }, o);
+  D.ROUTES.boston = {
+    name: 'Бостон', place: 'Хопкинтон — Бойлстон-стрит', finish: 'Финиш на Бойлстон', world: 'boston', to: 'до Бойлстон-стрит', truckLen: 6.4, honk: 'honk', sway: 1.1,
+    fog: ['#dcecf8', 70, 270], late: '#ffd9c0', sky: ['#2f86e6', '#8cc8f4', '#e4f2fb'], dusk: ['#5a6fe0', '#ffb3b8', '#ffe0c0'],
+    DISTRICTS: [
+      town('hopkinton', 'Хопкинтон', 0, 3, { homes: { col: 0.8, vict: 0.2 }, tree: 1.2, stone: true, church: 1.1 }),
+      town('ashland', 'Эшленд', 3, 7.7, { homes: { col: 0.55, vict: 0.45 }, tree: 1.6, ground: '#7eae52', poles: true, rail: true, clock: 5.4 }),
+      town('framingham', 'Фрамингем', 7.7, 11.7, { homes: { deck: 0.4, shop: 0.45, vict: 0.15 }, tree: 0.6, ground: '#94b06a', poles: true, rail: true, station: 9.6 }),
+      town('natick', 'Нейтик', 11.7, 18.5, { homes: { col: 0.35, vict: 0.3, shop: 0.35 }, tree: 1.1, lake: [13.2, 16.4], santa: 14.4 }),
+      town('wellesley', 'Уэллсли', 18.5, 25.5, { homes: { col: 0.5, vict: 0.5 }, tree: 1.5, bloom: 0.3, ground: '#7fb556', scream: [19.6, 21.4], college: 20.2 }),
+      town('newton', 'Ньютонские холмы', 25.5, 34.5, { homes: { col: 0.4, vict: 0.6 }, tree: 1.4, bloom: 0.25, ground: '#84b45a', fire: 27.3, statue: 30.9, heart: [32.2, 33.7], tower: 34.1 }),
+      town('brookline', 'Бруклайн', 34.5, 39.7, { homes: { brown: 0.75, shop: 0.25 }, tree: 0.7, bloom: 0.35, ground: '#b9b3ab', paved: true, tram: true, corner: 38.4 }),
+      town('boston', 'Бостон, последняя миля', 39.7, 42.195, { homes: { brown: 0.55, shop: 0.45 }, tree: 0.6, bloom: 0.6, ground: '#bcb4ac', paved: true, city: true, sign: 40.5, under: 41.2 })
+    ],
+    LANDMARKS: [], LANDMARKS_FAR: [], BRIDGES: [], RAVE_KM: [8.8, 24.2, 36.4], DJ_KM: 24.2, TRACK_KM: NOWHERE,
+    label: { puddle: 'ЯМА', fanbarrier: 'БАРЬЕР', dog: 'ИНДЕЙКА', photographer: 'ПОЦЕЛУЙ', scooter: 'МОТОЦИКЛИСТ', rider: 'ПОЛИЦИЯ НА МОТО', truck: 'АМФИБИЯ', volunteer: 'ПОЛИЦЕЙСКИЙ' },
+    many: { puddle: 'ямы', fanbarrier: 'барьеры', dog: 'индейки', photographer: 'поцелуи', scooter: 'мотоциклисты', rider: 'полиция на мотоциклах', truck: 'амфибия', volunteer: 'полицейские' },
+    unlock: {
+      u2: ['НОВОЕ НА ТРАССЕ', 'полицейские с пончиком. Не перепрыгнуть'], u5: ['ДИКИЕ ИНДЕЙКИ', 'они тут правда ходят по улицам'], u8: ['РЁВ МОТОРОВ', 'мотоциклисты петляют по всем полосам'],
+      u12: ['ПОЛИЦИЯ ВСТРЕЧНЫМ КУРСОМ', 'мигалки летят прямо на тебя'], u15: ['ТУРИСТЫ ПРИЕХАЛИ', 'амфибия займёт две полосы и оставит лужи'], u18: ['ВНИМАНИЕ', 'полицейские шагают вбок, за пончиком'],
+      u26: ['ОСТОРОЖНО', 'индейки теперь ходят парами'], wall2: ['СЕРДЦЕ ЦЕЛО', 'холмы позади, дальше вниз'], r0: ['ДАСТИ В АМЕРИКЕ', 'рейв у вокзала, виза не нужна'], u22: null,
+      u23: ['ТОЧКА ДАСТИ', 'Уэллсли такого не слышал'], u39: ['ОДНА МИЛЯ', 'вывеска врёт: ещё не финиш']
+    },
+    shotHint: 'шоты висят над барьерами, хватай в прыжке',
+    text: {
+      orbit: 'Хопкинтон → Уэллсли → Ньютон → Бойлстон → 42,195 км →',
+      goal: 'Из Хопкинтона в Бостон, через коридор криков и холм разбитых сердец. Квалификация не нужна, холмы бесплатно. Обгоняй своих, вовремя ешь гели и пей.',
+      jump: 'тап в любом месте экрана — через ямы, барьеры и индеек. Полицейского, мотоциклиста и девушку с поцелуем — только обежать',
+      runT: 'Индейки и мотоциклисты', run: 'носятся через всю дорогу туда и обратно. Уходи туда, откуда они уже ушли. С 12 км полиция летит и навстречу. Амфибия занимает две полосы. После 18 км полицейский может шагнуть вбок',
+      speed: 'чем ближе к Бойлстон-стрит, тем быстрее всё летит навстречу и тем чаще препятствия'
+    }
+  };
   for (const k of ROUTE_KEYS) D.ROUTES.moscow[k] = D[k];
   D.setRoute = function (id) {
     const R = D.ROUTES[id] || D.ROUTES.moscow; D.R = R; R.id = D.ROUTES[id] ? id : 'moscow';
@@ -6288,6 +6322,7 @@ details.part[open] summary::after { content: " ▴"; }
       return g;
     }
   };
+  D.Kit = { paint, at, merge, cyl, ball, box, rbox, tube, foliage, blades, canv, tx, wrapY, M, cast }; // общий набор для других трасс
   // поза лыжника: конёк — корпус вперёд, вес с ноги на ногу, толчок двумя руками
   const skate = (t) => (J) => {
     D.Chars.posePerson(J, 'scooter', 0, 0); const v = Math.sin(t * 4.4), u = Math.cos(t * 4.4); J.pelvis.position.y = 0.93 - 0.03 * Math.abs(u); J.pelvis.position.x = 0; J.torso.rotation.x = -0.5 - 0.12 * u; J.torso.rotation.z = -0.07 * v; J.head.rotation.x = 0.36;
@@ -6323,6 +6358,421 @@ details.part[open] summary::after { content: " ▴"; }
   F.crowd = function (st, a) {
     for (const s of st.skaters) { const dz = s.z - a.g.pz; if (dz < -14 || dz > 110) continue; const an = a.time * s.v + s.p; a.crowd.add({ x: s.x + Math.cos(an) * s.R, z: a.Z(s.z + Math.sin(an) * s.R * 1.6), ry: an + PI }, s.look, skate(a.time * 0.8 + s.p)); }
   };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+/* part1-design-graphics/world-boston.js */
+/* Часть 1 · Дизайн и графика — Бостон: восемь городов от Хопкинтона до Бойлстон-стрит, их дома, приметы и препятствия трассы «boston».
+   Весна, день патриотов: молодая листва, магнолии, нарциссы вдоль дороги. Приметы настоящие, рисунок свой: чужих логотипов
+   и вывесок нет, на крыше у Кенмора — Дасти. Подключается после world-forest.js (общий набор D.Kit). */
+(function (G) {
+  'use strict';
+  const D = G.DUSTY;
+  if (!G.THREE || !D.Kit) return;
+  const { paint, at, merge, cyl, ball, box, rbox, tube, foliage, blades, canv, tx, wrapY, M, cast } = D.Kit;
+  const PI = Math.PI, Z = (z) => -z, PINK = '#ff2e93', VIOLET = '#6c2bd9', LIME = '#c8ff1a', INK = '#1e0b2e', BLUE = '#1c4fb8', YEL = '#ffd23f';
+  const B = {}; (D.Worlds = D.Worlds || {}).boston = B;
+  const lerp = (a, b, t) => a + (b - a) * t, clamp = D.clamp;
+
+  /* ---------- дома: цвет в вершинах, каждый тип — одна модель. Фасад смотрит в +z, основание в y = 0 ---------- */
+  const pl = (w, h, col, top) => paint(new THREE.PlaneGeometry(w, h), col, top);
+  // стена: f — грань (0 — фасад, ±1 — бока), u — вдоль стены, W×Dp — размер дома, d — отступ наружу
+  const wall = (g, f, u, y, W, Dp, d) => (f === 0 ? at(g, u, y, Dp / 2 + d) : at(g, f * (W / 2 + d), y, -f * u, 0, f * PI / 2));
+  function win(l, f, u, y, w, h, W, Dp, o) {
+    o = o || {}; const fr = o.fr || '#ffffff';
+    l.push(wall(pl(w + 0.24, h + 0.24, fr), f, u, y, W, Dp, 0.05), wall(pl(w, h, '#2f4a70', '#a9d2f0'), f, u, y, W, Dp, 0.09), wall(pl(0.06, h, fr), f, u, y, W, Dp, 0.12), wall(pl(w, 0.06, fr), f, u, y + 0.05, W, Dp, 0.12), wall(box(w + 0.34, 0.09, 0.16, fr), f, u, y - h / 2 - 0.14, W, Dp, 0.08));
+    if (o.sh) for (const s of [-1, 1]) l.push(wall(pl(w * 0.44, h + 0.16, o.sh), f, u + s * (w * 0.74 + 0.14), y, W, Dp, 0.08));
+    if (o.cap) l.push(wall(box(w + 0.4, 0.16, 0.18, o.cap), f, u, y + h / 2 + 0.2, W, Dp, 0.08));
+  }
+  // обшивка доской: тонкие тени через равные промежутки
+  const boards = (l, W, Dp, H, col) => { for (let y = 0.6; y < H; y += 0.42) for (const f of [-1, 0, 1]) l.push(wall(pl(f ? Dp : W, 0.05, col), f, 0, y, W, Dp, 0.02)); };
+  // кирпич: ряды швов и пояски
+  const bricks = (l, W, Dp, H, col) => { for (let y = 0.5; y < H; y += 0.5) for (const f of [-1, 0, 1]) l.push(wall(pl(f ? Dp : W, 0.035, col), f, 0, y, W, Dp, 0.02)); };
+  // призма щипца: основание w×d, конёк вдоль z
+  function prism(w, h, d, col, top) {
+    const a = w / 2, b = d / 2, p = [-a, 0, b, a, 0, b, 0, h, b, a, 0, -b, -a, 0, -b, 0, h, -b, -a, 0, -b, -a, 0, b, 0, h, b, -a, 0, -b, 0, h, b, 0, h, -b, a, 0, b, a, 0, -b, 0, h, -b, a, 0, b, 0, h, -b, 0, h, b];
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return paint(g, col, top);
+  }
+  // двускатная крыша: along = 'x' — конёк вдоль фасада, 'z' — щипец на улицу
+  function gable(l, W, Dp, y, h, along, body, roof, ov) {
+    ov = ov || 0.45; const w = along === 'x' ? Dp : W, d = along === 'x' ? W : Dp, s = Math.hypot(w / 2, h), k = (s + ov) / s, a = Math.atan2(h, w / 2), ry = along === 'x' ? PI / 2 : 0;
+    l.push(at(prism(w, h, d, body), 0, y, 0, 0, ry));
+    for (const q of [-1, 1]) { const g = at(box(s * k, 0.16, d + ov * 2, roof[0], roof[1]), 0, 0, 0, 0, 0, -q * a); g.translate(q * (w / 4 + ov * Math.cos(a) / 2), y + h / 2 - ov * Math.sin(a) / 2 + 0.08, 0); l.push(ry ? at(g, 0, 0, 0, 0, ry) : g); }
+  }
+  const steps = (l, x, z, n, w, col) => { for (let i = 0; i < n; i++) l.push(at(box(w, 0.18, 0.34, col, '#f2eee6'), x, 0.09 + i * 0.18, z + (n - i) * 0.34 - 0.17)); };
+  const H = {
+    // белый дощатый дом со ставнями, конёк вдоль улицы
+    col(k) {
+      const W = 8.6, Dp = 6.4, Hh = 5.4, l = [], c = ['#f7f4ec', '#f3e3b8', '#c9dbe4', '#b5493c'][k], sd = ['#23453a', '#7a3030', '#ffffff', '#f7f4ec'][k], ds = ['#d9d5cb', '#d8c48f', '#a9c0cc', '#933a30'][k];
+      l.push(at(box(W, Hh, Dp, c, c), 0, Hh / 2 + 0.3, 0), at(box(W + 0.1, 0.4, Dp + 0.1, '#8d8a86'), 0, 0.2, 0)); boards(l, W, Dp, Hh, ds); gable(l, W, Dp, Hh + 0.3, 2.3, 'x', c, ['#4a4f5c', '#6a7080']);
+      for (const x of [-3.2, -1.65, 1.65, 3.2]) win(l, 0, x, 1.9, 0.86, 1.4, W, Dp, { sh: sd }); for (const x of [-3.2, -1.65, 0, 1.65, 3.2]) win(l, 0, x, 4.4, 0.86, 1.3, W, Dp, { sh: sd });
+      for (const f of [-1, 1]) for (const y of [1.9, 4.4]) for (const u of [-1.6, 1.6]) win(l, f, u, y, 0.86, 1.3, W, Dp, { sh: sd });
+      for (const f of [-1, 1]) win(l, f, 0, 6.6, 0.6, 0.8, W, Dp); for (const x of [-W / 2, W / 2]) l.push(at(box(0.22, Hh, 0.22, '#ffffff'), x, Hh / 2 + 0.3, Dp / 2));
+      l.push(wall(pl(1.05, 2.1, ['#a3242c', '#2c4a7a', '#23453a', '#22222b'][k]), 0, 0, 1.55, W, Dp, 0.09), at(box(1.9, 0.2, 1.1, '#ffffff'), 0, 2.86, Dp / 2 + 0.5), at(prism(2, 0.6, 1.1, '#ffffff'), 0, 2.96, Dp / 2 + 0.5)); for (const q of [-0.8, 0.8]) l.push(at(cyl(0.09, 0.11, 2.4, 10, '#ffffff'), q, 1.6, Dp / 2 + 0.9)); steps(l, 0, Dp / 2 + 0.9, 2, 1.8, '#b9b4ac');
+      l.push(at(box(0.8, 2.4, 0.7, '#a04c3a', '#b86a55'), 2.6, 7.8, -0.4), at(box(0.95, 0.16, 0.85, '#d8d2c8'), 2.6, 9, -0.4)); return merge(l);
+    },
+    // дом с террасой и щипцом на улицу
+    vict(k) {
+      const W = 6.6, Dp = 7.6, Hh = 5.8, l = [], c = ['#8fb8c9', '#e9a98f', '#a9c28c', '#c6b3e0'][k], ds = ['#749fb2', '#cf8d73', '#8ea972', '#a995c8'][k], t = '#ffffff';
+      l.push(at(box(W, Hh, Dp, c, c), 0, Hh / 2 + 0.4, 0), at(box(W + 0.1, 0.5, Dp + 0.1, '#8d8a86'), 0, 0.25, 0)); boards(l, W, Dp, Hh, ds); gable(l, W, Dp, Hh + 0.4, 3.4, 'z', c, ['#4d4458', '#75698a'], 0.55);
+      for (const s of [-1, 1]) l.push(at(box(4.7, 0.2, 0.12, t), s * 1.72, Hh + 2.02, Dp / 2 + 0.6, 0, 0, -s * Math.atan2(3.4, 3.3))); win(l, 0, 0, Hh + 1.6, 1, 1.4, W, Dp, { cap: t });
+      for (const x of [-2, 0, 2]) win(l, 0, x, 4.9, 0.95, 1.5, W, Dp, { cap: t }); for (const x of [-2, 1.9]) win(l, 0, x, 2, 1.05, 1.5, W, Dp); for (const f of [-1, 1]) for (const y of [2, 4.9]) for (const u of [-2.2, 0.2, 2.4]) win(l, f, u, y, 0.9, 1.4, W, Dp);
+      l.push(wall(pl(1, 2.1, '#5a2a3a'), 0, 0, 1.6, W, Dp, 0.09), at(box(W + 0.4, 0.16, 2.2, '#cbb79a', '#e2d0b4'), 0, 0.52, Dp / 2 + 1.05), at(box(W + 0.7, 0.18, 2.5, '#5c5268', '#8478a0'), 0, 3.32, Dp / 2 + 1.05, 0.1));
+      for (let i = 0; i < 5; i++) { const x = lerp(-W / 2, W / 2, i / 4); l.push(at(cyl(0.07, 0.08, 2.7, 8, t), x, 1.9, Dp / 2 + 2), at(box(0.5, 0.1, 0.06, t), x, 3.02, Dp / 2 + 2)); } for (const s of [-1, 1]) { l.push(at(box(2.2, 0.07, 0.07, t), s * 2.1, 1.35, Dp / 2 + 2)); for (let i = 0; i < 6; i++) l.push(at(box(0.05, 0.7, 0.05, t), s * (1.2 + i * 0.4), 1, Dp / 2 + 2)); } steps(l, 0, Dp / 2 + 2.1, 3, 1.7, '#cbb79a');
+      l.push(at(box(0.7, 2.6, 0.7, '#a04c3a', '#b86a55'), 1.4, 8.4, -1.6)); return merge(l);
+    },
+    // трёхэтажный с балконами
+    deck(k) {
+      const W = 6.4, Dp = 8, Hh = 8.7, l = [], c = ['#d8d2b0', '#9db7c4', '#c98f7a'][k], ds = ['#bdb692', '#82a0ae', '#ad7460'][k], t = '#ffffff'; l.push(at(box(W, Hh, Dp, c, c), 0, Hh / 2, 0)); boards(l, W, Dp, Hh, ds); l.push(at(box(W + 0.7, 0.34, Dp + 0.7, t), 0, Hh + 0.1, 0), at(box(W + 0.4, 0.3, Dp + 0.4, '#55505e'), 0, Hh + 0.38, 0));
+      for (let f = 0; f < 3; f++) { const y = 0.4 + f * 2.9; win(l, 0, -1.9, y + 1.4, 1.3, 1.5, W, Dp); l.push(wall(pl(0.95, 2, '#4a3442'), 0, 0.7, y + 1.1, W, Dp, 0.09)); win(l, 0, 2.2, y + 1.4, 0.8, 1.4, W, Dp); for (const s of [-1, 1]) for (const u of [-2.6, 0, 2.6]) win(l, s, u, y + 1.4, 0.85, 1.4, W, Dp);
+        l.push(at(box(3.9, 0.14, 1.5, '#b9a688', '#d6c4a6'), 1.2, y, Dp / 2 + 0.75), at(box(3.9, 0.08, 0.08, t), 1.2, y + 1, Dp / 2 + 1.46)); for (let i = 0; i < 10; i++) l.push(at(box(0.05, 0.9, 0.05, t), -0.65 + i * 0.41, y + 0.52, Dp / 2 + 1.46)); for (const x of [-0.7, 3.1]) l.push(at(box(0.16, 2.9, 0.16, t), x, y + 1.45, Dp / 2 + 1.4)); }
+      l.push(at(box(4.1, 0.16, 1.7, t), 1.2, 9, Dp / 2 + 0.75)); return merge(l);
+    },
+    // кирпичный с витриной и маркизой
+    shop(k) {
+      const W = 8.4, Dp = 8, Hh = 7.6, l = [], c = ['#a8523f', '#c08a5c', '#8c4a4a'][k], ds = ['#8f4232', '#a87447', '#743a3a'][k], aw = [[PINK, '#ffffff'], ['#1f8a5a', '#ffffff'], [BLUE, YEL]][k], st = '#e9dfcd'; l.push(at(box(W, Hh, Dp, c, c), 0, Hh / 2, 0)); bricks(l, W, Dp, Hh, ds);
+      l.push(at(box(W + 0.5, 0.36, Dp + 0.5, st), 0, Hh + 0.1, 0), at(box(W + 0.2, 0.5, Dp + 0.2, ds, c), 0, Hh + 0.5, 0), at(box(W + 0.1, 0.22, 0.3, st), 0, 3.5, Dp / 2 + 0.08)); for (let i = 0; i < 12; i++) l.push(at(box(0.22, 0.26, 0.24, st), -3.9 + i * 0.71, Hh - 0.2, Dp / 2 + 0.12));
+      for (const x of [-3, -1, 1, 3]) win(l, 0, x, 5.5, 1.05, 2, W, Dp, { cap: st, fr: '#f2ead9' }); for (const s of [-1, 1]) for (const y of [2, 5.5]) for (const u of [-2.4, 0, 2.4]) win(l, s, u, y, 1, 1.8, W, Dp, { cap: st, fr: '#f2ead9' });
+      l.push(wall(pl(W - 0.5, 2.7, '#2b2b3a'), 0, 0, 1.45, W, Dp, 0.05)); for (const x of [-2.75, 2.75]) l.push(wall(pl(2.4, 2.1, '#3e5f86', '#d9efff'), 0, x, 1.55, W, Dp, 0.09)); l.push(wall(pl(1.2, 2.4, '#6b4a34', '#8a6446'), 0, 0, 1.3, W, Dp, 0.09), wall(pl(0.8, 1.4, '#3e5f86', '#c9e6fa'), 0, 0, 1.6, W, Dp, 0.12));
+      for (let i = 0; i < 14; i++) l.push(at(box((W - 0.3) / 14, 0.07, 1.35, aw[i % 2]), -W / 2 + 0.15 + (i + 0.5) * (W - 0.3) / 14, 2.75, Dp / 2 + 0.62, 0.45), at(box((W - 0.3) / 14, 0.24, 0.04, aw[i % 2]), -W / 2 + 0.15 + (i + 0.5) * (W - 0.3) / 14, 2.36, Dp / 2 + 1.22)); return merge(l);
+    },
+    // рядовой кирпичный дом с эркером и высоким крыльцом
+    brown(k) {
+      const W = 5.6, Dp = 8, Hh = 9.6, l = [], c = ['#a3503e', '#7d4a3a', '#b8705a'][k], ds = ['#8a4032', '#683a2d', '#9d5b47'][k], st = '#dfcfb6', sl = '#474656'; l.push(at(box(W, Hh, Dp, c, c), 0, Hh / 2, 0)); bricks(l, W, Dp, Hh, ds);
+      const bx = -1.05, br = 1.5, bow = (r, h, y, a, b) => at(paint(new THREE.CylinderGeometry(r, r, h, 14, 1, false, -PI / 2, PI), a, b), bx, y, Dp / 2); l.push(bow(br, Hh - 0.4, Hh / 2 - 0.2, c)); for (const y of [0.9, 3.7, 6.4, Hh - 0.35]) l.push(bow(br + 0.09, 0.2, y, st), at(box(W + 0.04, 0.2, 0.2, st), 0, y, Dp / 2 + 0.03));
+      for (const y of [2.2, 5, 7.8]) { for (const a of [-0.95, 0, 0.95]) { const g = [pl(0.92, 1.85, '#f4ecdc'), at(pl(0.72, 1.64, '#2f4a70', '#a9d2f0'), 0, 0, 0.04), at(pl(0.72, 0.06, '#f4ecdc'), 0, 0.05, 0.08)]; for (const q of g) l.push(at(q, bx + Math.sin(a) * (br + 0.05), y, Dp / 2 + Math.cos(a) * (br + 0.05), 0, a)); } if (y > 3) win(l, 0, 1.75, y, 0.95, 1.75, W, Dp, { cap: st, fr: '#f4ecdc' }); }
+      for (const s of [-1, 1]) for (const y of [2.2, 5, 7.8]) for (const u of [-2.4, 0, 2.4]) win(l, s, u, y, 0.85, 1.6, W, Dp, { cap: st, fr: '#f4ecdc' });
+      l.push(wall(pl(1.25, 2.5, ['#1d3a2e', '#2a1a14', '#7a1f2c'][k]), 0, 1.75, 2.35, W, Dp, 0.09), at(box(1.7, 0.24, 0.5, st), 1.75, 3.75, Dp / 2 + 0.2)); for (let i = 0; i < 6; i++) l.push(at(box(1.5, 0.19, 0.32, '#a8967c', '#cdbb9e'), 1.75, 0.1 + i * 0.19, Dp / 2 + 2 - i * 0.32)); for (const s of [-0.8, 0.8]) l.push(tube([1.75 + s, 0.9, Dp / 2 + 2.1], [1.75 + s, 2, Dp / 2 + 0.2], 0.035, '#1c1c24'), tube([1.75 + s, 0, Dp / 2 + 2.1], [1.75 + s, 0.95, Dp / 2 + 2.1], 0.04, '#1c1c24'));
+      l.push(at(paint(new THREE.CylinderGeometry(0.62, 0.72, 2.1, 4, 1).rotateY(PI / 4).scale(W, 1, Dp), sl, '#6a6980'), 0, Hh + 1.05, 0)); for (const x of [-1.5, 1.4]) l.push(at(box(1.1, 1.4, 0.9, st), x, Hh + 0.95, Dp / 2 - 0.25), at(prism(1.4, 0.5, 1, sl), x, Hh + 1.65, Dp / 2 - 0.25), at(pl(0.7, 1, '#2f4a70', '#a9d2f0'), x, Hh + 0.95, Dp / 2 + 0.22)); l.push(at(box(0.8, 1.6, 0.6, ds), 2, Hh + 2.4, -2)); return merge(l);
+    }
+  };
+  const SPAN = { col: 11, vict: 9, deck: 8.2, shop: 8.5, brown: 5.62 }, KINDS = { col: 4, vict: 4, deck: 3, shop: 3, brown: 3 }, DEEP = { col: 4.4, vict: 6.7, deck: 5.6, shop: 4.5, brown: 5.9 };
+
+  /* ---------- текстуры ---------- */
+  function roadTex() { // асфальт: зерно, заплатки, швы гудрона; белый пунктир полос и двойная жёлтая у дорожки соперников
+    const W = 512, Hh = 1024, [c, x] = canv(W, Hh), r = D.rng(61); x.fillStyle = '#747685'; x.fillRect(0, 0, W, Hh);
+    for (let i = 0; i < 60; i++) { const px = r() * W, py = r() * Hh, s = 40 + r() * 90, k = r() < 0.5 ? '96,98,116' : '142,144,160'; wrapY(x, Hh, py, () => { const q = x.createRadialGradient(px, 0, 0, px, 0, s); q.addColorStop(0, 'rgba(' + k + ',0.3)'); q.addColorStop(1, 'rgba(' + k + ',0)'); x.fillStyle = q; x.fillRect(px - s, -s, s * 2, s * 2); }); }
+    for (let i = 0; i < 9000; i++) { x.fillStyle = i % 2 ? 'rgba(52,54,70,0.28)' : 'rgba(206,208,224,0.26)'; x.fillRect(r() * W, r() * Hh, 1.6, 1.6); }
+    for (const [px, py, w, h] of [[318, 180, 96, 120]]) { x.fillStyle = 'rgba(84,86,104,0.42)'; x.fillRect(px, py, w, h); x.strokeStyle = 'rgba(52,52,68,0.45)'; x.lineWidth = 2; x.strokeRect(px, py, w, h); }
+    for (let k = 0; k < 3; k++) { let px = r() * W, py = r() * Hh; const pts = [[0, 0]]; let a = r() * 6.28, dx = 0, dy = 0; for (let i = 0; i < 14; i++) { a += (r() - 0.5) * 0.9; dx += Math.cos(a) * 18; dy += Math.sin(a) * 18; pts.push([dx, dy]); } wrapY(x, Hh, py, () => { x.strokeStyle = 'rgba(38,38,52,0.55)'; x.lineWidth = 4; x.lineJoin = 'round'; x.beginPath(); pts.forEach((p, i) => (i ? x.lineTo(px + p[0], p[1]) : x.moveTo(px + p[0], p[1]))); x.stroke(); }); }
+    x.fillStyle = '#ffffff'; for (const u of [0.352, 0.648]) for (let y = 0; y < Hh; y += 256) { x.globalAlpha = 0.92; x.fillRect(u * W - 5, y + 20, 10, 132); }
+    x.globalAlpha = 1; x.fillStyle = '#ffc62e'; for (const px of [6, 22]) x.fillRect(px, 0, 8, Hh); x.fillStyle = 'rgba(255,255,255,0.95)'; x.fillRect(W - 14, 0, 7, Hh);
+    for (let i = 0; i < 500; i++) { x.fillStyle = 'rgba(90,92,110,0.55)'; x.fillRect([6, 22, W * 0.352 - 5, W * 0.648 - 5, W - 14][i % 5] + r() * 10, r() * Hh, 2, 2); } return tx(c);
+  }
+  function walkTex() { const [c, x] = canv(128, 256), r = D.rng(71); x.fillStyle = '#d5cfc6'; x.fillRect(0, 0, 128, 256); for (let i = 0; i < 900; i++) { x.fillStyle = i % 2 ? 'rgba(150,144,138,0.35)' : 'rgba(255,255,255,0.4)'; x.fillRect(r() * 128, r() * 256, 2, 2); } x.fillStyle = 'rgba(120,112,108,0.7)'; x.fillRect(0, 0, 128, 4); x.fillRect(0, 128, 128, 4); x.fillStyle = '#b9b3aa'; x.fillRect(0, 0, 12, 256); x.fillRect(116, 0, 12, 256); return tx(c); }
+  function lawnTex() { // трава: полосы от косилки, пятна света, одуванчики
+    const W = 512, [c, x] = canv(W, W), r = D.rng(81); x.fillStyle = '#f0f2ea'; x.fillRect(0, 0, W, W); const dot = (px, py, s, col) => { for (const dx of [-W, 0, W]) for (const dy of [-W, 0, W]) { const q = x.createRadialGradient(px + dx, py + dy, 0, px + dx, py + dy, s); q.addColorStop(0, col); q.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); x.fillStyle = q; x.fillRect(px + dx - s, py + dy - s, s * 2, s * 2); } };
+    for (let i = 0; i < 26; i++) dot(r() * W, r() * W, 50 + r() * 70, i % 2 ? 'rgba(180,196,150,0.5)' : 'rgba(255,255,240,0.6)');
+    for (let i = 0; i < 5200; i++) { const px = r() * W, py = r() * W; x.strokeStyle = i % 3 ? 'rgba(150,176,110,0.45)' : 'rgba(255,255,235,0.6)'; x.lineWidth = 1.3; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (r() - 0.5) * 5, py - 4 - r() * 6); x.stroke(); } return tx(c);
+  }
+  function leafTex() { // гроздь листьев: светлые сверху, тёмные в глубине, прозрачные края
+    const W = 256, [c, x] = canv(W, W), r = D.rng(121); for (let i = 0; i < 150; i++) { const a = r() * 6.28, q = Math.sqrt(r()) * W * 0.4, px = W / 2 + Math.cos(a) * q, py = W / 2 + Math.sin(a) * q, v = 196 + Math.floor(r() * 59); x.save(); x.translate(px, py); x.rotate(r() * 6.28); x.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; x.beginPath(); x.ellipse(0, 0, 13 + r() * 7, 6 + r() * 4, 0, 0, 7); x.fill(); x.strokeStyle = 'rgba(255,255,255,0.35)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(-11, 0); x.lineTo(11, 0); x.stroke(); x.restore(); } return tx(c, false);
+  }
+  function hedgeTex() { // дальний план: холмы, кроны и колокольня в дымке
+    const W = 1024, Hh = 256, [c, x] = canv(W, Hh), r = D.rng(91); x.clearRect(0, 0, W, Hh);
+    const band = (col, y0, amp, n) => { x.fillStyle = col; x.fillRect(0, y0 + amp * 0.4, W, Hh); for (let i = 0; i < n; i++) { const px = (i + r() * 0.7) / n * W, h = amp * (0.6 + r() * 0.7), w = W / n * (0.6 + r() * 0.5); for (const d of [-W, 0, W]) { x.beginPath(); x.ellipse(px + d, y0 + amp * 0.4, w, h, 0, 0, 7); x.fill(); } } };
+    band('#c3dbe2', 78, 30, 14); x.fillStyle = '#eef4f6'; x.fillRect(300, 40, 12, 70); x.beginPath(); x.moveTo(296, 42); x.lineTo(306, 6); x.lineTo(316, 42); x.fill(); band('#a5c99a', 118, 32, 22); band('#7fb06a', 160, 34, 18); return tx(c);
+  }
+  function skyline() { // силуэт города в дымке: стеклянная пластина, башня с короной, купол, кирпич
+    const W = 1024, Hh = 512, [c, x] = canv(W, Hh), r = D.rng(101), bar = (px, w, h, col, c2) => { const q = x.createLinearGradient(0, Hh - h, 0, Hh); q.addColorStop(0, col); q.addColorStop(1, c2 || '#cfdfee'); x.fillStyle = q; x.fillRect(px, Hh - h, w, h); };
+    for (let i = 0; i < 34; i++) bar(r() * W, 26 + r() * 40, 60 + r() * 130, '#a9c2da'); for (let i = 0; i < 12; i++) bar(260 + r() * 500, 34 + r() * 30, 150 + r() * 110, '#8fafd0');
+    x.fillStyle = '#7fb3e6'; x.beginPath(); x.moveTo(556, Hh); x.lineTo(556, 96); x.lineTo(640, 74); x.lineTo(640, Hh); x.fill(); x.fillStyle = 'rgba(255,255,255,0.45)'; x.beginPath(); x.moveTo(556, 96); x.lineTo(588, 88); x.lineTo(588, Hh); x.lineTo(556, Hh); x.fill(); for (let y = 100; y < Hh; y += 13) { x.fillStyle = 'rgba(40,90,150,0.18)'; x.fillRect(556, y, 84, 2); }
+    bar(396, 74, 400, '#8c98b4'); x.fillStyle = '#6f7c9c'; x.fillRect(404, 96, 58, 16); x.fillRect(430, 58, 5, 44); for (let y = 122; y < Hh; y += 14) { x.fillStyle = 'rgba(255,255,255,0.28)'; x.fillRect(398, y, 70, 4); } bar(716, 52, 300, '#c8a08c'); x.beginPath(); x.fillStyle = '#e8c25a'; x.ellipse(742, Hh - 300, 24, 30, 0, PI, 0); x.fill();
+    const q = x.createLinearGradient(0, Hh - 110, 0, Hh); q.addColorStop(0, 'rgba(228,242,251,0)'); q.addColorStop(1, 'rgba(228,242,251,1)'); x.fillStyle = q; x.globalCompositeOperation = 'source-atop'; x.fillRect(0, 0, W, Hh); return tx(c, false);
+  }
+  const POSTERS = ['ПОЦЕЛУЙ МЕНЯ', 'НОГТИ ПЕРЕОЦЕНЕНЫ', 'ХУДШИЙ ПАРАД НА СВЕТЕ', 'ТЫ САМ ЗА ЭТО ЗАПЛАТИЛ', 'ТУАЛЕТА НЕ БУДЕТ', 'УЛЫБНИСЬ, БЫВШАЯ СМОТРИТ', 'ДАСТИ, ЖЕНИСЬ НА МНЕ', 'БЕГИ, ПИВО ГРЕЕТСЯ'];
+  // восемь плакатов на одном листе: одна текстура на весь коридор криков
+  function posterTex() {
+    const [c, x] = canv(1024, 512), bg = [PINK, '#ffffff', YEL, LIME, '#ffffff', '#7fd4ff', VIOLET, '#ff7a1a'], fg = ['#ffffff', VIOLET, INK, INK, PINK, INK, LIME, '#ffffff'], r = D.rng(111);
+    POSTERS.forEach((t, i) => { const X = (i % 4) * 256, Y = (i >> 2) * 256; x.fillStyle = bg[i]; x.fillRect(X, Y, 256, 256); x.strokeStyle = 'rgba(0,0,0,0.18)'; x.lineWidth = 8; x.strokeRect(X + 4, Y + 4, 248, 248); x.fillStyle = fg[i]; x.textAlign = 'center'; x.textBaseline = 'middle'; const w = t.split(' '); let s = 62; const fit = () => { x.font = '900 ' + s + 'px Rubik, system-ui, sans-serif'; return Math.max(...w.map((q) => x.measureText(q).width)) <= 216 && w.length * s <= 210; }; while (!fit() && s > 20) s -= 2; w.forEach((q, k) => x.fillText(q, X + 128 + (r() - 0.5) * 6, Y + 128 + (k - (w.length - 1) / 2) * s * 1.04)); });
+    return tx(c, false);
+  }
+
+  /* ---------- мир ---------- */
+  B.build = function (scene, g) {
+    const W3 = D.World3D, T = D.Tex, root = new THREE.Group(); root.name = 'world'; scene.add(root);
+    const L = D.WORLD_LEN, z0 = -80, z1 = L + 320, len = z1 - z0, sc = g.scenery, r = D.rng(g.seed ^ 0x5b07), rr = D.rng(5);
+    const SEG = Math.ceil(len / D.Fx3D.SEG), roadL = g.rivalLane ? D.RIVAL_LANE.left : -2.45, kz = D.kmToZ;
+    const st = { root, landmarks: [], boats: [], raves: [], windows: [], figures: [], lamps: [] }, own = st.own = [], keep = (t) => { own.push(t); return t; };
+    const dist = (z) => D.DISTRICTS[D.findDistrict(clamp(D.zToKm(z), 0, 42.19))], has = (k) => D.DISTRICTS.find((d) => d[k]);
+    const lam = (o) => new THREE.MeshLambertMaterial(o), VC = lam({ vertexColors: true }), VC2 = lam({ vertexColors: true, side: THREE.DoubleSide }); VC2.shadowSide = THREE.FrontSide;
+    const std = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.6, envMap: D.Fx3D.env || null, envMapIntensity: 0.4 }, o || {}));
+    const add = (m, z, x, y, ry) => { m.position.set(x || 0, y || 0, Z(z)); m.rotation.y = ry || 0; root.add(m); st.landmarks.push({ mesh: m, z }); return m; };
+    const mesh = (list, noCast) => { const m = new THREE.Mesh(merge(list), VC); m.castShadow = !noCast; return m; };
+    const lake = has('lake').lake.map(kz), rail = D.DISTRICTS.filter((d) => d.rail), ra = kz(rail[0].from) + 10, rb = kz(rail[rail.length - 1].to) - 10, scream = has('scream').scream.map(kz), heart = has('heart').heart.map(kz), tramD = has('tram'), ta = kz(tramD.from) + 6, tb = kz(tramD.to) - 6;
+    const inLake = (z, pad) => z > lake[0] - (pad || 0) && z < lake[1] + (pad || 0), onRail = (z) => z > ra - 6 && z < rb + 6, onTram = (z) => z > ta && z < tb;
+    const marks = []; for (const d of D.DISTRICTS) for (const [k, side, half] of [['church', 1, 9], ['clock', 1, 5], ['station', -1, 14], ['santa', 1, 4], ['college', 1, 12], ['fire', 1, 9], ['statue', 1, 5], ['tower', 1, 10], ['corner', 1, 9], ['sign', -1, 9], ['under', 1, 5], ['under', -1, 5]]) if (d[k]) marks.push({ side, a: kz(d[k]) - half, b: kz(d[k]) + half }); marks.push({ side: 1, a: kz(40.2) - 26, b: kz(40.2) + 20 }, { side: -1, a: L - 40, b: L - 16 }, { side: 1, a: L - 46, b: L + 24 });
+    const free = (z, side, w) => !marks.some((m) => m.side === side && z + w > m.a && z - w < m.b);
+
+    /* земля, дорога, тротуары */
+    {
+      const geo = new THREE.PlaneGeometry(320, len, 24, SEG).rotateX(-PI / 2).translate(0, -0.04, -(z0 + len / 2)), p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3), a = new THREE.Color(), b = new THREE.Color();
+      for (let i = 0; i < p.count; i++) { const z = -p.getZ(i); a.set(dist(z - 14).ground); b.set(dist(z + 14).ground); a.lerp(b, 0.5).multiplyScalar(0.97 + 0.07 * Math.sin(p.getX(i) * 0.31 + z * 0.05) * Math.sin(z * 0.11)); col[i * 3] = a.r; col[i * 3 + 1] = a.g; col[i * 3 + 2] = a.b; uv.setXY(i, p.getX(i) / 9, z / 9); }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); const m = new THREE.Mesh(geo, lam({ vertexColors: true, map: keep(lawnTex()) })); m.receiveShadow = true; root.add(m);
+      const strip = (mat, rep, x0, x1, u0, u1, y, za, zb) => { za = za == null ? z0 : za; zb = zb || z1; const q = new THREE.PlaneGeometry(x1 - x0, zb - za, 1, Math.ceil((zb - za) / D.Fx3D.SEG)).rotateX(-PI / 2).translate((x0 + x1) / 2, y, -(za + zb) / 2), w = q.attributes.uv; for (let i = 0; i < w.count; i++) w.setXY(i, u0 + w.getX(i) * (u1 - u0), w.getY(i) * (zb - za) / rep); const o = new THREE.Mesh(q, mat); o.receiveShadow = true; root.add(o); return o; };
+      const road = lam({ map: keep(roadTex()) }), walk = lam({ map: keep(walkTex()) }), curb = lam({ color: '#c9c2b8' }); strip(road, 13, -2.45, 2.45, 0, 1, 0); if (g.rivalLane) strip(road, 13, roadL, -2.45, 0.41, 0.59, 0);
+      strip(walk, 5, 2.62, 4.75, 0, 1, 0.1); strip(walk, 5, roadL - 2.1, roadL - 0.17, 0, 1, 0.1); for (const [xa, xb, f] of [[2.45, 2.62, -1], [roadL - 0.17, roadL, 1]]) { strip(curb, 5, xa, xb, 0, 1, 0.12); const q = new THREE.PlaneGeometry(len, 0.13, SEG, 1).rotateY(f * PI / 2); const o = new THREE.Mesh(q, lam({ color: '#a39c94' })); o.position.set(f < 0 ? 2.45 : roadL, 0.06, -(z0 + len / 2)); root.add(o); }
+      // финишная черта: синее с жёлтым, во всю ширину
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(2.45 - roadL, 3.4).rotateX(-PI / 2), new THREE.MeshLambertMaterial({ map: T.text('ФИНИШ', { bg: BLUE, fg: YEL, stripe: YEL, w: 768, h: 384 }) })); add(fl, L - 0.4, (2.45 + roadL) / 2, 0.02); fl.receiveShadow = true;
+      // мелом на Холме разбитых сердец
+      ['ТЕРПИ', 'ВРУТ: ЕЩЁ ДАЛЕКО', 'НЕ ИДИ ШАГОМ', 'НУ ИДИ', 'ПОЧТИ', 'ВСЁ, ВЕРШИНА'].forEach((t, i) => { const [c, x] = canv(512, 128); x.fillStyle = ['#ffffff', '#ff9ccb', '#ffe27a'][i % 3]; x.textAlign = 'center'; x.textBaseline = 'middle'; let s = 84; do { x.font = '900 ' + s + 'px Rubik, system-ui, sans-serif'; s -= 4; } while (x.measureText(t).width > 490); x.fillText(t, 256, 66); const q = D.rng(i + 7); x.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 1500; k++) x.fillRect(q() * 512, q() * 128, 2, 1.5); const o = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.7).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: keep(tx(c, false)), transparent: true, opacity: 0.85, depthWrite: false })); add(o, lerp(heart[0] + 14, heart[1] - 6, i / 5), 0, 0.015); });
+    }
+    /* общий расстановщик: список {x, z, y, ry, s, c} → InstancedMesh */
+    const put = (geo, mat, list, o) => {
+      if (!list.length) return null; o = o || {}; const im = new THREE.InstancedMesh(geo, mat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
+      list.forEach((t, i) => { e.set(t.rx || 0, t.ry || 0, t.rz || 0); q.setFromEuler(e); Array.isArray(t.s) ? s.set(t.s[0], t.s[1], t.s[2]) : s.setScalar(t.s || 1); im.setMatrixAt(i, m4.compose(v.set(t.x, t.y || 0, Z(t.z)), q, s)); if (t.c) im.setColorAt(i, c.set(t.c)); });
+      im.frustumCulled = false; im.castShadow = !!o.cast; if (o.win) im.userData.win = o.win; root.add(im); return im;
+    };
+
+    /* дома: обе стороны, у каждого города свои */
+    const lots = [], houses = {};
+    for (const side of [1, -1]) for (let z = -20, prev = ''; z < L + 90;) {
+      const d = dist(z), city = d.paved, w = d.homes; let q = r() * Object.values(w).reduce((a, b) => a + b, 0), kind = 'col'; for (const k in w) { if (q < w[k]) { kind = k; break; } q -= w[k]; } if (city && prev === 'brown' && r() < 0.6) kind = 'brown'; prev = kind;
+      const sp = SPAN[kind], gap = city ? 0 : 1.5 + r() * 5, zc = z + sp / 2; z += sp + gap;
+      if (!free(zc, side, sp / 2) || (side > 0 && inLake(zc, 8)) || (side < 0 && onRail(zc))) continue;
+      const k = Math.floor(r() * KINDS[kind]), xf = side > 0 ? (city ? 4.9 : 7.4 + r() * 1.6) : (onTram(zc) ? roadL - 6.2 : city ? roadL - 2.3 : roadL - 4.6 - r() * 1.6);
+      (houses[kind + k] = houses[kind + k] || { kind, k, list: [] }).list.push({ x: xf + side * DEEP[kind], z: zc, ry: -side * PI / 2, s: [1, 0.94 + r() * 0.14, 1] }); lots.push({ side, z: zc, w: sp, xf, city, d });
+    }
+    // тень бросает упрощённый дом (коробка с крышей), подробный в карту теней не рисуется — иначе город весит вдвое больше
+    const SH = { col: [8.6, 5.7, 6.4, 2.3, 'x'], vict: [6.6, 6.2, 7.6, 3.4, 'z'], deck: [6.4, 9.2, 10.6], shop: [8.4, 8.3, 8], brown: [5.6, 11.6, 9] }, noInk = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), shade = {};
+    for (const q of Object.values(houses)) { put(H[q.kind](q.k), VC, q.list); (shade[q.kind] = shade[q.kind] || []).push(...q.list); }
+    for (const k in shade) { const [w, h, d, rh, along] = SH[k], l = [box(w, h, d, '#000000').translate(0, h / 2, 0)]; if (rh) l.push(at(prism(along === 'x' ? d : w, rh, along === 'x' ? w : d, '#000000'), 0, h, 0, 0, along === 'x' ? PI / 2 : 0)); put(merge(l), noInk, shade[k], { cast: true, win: { back: 24, front: 70, step: 12 } }); }
+
+    /* деревья: молодые клёны, магнолии, сакура; ближние кроны подробнее дальних */
+    {
+      const near = [], far = [], GR = ['#ffffff', '#e4f0c4', '#cfe3bc', '#fff0b8'], BL = ['#ffffff', '#ffe3ef', '#fff4f8', '#ffc4dc'], tree = (into, x, z, h, bloom) => into.push({ x, z, h, t: r(), ry: r() * 6.28, bloom });
+      for (let z = -20; z < L + 80;) { const d = dist(z); for (const side of [1, -1]) if (r() < 0.8 && free(z, side, 1) && !(side > 0 && inLake(z)) && !(z > L - 30)) tree(near, side > 0 ? (d.paved ? 4.45 : 5.55 + r() * 0.5) : roadL - (d.paved ? 1.8 : 2.7) - r() * 0.2, z + r() * 3, d.paved ? 4.2 + r() : 4.8 + r() * 1.8, r() < d.bloom * 1.6); z += (d.paved ? 15 : 17) / d.tree; }
+      for (let z = -30; z < L + 200;) { const d = dist(z); if (!d.city) for (const side of [1, -1]) { if (side > 0 && inLake(z, 4)) { continue; } const x = side > 0 ? 20 + r() * 9 : (onRail(z) ? -13.5 - r() * 5 : -22 - r() * 8); tree(far, x, z + r() * 3, 6.5 + r() * 3.5, r() < d.bloom * 0.5); } z += (d.paved ? 9 : 4.6) / Math.min(1.4, d.tree); }
+      const cb = [[0, 0.2, 0, 1.25, 1], [0.85, -0.25, 0.3, 0.8, 0.68], [-0.85, -0.15, -0.2, 0.85, 0.72], [0.1, 0.85, -0.1, 0.85, 0.68], [-0.2, -0.3, 0.85, 0.75, 0.62], [0.25, -0.2, -0.85, 0.7, 0.6]], C0 = '#86b45a', PK = '#ffc4de';
+      const trunk = merge([at(cyl(0.12, 0.2, 1, 8, '#6b5344', '#8c6f5a'), 0, 0.5, 0), tube([0, 0.72, 0], [0.32, 1.06, 0.12], 0.05, '#7d6351'), tube([0, 0.7, 0], [-0.3, 1.06, -0.1], 0.05, '#7d6351')]);
+      put(trunk, VC, near.map((t) => ({ x: t.x, z: t.z, ry: t.ry, s: [1, t.h * 0.62, 1] })), { cast: true }); put(trunk.clone(), VC, far.map((t) => ({ x: t.x, z: t.z, ry: t.ry, s: [1.3, t.h * 0.6, 1.3] })));
+      const crown = (t, k) => ({ x: t.x, z: t.z, y: t.h * 0.86, ry: t.ry, s: [k * (1 + t.t * 0.3), k * (1.05 + t.t * 0.35), k * (1 + t.t * 0.3)], c: (t.bloom ? BL : GR)[Math.floor(t.t * 3.99)] });
+      const lt = keep(leafTex()), tuft = (n, k) => { const l = [], q = D.rng(41 + n); for (let i = 0; i < n; i++) { const b = cb[i % cb.length], y = 1 - 1.7 * ((i + 0.5) / n), a = i * 2.4, h = Math.sqrt(Math.max(0, 1 - y * y)), g2 = new THREE.PlaneGeometry(k, k).toNonIndexed(), nx = Math.cos(a) * h, nz = Math.sin(a) * h; at(g2, b[0] + nx * b[3] * 0.98, b[1] + y * b[4], b[2] + nz * b[3] * 0.98, (q() - 0.5) * 0.9, q() * 6.28, (q() - 0.5) * 0.9); const m = g2.attributes.normal, u = clamp(0.86 + 0.26 * (y * 0.7 + b[1] * 0.5), 0.72, 1.1), c = new Float32Array(m.count * 3).fill(u); for (let j = 0; j < m.count; j++) m.setXYZ(j, nx * 0.6, 0.8, nz * 0.6); g2.setAttribute('color', new THREE.BufferAttribute(c, 3)); l.push(g2); }
+        const N = l.length * 6, out = new THREE.BufferGeometry(); for (const [k2, sz] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) { const a2 = new Float32Array(N * sz); l.forEach((g2, i) => a2.set(g2.attributes[k2].array, i * 6 * sz)); out.setAttribute(k2, new THREE.BufferAttribute(a2, sz)); } return out; };
+      const leafM = (c) => { return new THREE.MeshBasicMaterial({ map: lt, alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, color: c }); };
+      for (const [bl, base] of [[false, '#a6cf6a'], [true, '#ffcfe4']]) put(tuft(46, 0.95), leafM(base), near.filter((t) => t.bloom === bl).map((t) => crown(t, 1.3)), { win: { back: 24, front: 120, step: 6 } });
+      for (const [bl, seed, base] of [[false, 4, C0], [true, 9, PK]]) { const a = near.filter((t) => t.bloom === bl).map((t) => crown(t, 1.3)), b = far.filter((t) => t.bloom === bl).map((t) => crown(t, 2.1)); put(foliage(cb, seed, 2, base, 0), VC, a, { win: { back: 24, front: 48, step: 6 } }); put(foliage(cb, seed, 1, base, 0), VC, a, { win: { back: -48, front: 215, step: 6 }, cast: true }); put(foliage([[0, 0.1, 0, 1.5, 1.2], [0.7, -0.3, 0.3, 0.95, 0.8]], seed, 1, base, 0), VC, b); }
+    }
+    /* дальний план */
+    { const t = keep(hedgeTex()); t.repeat.set(len / 100, 1); for (const [xx, ry] of [[-52, PI / 2], [56, -PI / 2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 22, SEG, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide })); m.rotation.y = ry; m.position.set(xx, 9, -(z0 + len / 2)); root.add(m); }
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: keep(skyline()), fog: false, depthWrite: false, transparent: true, opacity: 0 })); s.center.set(0.5, 0); root.add(s); st.skyline = s; }
+
+    /* палисадники: каменные стенки, белый штакетник, нарциссы, почтовые ящики, гидранты */
+    {
+      const stone = [], picket = [], daf = [], hyd = [], box2 = [], hedge = [];
+      for (const o of lots) { if (o.city) continue; const x = o.side > 0 ? 6.5 : roadL - 3.7, v = r(); for (let z = o.z - o.w / 2; z < o.z + o.w / 2 - 1.2; z += 1.92) { if (Math.abs(z + 0.96 - o.z) < 1.3) continue; (o.d.stone ? stone : v < 0.42 ? picket : v < 0.6 ? hedge : []).push({ x, z: z + 0.96, ry: r() < 0.5 ? PI : 0 }); } if (r() < 0.5) box2.push({ x: o.side > 0 ? 4.95 : roadL - 2.25, z: o.z + 2.4, ry: -o.side * PI / 2 }); }
+      for (let z = 6; z < L; z += 5.2) { if (r() < 0.75 && !(z > L - 40)) daf.push({ x: 4.9 + r() * 0.12, z, ry: r() * 6.28, s: 0.9 + r() * 0.3 }); if (r() < 0.4) daf.push({ x: roadL - 2.2, z: z + 2, ry: r() * 6.28, s: 0.9 + r() * 0.3 }); if (r() < 0.09) hyd.push({ x: r() < 0.6 ? 2.95 : roadL - 0.5, z: z + 1.4 }); }
+      const sl = []; for (let i = 0; i < 9; i++) sl.push(at(paint(new THREE.IcosahedronGeometry(1, 0), ['#8f8c92', '#a8a29c', '#b9b0a4'][i % 3], ['#b9b6bc', '#cfc9c2', '#d8d0c4'][i % 3]), 0, i < 5 ? 0.2 : 0.52, -0.8 + (i < 5 ? i * 0.4 : (i - 5) * 0.46 + 0.1), rr() * 3, rr() * 3, 0, [0.22, 0.19, 0.27])); put(merge(sl), VC, stone, { cast: true });
+      const fn = [at(box(0.04, 0.07, 1.92, '#ffffff'), -0.04, 0.32, 0), at(box(0.04, 0.07, 1.92, '#ffffff'), -0.04, 0.72, 0)]; for (let i = 0; i < 7; i++) fn.push(at(box(0.05, 0.95, 0.14, '#e6eaec', '#ffffff'), 0, 0.52, -0.82 + i * 0.274), at(prism(0.14, 0.1, 0.05, '#ffffff'), 0, 0.995, -0.82 + i * 0.274, 0, PI / 2)); put(merge(fn), VC, picket, { cast: true });
+      put(merge([at(rbox(0.7, 0.9, 1.98, 0.2, '#4c8a3c', '#8fce5a'), 0, 0.45, 0)]), VC, hedge);
+      const bl = []; for (let i = 0; i < 9; i++) bl.push([i * 0.7, 0.32 + rr() * 0.1, 0.035, 0.12, Math.cos(i * 2.4) * 0.1, Math.sin(i * 2.4) * 0.1]); const dl = [blades(bl, '#3f8a3a', '#7cc24e'), at(cyl(0.2, 0.15, 0.18, 12, YEL, '#ffe27a'), 0, 0.09, 0)]; for (let i = 0; i < 6; i++) { const a = i * 2.4, x = Math.cos(a) * 0.13, z = Math.sin(a) * 0.13, y = 0.5 + rr() * 0.12; dl.push(at(cyl(0.1, 0.02, 0.05, 6, '#ffc91a', '#fff06a'), x, y, z, 0.7, a), at(box(0.05, 0.06, 0.05, '#ff9a1f'), x + 0.02 * Math.cos(a), y + 0.035, z + 0.03, 0.7, a), at(box(0.014, y - 0.15, 0.014, '#4c9a3c'), x * 0.8, (y + 0.15) / 2, z * 0.8)); } put(merge(dl), VC2, daf);
+      put(merge([at(cyl(0.13, 0.16, 0.5, 12, '#d8322c', '#ff5a4a'), 0, 0.35, 0), at(ball(0.14, 0.12, 0.14, '#ffffff', null, 12), 0, 0.62, 0), at(cyl(0.2, 0.2, 0.06, 12, '#b0241f'), 0, 0.13, 0), at(cyl(0.06, 0.06, 0.44, 10, '#ffffff'), 0, 0.42, 0, 0, 0, PI / 2), at(cyl(0.075, 0.075, 0.14, 10, '#ffffff'), 0, 0.42, 0.14, PI / 2)]), VC, hyd, { cast: true });
+      put(merge([at(box(0.09, 1, 0.09, '#ffffff'), 0, 0.5, 0), at(rbox(0.24, 0.24, 0.5, 0.05, '#3a6ab0', '#5a8ad0'), 0, 1.12, 0.05), at(cyl(0.12, 0.12, 0.49, 12, '#5a8ad0'), 0, 1.23, 0.05, PI / 2), at(box(0.02, 0.2, 0.05, '#ff3a2e'), 0.135, 1.28, 0.08)]), VC, box2, { cast: true });
+    }
+    /* барьеры вдоль дороги, фонари, столбы с проводами */
+    {
+      const bar = [], lampL = [], pole = [], cloth = [[], [], []], seg = (za, zb, sides) => { for (let z = za, i = 0; z < zb; z += 2.4, i++) for (const s of sides) { const x = s > 0 ? 2.82 : roadL - 0.36; bar.push({ x, z, ry: PI / 2 }); if (i % 2 === 0) cloth[(i >> 1) % 3].push({ x: x - s * 0.05, y: 0.62, z, ry: -s * PI / 2 }); } };
+      seg(-14, 26, [1, -1]); seg(heart[0], heart[1], [1]); seg(kz(37.2), L + 22, [1, -1]); { for (let z = scream[0]; z < scream[1]; z += 2.4) for (const s of [1, -1]) bar.push({ x: s > 0 ? 2.82 : roadL - 0.36, z, ry: PI / 2 }); }
+      const bl = [at(box(2.3, 0.05, 0.05, '#c9d0da', '#f2f5f8'), 0, 1.08, 0), at(box(2.3, 0.05, 0.05, '#c9d0da'), 0, 0.2, 0)]; for (let i = 0; i < 7; i++) bl.push(at(box(0.04, 0.88, 0.04, '#b9c0cc', '#eef2f6'), -1.1 + i * 0.366, 0.64, 0)); for (const s of [-0.9, 0.9]) bl.push(at(box(0.06, 0.05, 0.6, '#9aa2b0'), s, 0.13, 0)); put(merge(bl), VC, bar, { cast: true });
+      [['DUSTY', BLUE, YEL], ['ПЫЛЬНЫЕ ГАНТЕЛИ', YEL, BLUE], ['ЕЩЁ ЧУТЬ-ЧУТЬ', PINK, '#ffffff']].forEach(([t, bg, fg], i) => put(new THREE.PlaneGeometry(2.24, 0.72), lam({ map: T.text(t, { bg, fg, w: 512, h: 164 }) }), cloth[i]));
+      for (const d of D.DISTRICTS) { const a = kz(d.from), b = Math.min(kz(d.to), L + 60); if (d.paved || d.id === 'wellesley') for (let z = a + 8; z < b; z += 17) { if (free(z, 1, 0.5)) lampL.push({ x: 4.55, z }); lampL.push({ x: roadL - 1.9, z: z + 8.5 }); } if (d.poles) for (let z = a + 6; z < b - 12; z += 24) pole.push({ x: 5, z }); }
+      put(merge([at(cyl(0.05, 0.08, 3.5, 10, '#1d2b2a', '#2f4442'), 0, 1.75, 0), at(cyl(0.13, 0.17, 0.4, 12, '#1d2b2a'), 0, 0.2, 0), at(cyl(0.17, 0.07, 0.14, 12, '#1d2b2a'), 0, 3.55, 0), at(cyl(0.02, 0.15, 0.2, 10, '#1d2b2a'), 0, 4.2, 0)]), VC, lampL, { cast: true }); put(new THREE.SphereGeometry(0.21, 14, 10).scale(1, 1.25, 1).translate(0, 3.85, 0), new THREE.MeshBasicMaterial({ color: '#fff3cf' }), lampL);
+      const pw = [at(cyl(0.1, 0.15, 7.6, 9, '#6b5040', '#8a6b55'), 0, 3.8, 0), at(box(1.7, 0.12, 0.12, '#7a5e4a'), 0, 7.1, 0), at(cyl(0.2, 0.2, 0.62, 12, '#9aa2ae', '#c9d0da'), 0.32, 6.2, 0)]; for (const x of [-0.75, -0.3, 0.75]) { pw.push(at(cyl(0.04, 0.05, 0.14, 8, '#dfe8ee'), x, 7.22, 0)); for (let i = 0; i < 6; i++) { const y = (q) => 7.28 - 0.62 * 4 * q * (1 - q); pw.push(tube([x, y(i / 6), -24 * i / 6], [x, y((i + 1) / 6), -24 * (i + 1) / 6], 0.012, '#33333e')); } } put(merge(pw), VC, pole, { cast: true });
+    }
+    /* железная дорога, лиловая электричка, трамвай Бруклайна */
+    {
+      const track = (a, b, x) => { const sl = [], n = Math.floor((b - a) / 1.1), rl = lam({ color: '#a8aebb' }); for (let i = 0; i < n; i++) sl.push({ x, z: a + i * 1.1 }); put(at(box(2.3, 0.1, 0.26, '#7d6655', '#947c69'), 0, 0.05, 0), VC, sl); for (const s of [-0.72, 0.72]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.09, b - a, 1, Math.ceil((b - a) / D.Fx3D.SEG)).rotateX(-PI / 2).translate(x + s, 0.16, -(a + b) / 2), rl); root.add(q); } const bed = new THREE.Mesh(new THREE.PlaneGeometry(3.1, b - a, 1, Math.ceil((b - a) / D.Fx3D.SEG)).rotateX(-PI / 2).translate(x, 0.012, -(a + b) / 2), lam({ color: '#a39c98' })); bed.receiveShadow = true; root.add(bed); };
+      track(ra, rb, -9.4); track(ta, tb, roadL - 3.7);
+      const car = (Ln, Wd, Hh, c0, c1, band, low, front) => { const l = [at(rbox(Wd, Hh, Ln, 0.28, c0, c1), 0, low + Hh / 2, 0), at(box(Wd + 0.03, 0.42, Ln - 0.5, band), 0, low + 0.62, 0), at(box(Wd - 0.5, 0.24, Ln - 1, '#6d7280'), 0, low + Hh + 0.06, 0)], n = Math.floor((Ln - 1.6) / 1.5); for (let i = 0; i < n; i++) for (const s of [-1, 1]) l.push(at(pl(1.05, 0.95, '#24324e', '#8fc2ea'), s * (Wd / 2 + 0.03), low + Hh * 0.63, -Ln / 2 + 1.5 + i * 1.5, 0, s * PI / 2)); for (const z of [-Ln / 2 + 1.6, Ln / 2 - 1.6]) for (const s of [-1, 1]) for (const d of [-0.5, 0.5]) l.push(at(cyl(0.34, 0.34, 0.14, 14, '#2b2b36'), s * 0.72, 0.42, z + d, 0, 0, PI / 2)); if (front) for (const f of [-1, 1]) l.push(at(pl(Wd - 0.6, 0.95, '#24324e', '#a9d6f6'), 0, low + Hh * 0.68, f * (Ln / 2 + 0.02), 0, f < 0 ? PI : 0), at(cyl(0.12, 0.12, 0.05, 12, '#fff6c8'), -Wd / 2 + 0.4, low + 0.62, f * (Ln / 2 + 0.03), PI / 2), at(cyl(0.12, 0.12, 0.05, 12, '#fff6c8'), Wd / 2 - 0.4, low + 0.62, f * (Ln / 2 + 0.03), PI / 2)); return merge(l); };
+      const tr = new THREE.Group(), cg = car(15, 2.9, 3, '#c6ccd8', '#eef2f7', VIOLET, 0.7, true); for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(cg, VC); m.position.set(0, 0, i * 15.5); m.castShadow = true; tr.add(m); } tr.position.x = -9.4; root.add(tr); st.train = { m: tr, a: ra, b: rb };
+      const tg = car(11, 2.4, 2.7, '#1f8a5a', '#35b07a', '#f4ecdc', 0.5, true); st.trams = [0, 1, 2].map((i) => { const m = new THREE.Mesh(tg, VC); m.castShadow = true; m.position.x = roadL - 3.7; root.add(m); return { m, o: i / 3 }; }); st.tram = [ta, tb];
+    }
+    /* озеро с парусниками */
+    {
+      const w = keep(T.water ? T.water() : T.radial('#7fd0f0', '#4aa3dc')); w.wrapS = w.wrapT = THREE.RepeatWrapping; st.water = w; const n = Math.ceil((lake[1] - lake[0]) / D.Fx3D.SEG), geo = new THREE.PlaneGeometry(50, lake[1] - lake[0], 10, n).rotateX(-PI / 2), p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); if (p.getX(i) < -24.9) p.setX(i, -25 + 1.1 * Math.sin(z * 0.11) + 0.5 * Math.sin(z * 0.37)); uv.setXY(i, p.getX(i) / 14, z / 14); }
+      const m = new THREE.Mesh(geo.translate(33.2, 0.01, -(lake[0] + lake[1]) / 2), std('#8fdcff', { map: w, roughness: 0.12, metalness: 0.1, envMapIntensity: 0.9 })); m.receiveShadow = true; root.add(m);
+      const bg = (c) => mesh([at(ball(0.62, 0.42, 1.9, '#ffffff', '#f4f4f4'), 0, 0.12, 0), at(box(0.9, 0.1, 2.6, '#c98f52'), 0, 0.42, 0), at(cyl(0.05, 0.05, 5, 8, '#c9b08a'), 0, 2.7, 0.2), at(paint(sail([[0, 0.7, 0.3], [0, 5, 0.25], [0, 0.7, 2.3]]), c), 0, 0, 0), at(paint(sail([[0, 0.8, 0.05], [0, 4.4, 0.12], [0, 0.6, -1.7]]), '#ffffff'), 0, 0, 0)]);
+      function sail(a) { const g2 = new THREE.BufferGeometry(), q = [...a[0], ...a[1], ...a[2], ...a[0], ...a[2], ...a[1]]; g2.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); g2.computeVertexNormals(); return g2; }
+      for (let i = 0; i < 7; i++) { const b = add(bg([PINK, LIME, '#ff7a1a', '#ffffff', YEL, VIOLET, PINK][i]), lerp(lake[0] + 24, lake[1] - 10, (i + r() * 0.6) / 7), 15 + r() * 16, 0, 0.6 + r() * 1.6); st.boats.push(b); }
+      const dock = []; for (let i = 0; i < 9; i++) dock.push(at(box(0.62, 0.09, 1.7, '#b98f64', '#d6ae82'), 6.6 + i * 0.68, 0.34, 0)); for (const x of [7.5, 9.6, 11.8]) for (const z of [-0.8, 0.8]) dock.push(at(cyl(0.09, 0.1, 1.1, 8, '#7a5e4a'), x, 0.3, z)); add(mesh(dock), lerp(lake[0], lake[1], 0.38)); add(mesh(dock.map(() => 0).length ? (() => { const l = []; for (let i = 0; i < 9; i++) l.push(at(box(0.62, 0.09, 1.7, '#b98f64', '#d6ae82'), 6.6 + i * 0.68, 0.34, 0)); return l; })() : []), lerp(lake[0], lake[1], 0.8));
+      const reed = []; for (let z = lake[0] + 3; z < lake[1] - 3; z += 3.4) reed.push({ x: 7.3 + r() * 0.8, z, ry: r() * 6, s: 1 + r() * 0.5 }); const rl = []; for (let i = 0; i < 10; i++) rl.push([i * 0.63, 0.75 + rr() * 0.4, 0.04, 0.12, Math.cos(i * 2.4) * 0.22, Math.sin(i * 2.4) * 0.22]); put(blades(rl, '#4f8f3a', '#b9d86a'), VC2, reed);
+    }
+    /* приметы городов */
+    {
+      const L0 = '#fbf8f1', roof = ['#4a4f5c', '#6a7080'], tall = (l, f, u, y, w, h, W, Dp, fr) => { l.push(wall(pl(w + 0.3, h + 0.3, fr), f, u, y, W, Dp, 0.05), wall(pl(w, h, '#2f4a70', '#bfe2f8'), f, u, y, W, Dp, 0.09), wall(paint(new THREE.CircleGeometry(w / 2 + 0.15, 14, 0, PI), fr), f, u, y + h / 2, W, Dp, 0.05), wall(paint(new THREE.CircleGeometry(w / 2, 14, 0, PI), '#8fbfe6'), f, u, y + h / 2, W, Dp, 0.09)); };
+      const church = () => { const W = 8, Dp = 13, l = [at(box(W, 6, Dp, L0), 0, 3, 0)]; boards(l, W, Dp, 6, '#dcd8ce'); gable(l, W, Dp, 6, 3, 'z', L0, roof, 0.4); for (const f of [-1, 1]) for (const u of [-4, -1.3, 1.4, 4.1]) tall(l, f, u, 3, 1, 2.6, W, Dp, '#ffffff'); for (const x of [-2.7, 2.7]) tall(l, 0, x, 3, 0.9, 2.4, W, Dp, '#ffffff');
+        const t = [at(box(3, 11, 3, L0), 0, 5.5, 0)]; boards(t, 3, 3, 10.6, '#dcd8ce'); tall(t, 0, 0, 7.4, 0.8, 1.6, 3, 3, '#ffffff'); for (const f of [-1, 1]) tall(t, f, 0, 7.4, 0.8, 1.6, 3, 3, '#ffffff'); t.push(wall(pl(1.4, 2.6, '#7a1f2c'), 0, 0, 1.5, 3, 3, 0.09), at(box(3.4, 0.3, 3.4, '#ffffff'), 0, 11.1, 0), at(cyl(1.15, 1.15, 2.6, 8, '#ffffff'), 0, 12.5, 0), at(cyl(1.4, 1.4, 0.22, 8, '#ffffff'), 0, 13.9, 0), at(cyl(0.04, 1.25, 6.4, 8, '#5f6f86', '#8b9cb4'), 0, 17.1, 0), at(ball(0.16, 0.16, 0.16, '#ffc54a', null, 10), 0, 20.4, 0)); for (const f of [-1, 0, 1]) t.push(at(paint(new THREE.CircleGeometry(0.72, 22), '#1f2a44'), f * 1.56, 9.4, f ? 0 : 1.56, 0, f * PI / 2), at(paint(new THREE.CircleGeometry(0.6, 22), '#fff8e6'), f * 1.59, 9.4, f ? 0 : 1.59, 0, f * PI / 2)); t.forEach((q) => q.translate(0, 0, Dp / 2 + 0.4)); steps(l, 0, Dp / 2 + 2, 3, 2.6, '#b9b4ac'); return mesh(l.concat(t)); };
+      const hop = has('church'); add(church(), kz(hop.church), 16.5, 0, -PI / 2);
+      const tower = (c, c2, h, w, cop) => { const l = [at(box(w, h, w, c, c2), 0, h / 2, 0)]; bricks(l, w, w, h, c); for (const f of [-1, 0, 1]) { for (let y = 3; y < h - 5; y += 3.4) tall(l, f, 0, y, 0.7, 1.6, w, w, '#efe4cf'); tall(l, f, 0, h - 2.6, w * 0.42, 2.2, w, w, '#efe4cf'); } l.push(at(box(w + 0.6, 0.4, w + 0.6, '#efe4cf'), 0, h, 0), at(box(w + 0.3, 0.3, w + 0.3, '#efe4cf'), 0, h - 5, 0)); for (const x of [-1, 1]) for (const z of [-1, 1]) l.push(at(cyl(0.03, 0.42, 2.8, 8, cop, '#cfe8dc'), x * w * 0.46, h + 1.5, z * w * 0.46), at(box(0.7, 0.9, 0.7, '#efe4cf'), x * w * 0.46, h + 0.4, z * w * 0.46)); return l; };
+      const clockFace = (l, y, z, x, R, f) => l.push(at(paint(new THREE.CircleGeometry(R + 0.16, 28), '#2a2f44'), x, y, z, 0, f), at(paint(new THREE.CircleGeometry(R, 28), '#fff8e6'), x + Math.sin(f) * 0.04, y, z + Math.cos(f) * 0.04, 0, f), at(box(0.1, R * 0.8, 0.02, '#2a2f44'), x + Math.sin(f) * 0.07, y + R * 0.3, z + Math.cos(f) * 0.07, 0, f), at(box(R * 0.6, 0.1, 0.02, '#2a2f44'), x + Math.sin(f) * 0.07 + Math.cos(f) * R * 0.25, y, z + Math.cos(f) * 0.07, 0, f));
+      { const l = tower('#a8523f', '#c06a55', 13, 3.6, '#5fa08a'); clockFace(l, 9.4, 1.9, 0, 1.2, 0); clockFace(l, 9.4, 0, 1.9, 1.2, PI / 2); clockFace(l, 9.4, 0, -1.9, 1.2, -PI / 2); l.push(at(cyl(0.04, 2.3, 3.6, 4, '#4f8f7c', '#7fc0aa'), 0, 15, 0, 0, PI / 4)); add(mesh(l), kz(has('clock').clock), 9.6, 0, -PI / 2); }
+      { const W = 22, Dp = 6, l = [at(box(W, 3.6, Dp, '#b98f74', '#cfa68a'), 0, 1.8, 0), at(box(W + 0.1, 0.7, Dp + 0.1, '#7a4a3a'), 0, 0.35, 0)]; bricks(l, W, Dp, 3.6, '#a27a60'); for (let i = -4; i <= 4; i++) if (i) win(l, 0, i * 2.3, 1.95, 1.1, 1.5, W, Dp, { fr: '#6b3a2c' }); l.push(wall(pl(1.6, 2.4, '#4a2a1c'), 0, 0, 1.3, W, Dp, 0.09), at(paint(new THREE.CylinderGeometry(0.34, 0.74, 3.2, 4, 1).rotateY(PI / 4).scale(W + 3, 1, Dp + 4.4), '#5a3f4a', '#8a6672'), 0, 5.1, 0), at(cyl(1.3, 1.3, 4.8, 14, '#b98f74', '#cfa68a'), 5.5, 2.4, Dp / 2), at(cyl(0.05, 1.8, 2.8, 14, '#5a3f4a', '#8a6672'), 5.5, 6.2, Dp / 2), at(box(W + 6, 0.5, 2.2, '#b9b3aa'), 0, 0.25, Dp / 2 + 1.7)); const m = mesh(l), f = new THREE.Mesh(new THREE.PlaneGeometry(5, 0.8), lam({ map: T.text('ФРАМИНГЕМ', { bg: '#2a4a3a', fg: '#ffffff', w: 512, h: 84 }) })); f.position.set(0, 3.5, Dp / 2 + 0.95); m.add(f); add(m, kz(has('station').station), -16.8, 0, PI / 2); }
+      add(mesh(tower('#c9a27c', '#e0c09c', 24, 5.4, '#6fae96')), kz(has('college').college), 24, 0, -PI / 2); add(mesh(tower('#cfc3a8', '#eadfc6', 26, 6, '#8a94a0')), kz(has('tower').tower), 19, 0, -PI / 2);
+      { const W = 13, Dp = 8, Hh = 7.4, l = [at(box(W, Hh, Dp, '#b0402f', '#c25542'), 0, Hh / 2, 0)]; bricks(l, W, Dp, Hh, '#95352a'); for (const x of [-3.3, 1.1]) { l.push(wall(pl(3.7, 3.7, '#efe4cf'), 0, x, 1.85, W, Dp, 0.05), wall(pl(3.2, 3.4, '#d8241c', '#ff4a38'), 0, x, 1.7, W, Dp, 0.09)); for (let i = 0; i < 3; i++) l.push(wall(pl(0.8, 0.6, '#2f4a70', '#a9d2f0'), 0, x - 1 + i, 2.6, W, Dp, 0.13)); for (const y of [0.9, 1.8]) l.push(wall(pl(3.2, 0.06, '#8f1712'), 0, x, y, W, Dp, 0.12)); } win(l, 0, 4.8, 2, 1.1, 1.6, W, Dp, { cap: '#efe4cf' }); for (const x of [-4.8, -2.4, 0, 2.4, 4.8]) win(l, 0, x, 5.6, 1, 1.7, W, Dp, { cap: '#efe4cf' }); for (const s of [-1, 1]) for (const u of [-2, 1.5]) for (const y of [2, 5.6]) win(l, s, u, y, 1, 1.6, W, Dp, { cap: '#efe4cf' }); l.push(at(box(W + 0.6, 0.5, Dp + 0.6, '#efe4cf'), 0, Hh + 0.1, 0), at(box(2.8, 5, 2.8, '#b0402f', '#c25542'), 4.6, Hh + 2.4, -1), at(cyl(0.05, 2.3, 2, 4, '#4f8f7c', '#7fc0aa'), 4.6, Hh + 5.9, -1, 0, PI / 4), at(cyl(0.3, 0.55, 0.6, 14, '#ffc54a', '#ffe08a'), 4.6, Hh + 3.7, 0.6)); const m = mesh(l), f = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 0.72), lam({ map: T.text('ПОЖАРНЫЕ. ПОВОРОТ НА ХОЛМЫ', { bg: '#efe4cf', fg: '#8f1712', w: 768, h: 88 }) })); f.position.set(-1.1, 4.2, Dp / 2 + 0.1); m.add(f); add(m, kz(has('fire').fire), 12, 0, -PI / 2); }
+      { const W = 13, Dp = 9, l = [at(box(W, 4, Dp, '#a8523f', '#bd6a55'), 0, 2, 0), at(box(W + 0.5, 4, Dp + 0.5, '#f2e8d2', '#fbf4e4'), 0, 6, 0)]; bricks(l, W, Dp, 4, '#8f4232'); gable(l, W, Dp, 8, 3.4, 'x', '#f2e8d2', ['#5b3f3a', '#80605a']); for (let i = -4; i <= 4; i++) l.push(at(box(0.16, 4, 0.08, '#5a3a2a'), i * 1.55, 6, Dp / 2 + 0.29), at(box(0.12, 1.9, 0.08, '#5a3a2a'), i * 1.55 + 0.7, 5, Dp / 2 + 0.28, 0, 0, i % 2 ? 0.7 : -0.7)); for (const y of [4.1, 6, 7.9]) l.push(at(box(W + 0.6, 0.18, 0.1, '#5a3a2a'), 0, y, Dp / 2 + 0.3)); for (const x of [-3.9, -0.8, 2.3]) win(l, 0, x, 6.9, 1.1, 1.2, W + 0.5, Dp + 0.5, { fr: '#5a3a2a' }); for (const x of [-4.2, 0, 4.2]) l.push(wall(pl(3.2, 2.4, '#3e5f86', '#d9efff'), 0, x, 1.7, W, Dp, 0.09)); for (const s of [-1, 1]) for (const u of [-2.5, 2.5]) win(l, s, u, 6.4, 1.2, 1.6, W + 0.5, Dp + 0.5, { fr: '#5a3a2a' }); l.push(at(cyl(1.9, 1.9, 9.5, 12, '#f2e8d2', '#fbf4e4'), -W / 2 + 0.6, 4.75, Dp / 2 - 0.6), at(cyl(0.05, 2.4, 5, 12, '#5b3f3a', '#80605a'), -W / 2 + 0.6, 12, Dp / 2 - 0.6), at(ball(0.2, 0.3, 0.2, '#ffc54a', null, 10), -W / 2 + 0.6, 14.7, Dp / 2 - 0.6)); add(mesh(l), kz(has('corner').corner), 11, 0, -PI / 2); }
+      { const z = kz(has('statue').statue), l = [at(rbox(2.6, 0.3, 2, 0.05, '#a8a4a8', '#c9c5c9'), 0, 0.15, 0), at(rbox(2.1, 1.1, 1.5, 0.06, '#8a868e', '#b0acb4'), 0, 0.75, 0), at(box(1.4, 0.4, 0.05, '#6d5632', '#a8874c'), 0, 0.8, 0.77)]; add(mesh(l), z, 4.35); st.statue = { z, x: 4.35 }; const f = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.3), lam({ map: T.text('МОЛОД ДУШОЙ', { bg: '#7a6036', fg: '#ffe9b0', w: 384, h: 88 }) })); add(f, z - 0.81, 4.35, 0.8); }
+      // Кенмор: крыша с вывеской, которая видна за две мили и врёт, что финиш рядом
+      { const z = kz(has('sign').sign), x = -13.5, W = 13, Dp = 12, Hh = 12, l = [at(box(W, Hh, Dp, '#c9a88a', '#dcc0a4'), 0, Hh / 2, 0)]; bricks(l, W, Dp, Hh, '#b49274'); for (const f of [-1, 0, 1]) for (const y of [2.2, 5.4, 8.6]) for (const u of [-4.4, -1.5, 1.5, 4.4]) win(l, f, u, y, 1.3, 1.9, W, Dp, { cap: '#efe4cf' }); l.push(at(box(W + 0.7, 0.5, Dp + 0.7, '#efe4cf'), 0, Hh, 0)); for (const q of [-5, -1.7, 1.7, 5]) l.push(tube([q, Hh, 1.5], [q, Hh + 9, 1.5], 0.12, '#3a3a48'), tube([q, Hh, -2.5], [q, Hh + 7, 1.3], 0.09, '#3a3a48')); for (const y of [1, 4.5, 8.5]) l.push(at(box(11, 0.14, 0.14, '#3a3a48'), 0, Hh + y, 1.45)); const m = mesh(l);
+        const [c, q] = canv(768, 640); q.fillStyle = '#ffffff'; q.fillRect(0, 0, 768, 640); q.fillStyle = VIOLET; q.fillRect(0, 430, 768, 210); q.fillStyle = PINK; for (const X of [-1, 1]) { q.beginPath(); q.roundRect(384 + X * 190 - 46, 90, 92, 250, 26); q.fill(); q.beginPath(); q.roundRect(384 + X * 278 - 30, 140, 60, 150, 20); q.fill(); } q.fillRect(230, 190, 308, 50); q.fillStyle = LIME; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = '900 190px Rubik, system-ui, sans-serif'; q.fillText('DUSTY', 384, 546);
+        const f = new THREE.Mesh(new THREE.PlaneGeometry(11.4, 9.5), new THREE.MeshBasicMaterial({ map: keep(tx(c, false)), fog: false })); f.position.set(0, Hh + 5.4, 1.7); m.add(f); st.lamps.push(f.material); add(m, z, x, 0, 0); }
+      { const z = kz(40.2), l = [at(box(0.8, 8.6, 34, '#1f6b46', '#2f8f60'), 0, 4.3, 0)]; for (let i = 0; i < 8; i++) l.push(at(box(0.86, 8.6, 0.12, '#185a3a'), 0, 4.3, -15 + i * 4.3)); l.push(at(box(0.9, 0.4, 34.2, '#f2e8d2'), 0, 8.7, 0)); for (const q of [-11, 0, 11]) { l.push(tube([3, 0, q], [3, 19, q], 0.24, '#4a5a66'), at(box(0.3, 3, 4.6, '#5f707c'), 2.8, 20, q)); for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) l.push(at(cyl(0.36, 0.36, 0.1, 12, '#ffffff', '#fffbe0'), 2.6, 19 + b * 0.95, q - 1.6 + a * 1.07, 0, 0, PI / 2)); } add(mesh(l), z - 2, 12.5); }
+      { const z = kz(has('under').under), l = [at(box(22, 1.3, 9, '#bdb7ae', '#d6d0c8'), -0.8, 5.3, 0), at(box(22.4, 0.24, 9.3, '#e9e4db'), -0.8, 6, 0)]; for (const x of [roadL - 1.6, 4.1]) l.push(at(box(1.2, 4.7, 8.6, '#a8a29a', '#c6c0b8'), x, 2.35, 0)); for (let i = 0; i < 22; i++) l.push(at(box(0.07, 0.8, 0.07, '#3a4a56'), -11.6 + i, 6.5, 4.4)); l.push(at(box(22, 0.08, 0.08, '#3a4a56'), -0.8, 6.95, 4.4)); const m = mesh(l), f = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 0.9), new THREE.MeshBasicMaterial({ map: T.text('ПОСЛЕДНИЙ ПОДЪЁМ. ЧЕСТНО', { bg: '#1f6b46', fg: '#ffffff', w: 768, h: 104 }) })); f.position.set(-0.75, 5.3, 4.56); m.add(f); add(m, z); }
+      // площадь у финиша: полосатая колокольня, библиотека, трибуна, флажки
+      { const l = tower('#b98a66', '#d6ac88', 19, 4.4, '#4f8f7c'); for (let y = 1; y < 18; y += 1.5) l.push(at(box(4.46, 0.34, 4.46, '#7a4a3a'), 0, y, 0)); l.push(at(cyl(0.05, 2.7, 5, 4, '#4f8f7c', '#8fd0ba'), 0, 21.4, 0, 0, PI / 4)); add(mesh(l), L - 28, -10.6); }
+      { const l = []; for (let i = 0; i < 5; i++) l.push(at(box(1, 0.16, 30, '#c9d0da', '#eef2f6'), 5.6 + i, 0.4 + i * 0.55, 0), at(box(0.1, 0.55, 30, i % 2 ? BLUE : YEL), 5.1 + i, 0.4 + i * 0.55 - 0.2, 0)); add(mesh(l), L - 6); st.stand = { z: L - 6 }; }
+      { const l = [], C = [PINK, YEL, BLUE, LIME, VIOLET, '#ffffff']; for (let i = 0; i < 26; i++) for (const s of [1, -1]) { const x = s > 0 ? 4.8 : roadL - 2.2, z = -i * 3; l.push(at(cyl(0.03, 0.04, 5.4, 6, '#e8ecf2'), x, 2.7, z)); for (let k = 0; k < 3; k++) l.push(at(pl(0.42, 0.95 - k * 0.12, C[(i + (s > 0 ? 0 : 3)) % 6]), x - s * (0.24 + k * 0.42), 4.8 - k * 0.05, z + 0.06 * Math.sin(k * 2 + i), 0, 0.25 * Math.sin(k * 2))); } const m = new THREE.Mesh(merge(l), VC2); add(m, L - 92); m.userData.long = 80; }
+    }
+    /* таблички «въезд в город» — белая доска в форме раскрытой книги */
+    D.DISTRICTS.slice(1).forEach((d) => { const [c, x] = canv(512, 360); x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(0, 40); x.quadraticCurveTo(128, -14, 256, 34); x.quadraticCurveTo(384, -14, 512, 40); x.lineTo(512, 330); x.quadraticCurveTo(384, 300, 256, 352); x.quadraticCurveTo(128, 300, 0, 330); x.fill(); x.strokeStyle = '#1c1c26'; x.lineWidth = 9; x.stroke(); x.fillStyle = '#1c1c26'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '600 46px Rubik, system-ui, sans-serif'; x.fillText('ВЪЕЗД', 256, 96); const nm = d.name.split(',')[0].toUpperCase(); let s = 88; do { x.font = '900 ' + s + 'px Rubik, system-ui, sans-serif'; s -= 4; } while (x.measureText(nm).width > 450); x.fillText(nm, 256, 184); x.font = '600 34px Rubik, system-ui, sans-serif'; x.fillText('пробежишь и не заметишь', 256, 262);
+      const grp = new THREE.Group(), p = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.34), new THREE.MeshLambertMaterial({ map: keep(tx(c, false)), transparent: true, alphaTest: 0.5 })); p.position.y = 2.2; grp.add(p); const m = mesh([at(cyl(0.05, 0.05, 2, 8, '#8f97a4'), -0.6, 1, -0.05), at(cyl(0.05, 0.05, 2, 8, '#8f97a4'), 0.6, 1, -0.05)]); grp.add(m); add(grp, kz(d.from) + 1, 3.95, 0, -0.18); });
+    /* коридор криков: плакаты на барьерах; лист один на всех, у каждого барьера свой угол листа */
+    { const t = keep(posterTex()), mt = lam({ map: t, side: THREE.DoubleSide }); mt.shadowSide = THREE.FrontSide; for (let k = 0; k < 8; k++) { const g2 = new THREE.PlaneGeometry(1.06, 0.86), uv = g2.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ((k % 4) + uv.getX(i)) / 4, 1 - ((k >> 2) + 1 - uv.getY(i)) / 2); const l = []; for (let z = scream[0] + k * 1.2, i = 0; z < scream[1]; z += 9.6, i++) for (const s of [1, -1]) l.push({ x: s > 0 ? 2.74 : roadL - 0.28, y: 0.72, z: z + (s > 0 ? 0 : 4.8), ry: -s * PI / 2 + s * 0.12, rz: ((i * 7 + k) % 5 - 2) * 0.03 }); put(g2, mt, l); } }
+    /* арки */
+    const truss = (z, text, bg, fg, big) => { const grp = new THREE.Group(), xl = roadL - 0.6, xr = 3.05, l = [], h = big ? 6.2 : 5.1, cA = big ? BLUE : '#e8ecf2'; for (const x of [xl, xr]) { for (const a of [-0.2, 0.2]) for (const b of [-0.2, 0.2]) l.push(at(box(0.07, h + 0.8, 0.07, cA), x + a, (h + 0.8) / 2, b)); for (let y = 0.3; y < h; y += 0.75) l.push(tube([x - 0.2, y, 0.2], [x + 0.2, y + 0.7, 0.2], 0.025, cA)); l.push(at(rbox(0.9, 0.3, 0.9, 0.05, '#2b2b36'), x, 0.15, 0)); } l.push(at(box(xr - xl + 0.5, 0.12, 0.5, cA), (xl + xr) / 2, h + 0.8, 0)); if (big) for (let i = 0; i < 9; i++) l.push(at(cyl(0.02, 0.02, 1.2, 6, '#ffffff'), lerp(xl, xr, i / 8), h + 1.4, 0), at(prism(0.4, 0.55, 0.03, [YEL, PINK, LIME][i % 3]), lerp(xl, xr, i / 8) + 0.02, h + 1.8, 0, 0, 0, -PI / 2));
+      grp.add(mesh(l)); const sd = lam({ color: bg }), f = new THREE.MeshBasicMaterial({ map: T.text(text, { bg, fg, stripe: big ? YEL : null, w: 768, h: big ? 190 : 144 }) }), b = new THREE.Mesh(new THREE.BoxGeometry(xr - xl - 0.42, big ? 1.5 : 1.05, 0.2), [sd, sd, sd, sd, f, f]); b.position.set((xl + xr) / 2, h, 0.1); b.castShadow = true; grp.add(b); add(grp, z); return grp; };
+    truss(D.START_Z, 'СТАРТ', BLUE, YEL, true); truss(L, 'ФИНИШ', BLUE, YEL, true); for (const k of D.KM_MARKS) truss(kz(k), k + ' КМ', '#23304e', '#ffffff');
+    // Холм разбитых сердец: большое сердце с трещиной на въезде, целое — на вершине
+    { const hs = new THREE.Shape(); hs.moveTo(0, -1); hs.bezierCurveTo(-1.7, 0.1, -1.3, 1.25, -0.6, 1.2); hs.bezierCurveTo(-0.2, 1.18, 0, 0.9, 0, 0.7); hs.bezierCurveTo(0, 0.9, 0.2, 1.18, 0.6, 1.2); hs.bezierCurveTo(1.3, 1.25, 1.7, 0.1, 0, -1); const hg = new THREE.ExtrudeGeometry(hs, { depth: 0.3, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.12, bevelSegments: 4, curveSegments: 20 }), hm = std(PINK, { roughness: 0.25, envMapIntensity: 0.9 }), crack = [[0, 0.75], [-0.22, 0.4], [0.16, 0.15], [-0.14, -0.2], [0.12, -0.5], [0, -1.02]];
+      [[heart[0], 'ХОЛМ РАЗБИТЫХ СЕРДЕЦ', true], [heart[1], 'СЕРДЦЕ ЦЕЛО. НОГИ — НЕТ', false]].forEach(([z, t, br]) => { const a = truss(z, t, INK, '#ffffff'), h = new THREE.Mesh(hg, hm); h.scale.setScalar(1.05); h.position.set((roadL + 2.45) / 2, 7.2, -0.1); h.castShadow = true; a.add(h); if (br) { const l = []; for (let i = 0; i < crack.length - 1; i++) l.push(tube([...crack[i], 0.44], [...crack[i + 1], 0.44], 0.055, INK)); const c = mesh(l, true); c.scale.setScalar(1.05); c.position.copy(h.position); a.add(c); } st.figures.push({ m: h, z, k: 'heart' }); }); }
+    /* болельщики-персонажи у дороги */
+    const fig = (m, z, x, k, ry) => { add(m, z, x, 0, ry == null ? -0.35 : ry); st.figures.push({ m, z, k }); };
+    fig(make.santa(), kz(has('santa').santa), 3.75, 'bob'); fig(make.gorilla(), heart[0] + 5, 3.7, 'jump'); fig(make.lobster(), kz(36.2), 3.75, 'jump'); fig(make.lobster(), L - 24, 3.8, 'jump'); fig(make.gorilla(), kz(39), roadL - 1.2, 'bob', 0.35);
+    for (const rv of sc.raves) W3.raveSpot(root, st, rv.z);
+    /* лепестки магнолий в воздухе */
+    { const n = 150, p = new Float32Array(n * 3); st.flake = []; for (let i = 0; i < n; i++) st.flake.push({ x: (r() - 0.5) * 24, y: r() * 8, z: -r() * 44, v: 0.5 + r() * 0.6 }); const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(p, 3)); const pts = new THREE.Points(pg, new THREE.PointsMaterial({ map: T.radial('rgba(255,255,255,1)', 'rgba(255,255,255,0)'), color: '#ffc2dc', size: 0.15, transparent: true, opacity: 0.95, depthWrite: false, fog: false })); pts.frustumCulled = false; root.add(pts); st.petals = pts; }
+    W3.sky(scene, st);
+    st.extra = []; for (let i = 0; i < 40; i++) st.extra.push({ girl: Object.assign(D.randomLook(r, false), { female: true, longHair: true, shirt: ['#1c4fb8', '#ffffff', PINK, YEL, '#7fd4ff'][i % 5] }), any: D.randomLook(r, false), pose: ['cheer', 'jump', 'wave', 'clap', 'cheer'][i % 5], p: r() * 6.28, dx: r() * 0.5 });
+    st.scream = scream; st.roadL = roadL;
+    st.windows = root.children.filter((o) => o.isInstancedMesh && o.count > 12).map((o) => new D.Fx3D.Windowed(o, o.userData.win || { back: 24, front: 235, step: 12 }));
+    return st;
+  };
+
+  B.update = function (st, g, cam, t, km) {
+    for (const w of st.windows) w.update(g.pz);
+    for (const l of st.landmarks) { const dz = l.z - g.pz; l.mesh.visible = dz > -30 - (l.mesh.userData.long || 0) && dz < 270; }
+    if (st.water) { st.water.offset.y = -t * 0.03; st.water.offset.x = Math.sin(t * 0.3) * 0.02; }
+    st.boats.forEach((b, i) => { b.rotation.z = 0.06 * Math.sin(t * 1.1 + i * 1.7); b.position.y = 0.04 * Math.sin(t * 1.6 + i); });
+    // электричка чуть медленнее героя: её можно обогнать; трамваи идут навстречу
+    { const q = st.train, z = q.a + (g.pz - q.a) * 0.88 + 74; q.m.visible = g.pz > q.a - 170 && z - 60 > q.a && z + 8 < q.b && z - g.pz < 260 && z - g.pz > -20; q.m.position.z = Z(z); q.m.position.y = 0.012 * Math.sin(t * 23); }
+    for (const q of st.trams) { const n = st.tram[1] - st.tram[0] - 12, z = st.tram[0] + 6 + (((q.o * n - t * 6) % n) + n) % n; q.m.visible = z - g.pz > -20 && z - g.pz < 260; q.m.position.z = Z(z); }
+    for (const f of st.figures) { if (!f.m.visible) continue; const k = t * 5 + f.z; if (f.k === 'heart') f.m.rotation.y = 0.35 * Math.sin(t * 1.4); else { f.m.position.y = f.k === 'jump' ? 0.34 * Math.abs(Math.sin(k)) : 0.05 * Math.abs(Math.sin(k)); f.m.rotation.z = 0.07 * Math.sin(k); if (f.m.userData.arms) f.m.userData.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (2.5 + 0.35 * Math.sin(k * 1.6)); }); } }
+    { const c = 0.86 + 0.14 * Math.sin(t * 4); for (const m of st.lamps) m.color.setRGB(c, c, c); }
+    { const p = st.petals.geometry.attributes.position, a = p.array, cz = cam.position.z; for (let i = 0; i < p.count; i++) { const k = i * 3, s = st.flake[i]; let y = s.y - ((t * s.v) % 8); if (y < 0) y += 8; let z = s.z - cz; z = z - Math.floor((z + 42) / 44) * 44; a[k] = s.x + Math.sin(t * 1.1 + i) * 0.7 + cam.position.x * 0.6; a[k + 1] = y; a[k + 2] = cz + z; } p.needsUpdate = true; st.petals.material.opacity = clamp((km - 19) / 3, 0, 1) * 0.9 * (km > 26 && km < 34 ? 0.5 : 1); st.petals.visible = km > 19; }
+    { const s = st.skyline, k = clamp((km - 33) / 4, 0, 1); s.material.opacity = 0.9 * k; s.visible = k > 0.01; const h = 86 + 50 * clamp((km - 33) / 9, 0, 1); s.position.set(cam.position.x + 20 + D.Fx3D.side * 14, -14, cam.position.z - 430); s.scale.set(h * 2, h, 1); }
+    D.World3D.skyUpdate(st, cam, t, km); D.World3D.raveUpdate(st, g, t);
+  };
+  B.dispose = function (st) { st.own.forEach((t) => t.dispose()); };
+  // живые люди мира: коридор криков, толпа на Бойлстон, трибуна, бронзовые бегуны
+  B.crowd = function (st, a) {
+    const pz = a.g.pz, run = (z0, z1, step, x, sd, key) => { let n = 0; for (let i = Math.ceil(Math.max(z0, pz - 4) / step); i * step < Math.min(z1, pz + 40) && n < 11; i++, n++) { const e = st.extra[(i * 7 + (sd > 0 ? 0 : 3)) % 40], z = i * step; a.crowd.add({ x: x + sd * e.dx, z: a.Z(z), ry: PI - sd * 0.9 }, e[key], (J) => D.Chars.posePerson(J, e.pose, a.time * 1.15, e.p)); } };
+    if (pz > st.scream[0] - 44 && pz < st.scream[1] + 6) { run(st.scream[0], st.scream[1], 1.5, 3.25, 1, 'girl'); run(st.scream[0], st.scream[1], 1.8, st.roadL - 0.75, -1, 'girl'); }
+    const L = D.WORLD_LEN, end = D.kmToZ(40.8); if (pz > end - 44) { run(end, L + 20, 1.9, 3.3, 1, 'any'); run(end, L + 20, 1.7, st.roadL - 0.8, -1, 'any'); }
+    if (st.stand && Math.abs(st.stand.z - pz) < 70) for (let i = 0; i < 20; i++) { const e = st.extra[(i * 3) % 40], q = i % 4; a.crowd.add({ x: 5.6 + q, y: 0.48 + q * 0.55, z: a.Z(L - 19 + (i >> 2) * 5.2 + q * 1.1), ry: PI - 0.7 }, e.any, (J) => D.Chars.posePerson(J, e.pose, a.time, e.p)); }
+    const s = st.statue; if (s && Math.abs(s.z - pz) < 90) [['#8f6e3e', 0, -0.42], ['#a8854c', 2.2, 0.42]].forEach(([c, ph, dx]) => a.crowd.add({ x: s.x + dx, y: 1.3, z: a.Z(s.z), ry: PI - 0.35 }, { skin: c, hair: '#6d5230', shirt: c, shorts: '#7d6036', shoes: '#6d5230' }, (J) => D.Chars.poseRun(J, ph, 1)));
+  };
+
+  /* ---------- персонажи у дороги и препятствия ---------- */
+  const pair = (fn) => [-1, 1].flatMap(fn);
+  // руки отдельно: машут. arm — детали руки, опущенной вниз от плеча
+  const armed = (body, arm, sx, sy, o) => { const g = new THREE.Group(), mt = M(Object.assign({ roughness: 0.8 }, o || {})); g.add(new THREE.Mesh(merge(body), mt)); g.userData.arms = [-1, 1].map((q) => { const a = new THREE.Group(); a.position.set(q * sx, sy, 0); a.add(new THREE.Mesh(merge(arm(q)), mt)); g.add(a); return a; }); return cast(g); };
+  const face = (l, y, z, R) => pair((q) => l.push(at(ball(0.026 * R, 0.034 * R, 0.018, '#1c1418', null, 8), q * 0.062 * R, y, z), at(ball(0.008 * R, 0.01 * R, 0.006, '#ffffff', null, 6), q * 0.056 * R, y + 0.012, z + 0.016)) && []);
+  const make = {
+    // Санта в шортах: весной подрабатывает болельщиком
+    santa() {
+      const l = [], red = ['#c22f28', '#ff5648'], sk = ['#e6b08c', '#f4cbaa']; pair((q) => l.push(at(cyl(0.085, 0.07, 0.42, 12, ...sk), q * 0.15, 0.34, 0), at(cyl(0.155, 0.14, 0.34, 12, ...red), q * 0.15, 0.68, 0), at(rbox(0.17, 0.12, 0.3, 0.05, LIME, '#ffffff'), q * 0.15, 0.07, 0.05), at(cyl(0.088, 0.088, 0.12, 12, '#ffffff'), q * 0.15, 0.2, 0)) && []);
+      l.push(at(ball(0.37, 0.42, 0.33, ...red, 20), 0, 1.1, 0), at(cyl(0.36, 0.36, 0.09, 20, '#22222b'), 0, 0.92, 0), at(box(0.14, 0.12, 0.04, '#ffc54a'), 0, 0.92, 0.36), at(box(0.1, 0.62, 0.03, '#ffffff'), 0, 1.18, 0.33, -0.12), at(ball(0.175, 0.185, 0.17, ...sk, 16), 0, 1.62, 0.02), at(ball(0.19, 0.2, 0.12, '#f4f1ee', '#ffffff', 14), 0, 1.5, 0.12), at(ball(0.12, 0.17, 0.09, '#f4f1ee', '#ffffff', 12), 0, 1.36, 0.17), at(ball(0.05, 0.045, 0.05, '#ee7a6a', null, 10), 0, 1.62, 0.2), at(paint(new THREE.TorusGeometry(0.165, 0.05, 10, 20), '#ffffff'), 0, 1.74, 0, PI / 2), at(cyl(0.05, 0.17, 0.34, 14, ...red), 0.03, 1.9, -0.02, 0, 0, -0.25), at(ball(0.065, 0.065, 0.065, '#ffffff', null, 10), 0.12, 2.05, -0.03)); face(l, 1.68, 0.17, 1);
+      return armed(l, (q) => [at(ball(0.115, 0.27, 0.12, ...red, 12), q * 0.05, -0.22, 0), at(cyl(0.11, 0.11, 0.07, 12, '#ffffff'), q * 0.07, -0.46, 0), at(ball(0.075, 0.085, 0.07, '#2a8a4a', '#48b868', 10), q * 0.08, -0.55, 0)], 0.33, 1.38);
+    },
+    // человек в костюме гориллы: дежурит на Холме
+    gorilla() {
+      const f = ['#23232c', '#4a4a5a'], s = ['#6a625e', '#968c86'], l = []; pair((q) => l.push(at(ball(0.16, 0.34, 0.17, ...f, 12), q * 0.18, 0.4, 0), at(ball(0.14, 0.08, 0.2, ...s, 10), q * 0.19, 0.08, 0.06)) && []);
+      l.push(at(ball(0.42, 0.5, 0.34, ...f, 20), 0, 1.05, 0), at(ball(0.3, 0.32, 0.14, ...s, 16), 0, 1.12, 0.26), at(ball(0.27, 0.28, 0.26, ...f, 18), 0, 1.72, 0), at(ball(0.2, 0.16, 0.1, ...s, 14), 0, 1.76, 0.19), at(ball(0.19, 0.15, 0.16, ...s, 14), 0, 1.6, 0.2), at(ball(0.025, 0.018, 0.02, '#15151b', null, 6), -0.05, 1.68, 0.34), at(ball(0.025, 0.018, 0.02, '#15151b', null, 6), 0.05, 1.68, 0.34), at(box(0.2, 0.022, 0.03, '#3a2a2c'), 0, 1.56, 0.345), at(paint(new THREE.TorusGeometry(0.262, 0.035, 8, 24), PINK), 0, 1.88, 0, PI / 2 - 0.12), at(box(0.62, 0.22, 0.02, LIME), 0, 1.18, 0.395)); face(l, 1.8, 0.285, 1.25);
+      return armed(l, (q) => [at(ball(0.13, 0.36, 0.14, ...f, 12), q * 0.06, -0.3, 0), at(ball(0.11, 0.12, 0.1, ...s, 10), q * 0.08, -0.66, 0)], 0.4, 1.42);
+    },
+    // бегун в костюме лобстера: сошёл с дистанции и доволен
+    lobster() {
+      const c = ['#c4281c', '#ff5a3c'], l = []; pair((q) => l.push(at(cyl(0.08, 0.065, 0.62, 12, '#e6b08c', '#f4cbaa'), q * 0.14, 0.42, 0), at(rbox(0.16, 0.12, 0.29, 0.05, '#ffffff'), q * 0.14, 0.07, 0.05), at(ball(0.05, 0.05, 0.05, '#ffffff', null, 10), q * 0.1, 2.02, 0.08), at(ball(0.026, 0.026, 0.02, '#1c1418', null, 8), q * 0.1, 2.02, 0.125), tube([q * 0.1, 1.86, 0.05], [q * 0.1, 2, 0.08], 0.025, c[0]), tube([q * 0.05, 1.86, 0.05], [q * 0.3, 2.34, 0.2], 0.014, c[1]), tube([q * 0.3, 2.34, 0.2], [q * 0.5, 2.42, 0.1], 0.011, c[1])) && []);
+      for (let i = 0; i < 5; i++) l.push(at(ball(0.3 - i * 0.018, 0.14, 0.25 - i * 0.015, ...c, 16), 0, 1.4 - i * 0.16, 0), at(ball(0.2 - i * 0.012, 0.1, 0.1, '#ffb08a', '#ffd0b0', 12), 0, 1.4 - i * 0.16, 0.18)); for (const q of [-1, 0, 1]) l.push(at(ball(0.13, 0.2, 0.045, ...c, 12), q * 0.15, 0.62, -0.2, 0.5, 0, q * 0.6)); l.push(at(ball(0.25, 0.27, 0.24, ...c, 18), 0, 1.68, 0), at(ball(0.155, 0.17, 0.08, '#e6b08c', '#f4cbaa', 16), 0, 1.66, 0.19), at(box(0.09, 0.02, 0.02, '#a8402c'), 0, 1.58, 0.265)); face(l, 1.7, 0.262, 1);
+      return armed(l, (q) => [at(ball(0.085, 0.22, 0.09, ...c, 12), 0, -0.18, 0), at(ball(0.17, 0.24, 0.09, ...c, 14), q * 0.05, -0.55, 0), at(ball(0.08, 0.18, 0.07, ...c, 12), -q * 0.13, -0.6, 0, 0, 0, q * 0.35), at(box(0.03, 0.2, 0.2, '#ffb08a'), -q * 0.05, -0.68, 0, 0, 0, q * 0.25)], 0.28, 1.42);
+    },
+    // полицейский с пончиком и кофе
+    cop(k) {
+      const nv = ['#22335e', '#3c5488'], sk = k ? ['#7a4e34', '#96664a'] : ['#e0a884', '#f4c8a6'], l = []; pair((q) => l.push(at(cyl(0.125, 0.1, 0.78, 12, '#1a2646', '#2a3a66'), q * 0.15, 0.5, 0), at(rbox(0.17, 0.13, 0.32, 0.05, '#15151c', '#3a3a46'), q * 0.15, 0.07, 0.05), at(box(0.02, 0.76, 0.03, YEL), q * 0.262, 0.52, 0, 0, 0, -q * 0.03)) && []);
+      l.push(at(ball(0.3, 0.37, 0.25, ...nv, 20), 0, 1.24, 0), at(ball(0.3, 0.24, 0.27, ...nv, 18), 0, 1.06, 0.05), at(cyl(0.3, 0.3, 0.09, 20, '#15151c'), 0, 0.92, 0.02), at(rbox(0.12, 0.1, 0.05, 0.02, '#ffc54a'), 0, 0.92, 0.32), at(rbox(0.1, 0.16, 0.1, 0.02, '#15151c'), -0.29, 0.88, 0.05), at(cyl(0.03, 0.03, 0.26, 8, '#15151c'), 0.3, 0.84, 0), at(ball(0.062, 0.075, 0.02, '#ffc54a', '#ffe9a0', 10), 0.13, 1.36, 0.22), at(box(0.13, 0.035, 0.02, '#ffffff'), -0.12, 1.36, 0.228), at(box(0.05, 0.36, 0.02, '#11182e'), 0, 1.26, 0.262), at(cyl(0.085, 0.1, 0.1, 12, ...sk), 0, 1.54, 0),
+        at(ball(0.155, 0.175, 0.16, ...sk, 16), 0, 1.68, 0.01), at(ball(0.036, 0.034, 0.045, sk[0], sk[1], 8), 0, 1.67, 0.165), at(rbox(0.13, 0.03, 0.035, 0.012, k ? '#1c1418' : '#6b4630'), 0, 1.625, 0.158), at(cyl(0.17, 0.16, 0.1, 18, ...nv), 0, 1.81, 0), at(ball(0.235, 0.05, 0.225, ...nv, 18), 0, 1.875, 0), at(ball(0.17, 0.02, 0.1, '#11141f', '#3a4056', 14), 0, 1.775, 0.13, 0.25), at(ball(0.045, 0.05, 0.02, '#ffc54a', null, 8), 0, 1.835, 0.165)); pair((q) => l.push(at(rbox(0.105, 0.07, 0.03, 0.015, '#12141c', '#4a5470'), q * 0.062, 1.71, 0.155), at(ball(0.03, 0.045, 0.03, ...sk, 8), q * 0.155, 1.67, 0)) && []);
+      // правая рука с пончиком у рта, левая с кофе
+      l.push(at(ball(0.09, 0.19, 0.1, ...nv, 12), -0.32, 1.32, 0.03, -0.35, 0, -0.2), tube([-0.36, 1.2, 0.1], [-0.2, 1.5, 0.27], 0.06, nv[1]), at(ball(0.055, 0.06, 0.055, ...sk, 10), -0.18, 1.52, 0.29), at(paint(new THREE.TorusGeometry(0.085, 0.042, 10, 20), '#d99a5a', '#e9b478'), -0.09, 1.58, 0.31, 0, 0.35), at(paint(new THREE.TorusGeometry(0.085, 0.036, 10, 20), PINK, '#ff8cc4'), -0.085, 1.58, 0.325, 0, 0.35)); for (let i = 0; i < 7; i++) l.push(at(box(0.022, 0.009, 0.012, [LIME, '#ffffff', YEL][i % 3]), -0.085 + Math.cos(i * 0.9) * 0.085, 1.58 + Math.sin(i * 0.9) * 0.085, 0.362, 0, 0, i));
+      l.push(at(ball(0.09, 0.19, 0.1, ...nv, 12), 0.33, 1.3, 0, 0, 0, 0.25), tube([0.38, 1.16, 0.02], [0.36, 1.12, 0.28], 0.058, nv[1]), at(ball(0.055, 0.06, 0.055, ...sk, 10), 0.36, 1.13, 0.32), at(cyl(0.052, 0.04, 0.16, 12, '#ffffff'), 0.36, 1.2, 0.36), at(cyl(0.057, 0.057, 0.025, 12, '#6b4630'), 0.36, 1.29, 0.36), at(cyl(0.0535, 0.048, 0.07, 12, '#ff7a1a'), 0.36, 1.2, 0.36)); const g = new THREE.Group(); g.add(new THREE.Mesh(merge(l), M({ roughness: 0.7 }))); g.scale.setScalar(1.04); return cast(g);
+    },
+    // дикая индейка; в паре вторая — в шляпе пилигрима. Смотрит в −z
+    turkey(alt) {
+      const g = new THREE.Group(), b = new THREE.Group(), c = alt ? ['#5a3a28', '#a8784c'] : ['#3f2a24', '#8a5638'], l = []; g.add(b); l.push(at(ball(0.24, 0.25, 0.32, ...c, 18), 0, 0, 0), at(ball(0.17, 0.2, 0.17, ...c, 14), 0, 0.04, -0.2), tube([0, 0.12, -0.28], [0, 0.42, -0.36], 0.055, '#8f6a7a'), at(ball(0.075, 0.085, 0.09, '#6fa0d8', '#a9cdf4', 12), 0, 0.47, -0.39), at(cyl(0, 0.03, 0.1, 8, '#ffb52e'), 0, 0.46, -0.5, -PI / 2), at(ball(0.03, 0.1, 0.035, '#d8241c', '#ff5a48', 10), 0, 0.36, -0.46), at(ball(0.022, 0.07, 0.022, '#d8241c', '#ff5a48', 8), 0.03, 0.45, -0.49));
+      pair((q) => l.push(at(ball(0.017, 0.02, 0.012, '#15151b', null, 6), q * 0.062, 0.49, -0.42), at(ball(0.07, 0.17, 0.24, c[0], '#c9a07a', 12), q * 0.22, -0.01, 0.04, 0.1, 0, q * 0.2)) && []); if (alt) l.push(at(cyl(0.14, 0.14, 0.02, 16, '#1c1c26', '#3a3a4a'), 0, 0.55, -0.385), at(cyl(0.07, 0.085, 0.13, 14, '#1c1c26', '#3a3a4a'), 0, 0.62, -0.385), at(cyl(0.088, 0.088, 0.03, 14, '#ffffff'), 0, 0.575, -0.385), at(box(0.04, 0.04, 0.01, '#ffc54a'), 0, 0.576, -0.475));
+      b.add(new THREE.Mesh(merge(l), M({ roughness: 0.75 }))); const fan = new THREE.Group(); fan.position.set(0, 0.02, 0.24); const fl = []; for (let i = 0; i < 11; i++) { const a = (i - 5) * 0.27, x = Math.sin(a), y = Math.cos(a); fl.push(at(ball(0.07, 0.24, 0.018, c[0], c[1], 10), x * 0.28, y * 0.28, 0, 0, 0, -a), at(ball(0.066, 0.05, 0.024, '#22181a', null, 8), x * 0.43, y * 0.43, 0, 0, 0, -a), at(ball(0.062, 0.03, 0.028, '#f4d9a8', null, 8), x * 0.49, y * 0.49, 0, 0, 0, -a)); } fan.add(new THREE.Mesh(merge(fl), M({ roughness: 0.7 }))); fan.rotation.x = 0.25; b.add(fan);
+      const legs = pair((q) => { const e = new THREE.Group(); e.position.set(q * 0.09, -0.16, 0.02); e.add(new THREE.Mesh(merge([at(ball(0.065, 0.1, 0.07, ...c, 8), 0, -0.03, 0), tube([0, -0.08, 0], [0, -0.27, 0], 0.018, '#e88a5a'), at(box(0.035, 0.018, 0.13, '#e88a5a'), 0, -0.275, -0.04), at(box(0.1, 0.018, 0.03, '#e88a5a'), 0, -0.275, -0.07)]), M())); b.add(e); return [e]; }); g.scale.setScalar(1.35); cast(g);
+      g.userData.animate = (t) => { const k = t * 13; legs.forEach((e, i) => { e.rotation.x = 0.85 * Math.sin(k + i * PI); }); b.position.y = 0.45 + 0.045 * Math.abs(Math.sin(k)); b.rotation.z = 0.07 * Math.sin(k); b.rotation.x = 0.05 * Math.sin(k * 2); fan.rotation.z = -0.08 * Math.sin(k); }; return g;
+    },
+    // мотоцикл: чоппер (k = 0, 1) и полицейский (2, 3). Нос в −z
+    moto(k) {
+      const cop = k > 1, c = [['#c81f74', PINK], ['#e86a10', '#ffa23a'], ['#dfe5ee', '#ffffff'], ['#1c1f2c', '#4a5068']][k], cr = ['#aab4c4', '#f4f8ff'], dk = '#1c1c26', g = new THREE.Group(), l = []; const wheel = (z, R) => { const w = new THREE.Group(); w.position.set(0, R, z); const q = [at(paint(new THREE.TorusGeometry(R - 0.07, 0.075, 12, 26), '#17171f'), 0, 0, 0, 0, PI / 2), at(paint(new THREE.TorusGeometry(R - 0.14, 0.02, 8, 24), ...cr), 0, 0, 0, 0, PI / 2), at(cyl(0.05, 0.05, 0.14, 12, ...cr), 0, 0, 0, 0, 0, PI / 2)]; for (let i = 0; i < 5; i++) q.push(at(box(0.025, (R - 0.14) * 2, 0.03, ...cr), 0, 0, 0, i * PI / 5)); w.add(new THREE.Mesh(merge(q), M({ roughness: 0.35, metalness: 0.3 }))); g.add(w); return w; };
+      const zf = cop ? -0.78 : -0.98, wh = [wheel(zf, 0.34), wheel(0.68, 0.34)];
+      pair((q) => l.push(tube([q * 0.11, 0.34, zf], [q * 0.13, 1.02, zf + (cop ? 0.24 : 0.4)], 0.028, cr[1]), tube([q * 0.16, 0.3, -0.1], [q * 0.19, 0.3, 0.95], 0.045, cr[1]), at(cyl(0.06, 0.05, 0.3, 10, cr[0]), q * 0.19, 0.31, 1, PI / 2), tube([q * 0.05, 1.04, zf + 0.42], [q * 0.36, 1.14, zf + 0.56], 0.02, cr[1]), at(cyl(0.028, 0.028, 0.14, 8, dk), q * 0.4, 1.15, zf + 0.58, 0, 0, PI / 2), at(ball(0.07, 0.045, 0.02, ...cr, 10), q * 0.36, 1.3, zf + 0.5), at(box(0.18, 0.03, 0.09, dk), q * 0.24, 0.32, -0.2), at(ball(0.035, 0.035, 0.03, '#ff8a00', null, 8), q * 0.2, 0.7, 0.98)) && []);
+      l.push(at(ball(0.17, 0.15, 0.34, ...c, 18), 0, 0.86, -0.22, 0.12), at(ball(0.18, 0.1, 0.3, dk, '#4a3a44', 14), 0, 0.76, 0.24), at(ball(0.15, 0.08, 0.17, dk, '#4a3a44', 12), 0, 0.82, 0.55), at(ball(0.12, 0.2, 0.3, ...c, 14), 0, 0.62, 0.68), at(ball(0.1, 0.1, 0.27, ...c, 14), 0, 0.66, zf), at(rbox(0.26, 0.26, 0.4, 0.05, '#4a4f5e', '#8a92a4'), 0, 0.4, -0.12), at(cyl(0.085, 0.085, 0.3, 12, ...cr), 0, 0.58, -0.26, -0.5), at(cyl(0.085, 0.085, 0.3, 12, ...cr), 0, 0.58, 0.02, 0.5), at(cyl(0.12, 0.09, 0.16, 16, ...cr), 0, 0.96, zf + 0.22, PI / 2), at(box(0.18, 0.1, 0.02, '#ff3a2e'), 0, 0.68, 1));
+      for (let i = 0; i < 4; i++) l.push(at(cyl(0.1, 0.1, 0.014, 12, dk), 0, 0.52 + i * 0.05, -0.29 + i * 0.024, -0.5), at(cyl(0.1, 0.1, 0.014, 12, dk), 0, 0.52 + i * 0.05, 0.05 - i * 0.024, 0.5));
+      if (cop) { l.push(at(rbox(0.62, 0.42, 0.14, 0.06, ...c), 0, 1.06, zf + 0.26, 0.25), at(box(0.42, 0.06, 0.15, '#2a5ad8'), 0, 0.98, zf + 0.2, 0.25)); pair((q) => l.push(at(rbox(0.2, 0.36, 0.5, 0.06, ...c), q * 0.3, 0.6, 0.72), at(box(0.012, 0.12, 0.42, '#2a5ad8'), q * 0.405, 0.62, 0.72)) && []); }
+      g.add(new THREE.Mesh(merge(l), M({ roughness: 0.28, metalness: 0.15, envMapIntensity: 0.8 }))); const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 18).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: '#fff6cf' })); hl.position.set(0, 0.96, zf + 0.13); g.add(hl); const lights = [];
+      if (cop) { const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.42), new THREE.MeshBasicMaterial({ color: '#bfe4ff', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })); gl.position.set(0, 1.42, zf + 0.36); gl.rotation.x = 0.35; g.add(gl); for (const [x, y, z, q] of [[-0.24, 1.06, zf + 0.16, 0], [0.24, 1.06, zf + 0.16, 1], [-0.2, 1.24, 0.98, 1], [0.2, 1.24, 0.98, 0]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), new THREE.MeshBasicMaterial({ color: '#2f6bff' })); m.position.set(x, y, z); g.add(m); lights.push([m, q]); if (z > 0) g.add(new THREE.Mesh(merge([tube([x, 0.8, z - 0.1], [x, 1.2, z], 0.014, '#e8ecf2')]), M())); } }
+      cast(g); g.userData.animate = (t) => { for (const w of wh) w.rotation.x = -t * 16; g.position.y = 0.012 * Math.sin(t * 60); for (const [m, q] of lights) m.material.color.set((Math.floor(t * 7) + q) % 2 ? '#ff2e3a' : '#2f7bff'); }; return g;
+    },
+    // яма с водой: сколы асфальта, трещины и оранжевый круг дорожников
+    hole(wide) {
+      const g = new THREE.Group(), rr = D.rng(wide ? 5 : 6), pts = (k, n) => { const sh = new THREE.Shape(); for (let i = 0; i <= 44; i++) { const a = i / 44 * PI * 2, q = 1 + 0.08 * Math.sin(a * 3 + 1) + 0.06 * Math.sin(a * 5) + (n ? 0.05 * Math.sin(a * 13) : 0), x = Math.cos(a) * ((wide ? 1.28 : 0.6) * q + k), y = Math.sin(a) * (0.42 * q + k * 0.8); i ? sh.lineTo(x, y) : sh.moveTo(x, y); } return new THREE.ShapeGeometry(sh).rotateX(-PI / 2); };
+      const ly = (k, y, m, n) => { const o = new THREE.Mesh(pts(k, n), m); o.position.y = y; g.add(o); }; const spray = new THREE.MeshBasicMaterial({ color: '#ff7a1a' }); ly(0.24, 0.01, spray); ly(0.17, 0.014, new THREE.MeshLambertMaterial({ color: '#7f8192' })); ly(0.1, 0.018, new THREE.MeshLambertMaterial({ color: '#c3c1c8' }), true); ly(0.03, 0.022, new THREE.MeshBasicMaterial({ color: '#23232e' }), true); ly(-0.05, 0.026, new THREE.MeshStandardMaterial({ color: '#4aa8e0', roughness: 0.03, metalness: 0.35, envMap: D.Fx3D.env || null, envMapIntensity: 1.5 }), true);
+      const l = []; for (let i = 0; i < (wide ? 12 : 8); i++) { const a = i * 2.4, s = 0.04 + rr() * 0.05; l.push(at(paint(new THREE.IcosahedronGeometry(1, 0), '#5a5a68', '#9a9aa8'), Math.cos(a) * ((wide ? 1.3 : 0.62) + 0.08), s * 0.5, Math.sin(a) * 0.48, rr() * 3, rr() * 3, 0, [s, s * 0.8, s])); } for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.4, R = wide ? 1.3 : 0.62; l.push(at(box(0.3 + rr() * 0.25, 0.004, 0.025, '#2c2c38'), Math.cos(a) * (R + 0.26), 0.02, Math.sin(a) * 0.66, 0, -a + (rr() - 0.5))); } g.add(new THREE.Mesh(merge(l), new THREE.MeshLambertMaterial({ vertexColors: true })));
+      const q = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, depthWrite: false })); q.position.set(wide ? 0.3 : 0, 0.034, 0); g.add(q); g.userData.ripple = q; return g;
+    },
+    // барьеры: полицейские козлы, дорожные работы, ловушки для лобстеров
+    barrier(k) {
+      const g = new THREE.Group(), body = new THREE.Group(), l = []; g.add(body);
+      if (k < 2) { const c = k ? ['#ff7a1a', '#ffffff'] : ['#1c4fb8', '#ffffff']; pair((q) => { for (const z of [-0.2, 0.2]) l.push(tube([q * 0.56, 0, z], [q * 0.5, 0.68, 0], 0.035, k ? '#ffffff' : '#2f6bd8')); l.push(tube([q * 0.545, 0.2, -0.15], [q * 0.545, 0.2, 0.15], 0.025, '#ffffff')); return []; }); l.push(at(rbox(1.42, 0.09, 0.1, 0.02, '#ffffff'), 0, 0.68, 0)); body.add(new THREE.Mesh(merge(l), M())); const f = std2({ map: D.Tex.text(k ? 'РЕМОНТ С 1897' : 'ПОЛИЦИЯ. НЕ БЕГАТЬ', { bg: c[0], fg: c[1], w: 512, h: 104 }) }), sd = std2({ color: c[0] }), b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.28, 0.07), [sd, sd, sd, sd, f, f]); b.position.set(0, 0.5, 0.02); body.add(b);
+        if (k) for (const q of [-0.6, 0.6]) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), new THREE.MeshBasicMaterial({ color: '#ffb52e' })); m.position.set(q, 0.79, 0); body.add(m); } }
+      else { for (const [x, y, c] of [[-0.36, 0.17, '#ffd23f'], [0.36, 0.17, '#48c07a'], [0, 0.5, '#ff7a1a']]) { for (const yy of [-0.15, 0.15]) for (const z of [-0.2, 0.2]) l.push(at(box(0.68, 0.03, 0.03, c), x, y + yy, z)); for (const xx of [-0.33, 0, 0.33]) for (const z of [-0.2, 0.2]) l.push(at(box(0.03, 0.32, 0.03, c), x + xx, y, z)); for (let i = 0; i < 6; i++) for (const z of [-0.2, 0.2]) l.push(at(box(0.012, 0.28, 0.012, c), x - 0.28 + i * 0.112, y, z)); for (const xx of [-0.33, 0.33]) for (const yy of [-0.15, 0.15]) l.push(at(box(0.03, 0.03, 0.4, c), x + xx, y + yy, 0)); l.push(at(ball(0.2, 0.075, 0.08, '#b8241a', '#ff5a40', 12), x, y - 0.04, 0), at(ball(0.08, 0.055, 0.05, '#b8241a', '#ff5a40', 10), x + 0.2, y - 0.02, 0.09), at(ball(0.08, 0.055, 0.05, '#b8241a', '#ff5a40', 10), x + 0.2, y - 0.02, -0.09)); } l.push(at(cyl(0.09, 0.09, 0.24, 14, PINK, '#ffffff'), 0.34, 0.45, 0.02, 0, 0, 1.2)); body.add(new THREE.Mesh(merge(l), M())); }
+      g.userData.body = body; return cast(g);
+    },
+    sign() { const g = new THREE.Group(); g.add(new THREE.Mesh(merge([at(cyl(0.02, 0.02, 0.7, 8, '#e8dcc0'), 0, -0.45, -0.02)]), M())); const f = std2({ map: D.Tex.text('ПОЦЕЛУЙ МЕНЯ', { bg: '#ffffff', fg: PINK, stripe: PINK, w: 384, h: 200 }) }), sd = std2({ color: '#ffffff' }), b = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.48, 0.03), [sd, sd, sd, sd, f, f]); g.add(b); const hs = []; for (const [x, y, s] of [[-0.52, 0.3, 1], [0.55, 0.2, 0.75]]) hs.push(at(ball(0.07 * s, 0.075 * s, 0.03, '#ff2e5a', '#ff7a9c', 10), x - 0.045 * s, y, 0, 0, 0, 0.5), at(ball(0.07 * s, 0.075 * s, 0.03, '#ff2e5a', '#ff7a9c', 10), x + 0.045 * s, y, 0, 0, 0, -0.5), at(cyl(0.1 * s, 0, 0.13 * s, 12, '#ff2e5a'), x, y - 0.075 * s, 0, 0, 0, 0, [1, 1, 0.3])); g.add(new THREE.Mesh(merge(hs), M())); return cast(g); },
+    // амфибия для туристов: лодка на колёсах с утиным клювом. Нос в z = 0, смотрит на героя
+    duck() {
+      const g = new THREE.Group(), l = [], y1 = ['#f0b41e', '#ffe05a'], or = ['#f06a10', '#ff9a3a']; l.push(at(rbox(2.36, 1.3, 5.7, 0.3, ...y1), 0, 1.2, -3.35), at(ball(1.18, 0.78, 1.1, ...y1, 22), 0, 1.18, -0.95), at(box(2.42, 0.2, 5.4, VIOLET), 0, 1.02, -3.5), at(box(2.42, 0.08, 5.4, '#ffffff'), 0, 1.2, -3.5), at(ball(0.92, 0.17, 0.62, ...or, 20), 0, 1.24, -0.14, 0.12), at(ball(0.8, 0.12, 0.52, or[0], null, 18), 0, 1.02, -0.2, -0.1));
+      pair((q) => l.push(at(ball(0.3, 0.33, 0.24, '#ffffff', null, 18), q * 0.5, 2.0, -0.72), at(ball(0.15, 0.18, 0.08, '#15151b', null, 14), q * 0.45, 2.0, -0.51), at(ball(0.05, 0.06, 0.03, '#ffffff', null, 8), q * 0.4, 2.08, -0.44), at(ball(0.05, 0.03, 0.03, '#a84a08', null, 8), q * 0.2, 1.36, 0.36)) && []);
+      for (const z of [-1.5, -3.1, -4.6, -6]) for (const q of [-1, 1]) l.push(at(cyl(0.05, 0.05, 1.05, 8, '#ffffff'), q * 1.04, 2.35, z)); for (let i = 0; i < 9; i++) l.push(at(box(2.5, 0.1, 0.56, i % 2 ? '#ffffff' : PINK), 0, 2.92, -1.5 - i * 0.55)); l.push(at(box(2.1, 0.7, 0.05, '#5a86b8', '#c9ecff'), 0, 2.2, -1.42)); for (let i = 0; i < 3; i++) l.push(at(box(1.9, 0.5, 0.14, VIOLET, '#9a6af0'), 0, 2.05, -2.7 - i * 1.3));
+      for (const z of [-1.35, -4.1, -5.3]) for (const q of [-1, 1]) l.push(at(cyl(0.5, 0.5, 0.34, 22, '#17171f'), q * 1.06, 0.5, z, 0, 0, PI / 2), at(cyl(0.25, 0.25, 0.36, 14, LIME), q * 1.06, 0.5, z, 0, 0, PI / 2)); l.push(at(paint(new THREE.TorusGeometry(0.3, 0.09, 10, 22), '#ffffff', PINK), -1.24, 1.55, -2.4, 0, PI / 2), at(paint(new THREE.TorusGeometry(0.3, 0.09, 10, 22), '#ffffff', PINK), 1.24, 1.55, -2.4, 0, PI / 2)); g.add(new THREE.Mesh(merge(l), M({ roughness: 0.32, envMapIntensity: 0.7 })));
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(1.86, 0.42), new THREE.MeshBasicMaterial({ map: D.Tex.text('КРЯ. ЭКСКУРСИЯ', { bg: INK, fg: LIME, w: 512, h: 116 }) })); f.position.set(0, 2.72, -1.2); g.add(f); return cast(g);
+    }
+  };
+  const std2 = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.5, envMap: D.Fx3D.env || null, envMapIntensity: 0.4 }, o));
+  // посадка на мотоцикле: спина прямая, руки на руле, ноги на подножках
+  const ride = (t, cop) => (J) => { D.Chars.posePerson(J, 'scooter', 0, 0); J.pelvis.position.y = 0.86; J.pelvis.position.x = 0; J.torso.rotation.x = cop ? -0.16 : 0.06; J.torso.rotation.z = 0.04 * Math.sin(t * 2.2); J.head.rotation.x = cop ? 0.1 : -0.06; for (const [n, q] of [['L', -1], ['R', 1]]) { J['hip' + n].rotation.x = 1.12; J['hip' + n].rotation.z = q * 0.24; J['knee' + n].rotation.x = -1.15; J['ankle' + n].rotation.x = 0.1; J['shoulder' + n].rotation.x = cop ? 1.12 : 1.2; J['shoulder' + n].rotation.z = q * 0.2; J['elbow' + n].rotation.x = 0.28; } if (J.apply) J.apply(); };
+  D.Skins = D.Skins || {};
+  D.Skins.boston = {
+    wet: true, // за амфибией мокрый след
+    warm(a) { for (const k of [0, 1, 2]) a.take('b_bar' + k, () => make.barrier(k)); for (const k of [0, 1, 2, 3]) a.take('b_moto' + k, () => make.moto(k)); for (const k of [false, true]) { a.take('b_hole' + k, () => make.hole(k)); a.take('b_tur' + k, () => make.turkey(k)); a.take('b_cop' + k, () => make.cop(k)); } a.take('b_sign', make.sign); a.take('b_duck', make.duck); },
+    puddle(o, a) { const m = a.take('b_hole' + !!o.wide, () => make.hole(!!o.wide)), q = a.reduced ? 0.4 : (a.time * 0.7 + o.z) % 1; m.position.set(o.x, 0, a.Z(o.z)); m.rotation.y = Math.round(o.z) % 2 ? PI : 0; m.scale.setScalar(o.by ? clamp((o.z - o.by.z - D.TRUCK.len) / 3, 0.05, 1) : 1); m.userData.ripple.scale.set(0.05 + q * 0.3, 1, 0.03 + q * 0.18); m.userData.ripple.material.opacity = 0.55 * (1 - q); },
+    fanbarrier(o, a) { const k = Math.abs(Math.round(o.z * 7)) % 3, m = a.take('b_bar' + k, () => make.barrier(k)), b = m.userData.body; m.position.set(o.x, 0, a.Z(o.z)); b.position.set(0, 0, 0); b.rotation.set(0, 0, 0); m.visible = true; if (o._k) { const q = o._k.t; b.position.set(o._k.s * 3 * q, 0.3 + 4.4 * q - 9 * q * q, -a.g.speed * 0.5 * q); b.rotation.set(-5 * q, 2 * q, o._k.s * 5 * q); m.visible = q < 1; } },
+    dog(o, a) { const m = a.take('b_tur' + !!o.alt, () => make.turkey(!!o.alt)); m.position.set(o.x, 0, a.Z(o.z)); m.rotation.y = PI + (o.turn == null ? o.dir : o.turn) * PI / 2; m.userData.animate(a.time + (o.alt ? 0.2 : 0)); },
+    scooter(o, a) {
+      const cop = o.type === 'rider', k = (cop ? 2 : 0) + (o.alt ? 1 : 0), tn = o.turn == null ? -1 : o.turn, ry = PI + tn * PI / 2, m = a.take('b_moto' + k, () => make.moto(k)); m.position.set(o.x, 0, a.Z(o.z)); m.rotation.y = ry; m.userData.animate(a.time + o.z * 0.1);
+      a.crowd.add({ x: o.x - Math.sin(ry) * -0.2, y: 0, z: a.Z(o.z) + Math.cos(ry) * 0.2, ry }, cop ? { skin: o.alt ? '#7a4e34' : '#e0a884', hair: '#1c1c1c', winter: true, shirt: '#2a3f74', shorts: '#1a2646', shoes: '#15151c', cap: '#ffffff', glasses: true } : { skin: '#d99a74', hair: o.alt ? '#c9a24a' : '#3a2418', longHair: true, winter: true, shirt: '#22222c', shorts: o.alt ? '#3a5a8a' : '#2b2b38', shoes: '#4a3428', cap: o.alt ? '#ff3a2e' : '#c8ff1a', glasses: true }, ride(a.time + o.z, cop));
+      if (!a.reduced && Math.random() < 0.35) a.bits.one(o.x + Math.sin(ry) * 1, 0.3, a.Z(o.z) + Math.cos(ry) * 1, (Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 0.5, 0, 0.08, 0.5, '#c9ccd8', -0.4);
+    },
+    volunteer(o, a) { const k = !!((o.lane || 0) % 2), m = a.take('b_cop' + k, () => make.cop(k)); m.position.set(o.x, o.walking ? 0.05 * Math.abs(Math.sin(a.time * 11)) : 0, a.Z(o.z)); m.rotation.y = (o.walking ? o.step * 0.7 : 0) + 0.08 * Math.sin(a.time * 2 + (o.lane || 0)); m.rotation.z = o.walking ? 0.09 * Math.sin(a.time * 11) : 0; },
+    photographer(o, a) {
+      const ry = o.walking ? PI / 2 + 0.3 : PI; a.crowd.add({ x: o.x, z: a.Z(o.z), ry }, { skin: '#f1c9a5', hair: '#a8481f', longHair: true, female: true, shirt: '#1c4fb8', shorts: '#ffffff', shoes: '#ff2e93' }, (J) => { D.Chars.posePerson(J, o.walking ? 'walk' : 'cheer', a.time * (o.walking ? 1.6 : 0.8), 1); if (o.walking) { for (const q of [-1, 1]) { const n = q < 0 ? 'L' : 'R'; J['shoulder' + n].rotation.x = 0.3; J['shoulder' + n].rotation.z = q * 2.7; J['elbow' + n].rotation.x = 0.2; } if (J.apply) J.apply(); } });
+      const s = a.take('b_sign', make.sign); s.position.set(o.x, 2.42 + 0.04 * Math.sin(a.time * 6), a.Z(o.z)); s.rotation.set(0, o.walking ? 0.35 : 0, 0.05 * Math.sin(a.time * 4));
+    },
+    truck(o, a) { const q = o._k ? o._k.t : 0, dir = o.lane ? 1 : -1, m = a.take('b_duck', make.duck); m.position.set(o.x + dir * 16 * q, 0.03 * Math.sin(a.time * 9), a.Z(o.z)); m.rotation.set(0.01 * Math.sin(a.time * 7), -dir * 0.9 * Math.min(1, q * 3), 0.014 * Math.sin(a.time * 5)); m.visible = q < 0.6; if (!o._k) a.blobs.add(o.x, 0.022, a.Z(o.z + 3.2), 3, 7); }
+  };
+  D.Skins.boston.rider = D.Skins.boston.scooter;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 </script>
@@ -6867,7 +7317,7 @@ details.part[open] summary::after { content: " ▴"; }
     // мокрый след поливалки виден, и когда сама машина уже позади
     for (const o of g._trucks || (g._trucks = objs.filter((q) => q.type === 'truck'))) {
       const end = o.zr + D.TRUCK.v * D.TRUCK.far, from = Math.max(o.z + 2, g.pz - 14), len = end - from;
-      if (skin || !o.moving || len < 1 || from > g.pz + 200) continue; // мокрый след — только от поливалки
+      if ((skin && !skin.wet) || !o.moving || len < 1 || from > g.pz + 200) continue; // мокрый след — только от поливалки
       const w = take('wettrack', () => makeObstacle('wettrack')); w.position.set(o.x, 0.013, Z(from)); w.scale.set(1, 1, len);
     }
     for (let i = Math.max(0, g.objIdx - 2); i < objs.length; i++) {
