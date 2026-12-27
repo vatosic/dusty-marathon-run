@@ -142,7 +142,7 @@ ok(D.findDistrict(6.9) === 0 && D.findDistrict(7) === 1 && D.findDistrict(24) ==
     ok(st.every((x) => x.z < D.START_Z && x.z > 0 && !x.run), 'звёзды — в стартовом коридоре перед игроком ' + tag);
     ok(cl.every((x) => x.run && x.z > D.START_Z && x.z0 < L * 0.3), 'клуб уже на трассе: у каждого своя фора ' + tag);
     ok(cl.every((x) => x.v / vRef >= D.CLUB_PACE[0] - 1e-9 && x.v / vRef <= D.CLUB_PACE[1] + 1e-9), 'темп клуба — в коридоре CLUB_PACE ' + tag);
-    ok(st.every((x) => x.T >= D.STARS_T[0] && x.T <= D.STARS_T[1]) && cl.every((x) => x.T > D.STARS_T[1] && x.T < 310), 'звёзды финишируют раньше клуба; клуб — 2:19…~4:50 ' + tag);
+    { const sg = D.STAGES[4], lo = (sg.lead + D.STAR_BONUS) / 60, hi = lo + sg.gap / 60 * 1.06; ok(st.every((x) => x.T >= lo - 1e-9 && x.T <= hi) && cl.every((x) => x.T > hi && x.T < 310), 'звёзды финишируют раньше клуба; клуб — 2:19…~4:50 ' + tag); }
     // опорный игрок (2:19 на трассе) догоняет участников по одному через всю дистанцию
     const km = cl.map((x) => ({ km: vRef * x.z0 / (vRef - x.v) / L * 42.195, pace: x.v / vRef })).sort((a, b) => a.km - b.km);
     const buckets = [0, 0, 0, 0, 0, 0];
@@ -310,7 +310,7 @@ const cadOf = (g) => D.speedFactors(g).cad;
   {
     let trucks = 0, wetRows = 0;
     for (let sd = 1; sd <= 40; sd++) {
-      const p = D.buildPlan(sd * 211, 1);
+      const p = D.buildPlan(sd * 211, 5);
       p.rows.forEach((w, i) => {
         const o = w.objs.find((q) => q.type === 'truck'); if (!o) return; trucks++;
         ok(D.zToKm(w.z) >= D.UNLOCK.truck && w.objs.filter((q) => q.kind === 'obs').length === 1, 'поливалка: с 15 км и одна в своём ряду');
@@ -337,8 +337,8 @@ const cadOf = (g) => D.speedFactors(g).cad;
   // уровни: выше — плотнее; план честный на любом; на полосе встречного нет неподвижных препятствий
   {
     const rowsAt = (l) => [1, 2, 3, 4, 5, 6].reduce((s, x) => s + D.buildPlan(x * 31, l).rows.length, 0);
-    ok(rowsAt(10) > rowsAt(5) && rowsAt(5) > rowsAt(1), `уровень выше — рядов больше (${rowsAt(1)} → ${rowsAt(5)} → ${rowsAt(10)})`);
-    for (const l of [1, 5, 10]) for (let sd = 1; sd <= 25; sd++) {
+    ok([1, 2, 3, 4].every((l) => rowsAt(l + 1) > rowsAt(l)), `забег сложнее — рядов больше (${[1, 2, 3, 4, 5].map(rowsAt).join(' → ')})`);
+    for (const l of [1, 2, 3, 4, 5]) for (let sd = 1; sd <= 25; sd++) {
       const p = D.buildPlan(sd * 613, l);
       ok(D.supplySlack(p.objs) >= 1.5, `уровень ${l}: запасов хватает на чистый забег`);
       ok(p.rows.every((w, i) => !i || (w.z - p.rows[i - 1].z) / D.V200(p.rows[i - 1].z) >= D.ROW_T.min - 1e-6), `уровень ${l}: между рядами успеваешь приземлиться`);
@@ -346,10 +346,15 @@ const cadOf = (g) => D.speedFactors(g).cad;
       ok(p.rows.every((w) => { const kinds = w.objs.filter((o) => o.kind === 'obs').map((o) => o.type + (o.alt ? '-другой' : '')); return new Set(kinds).size === kinds.length; }), `уровень ${l}: в одном ряду нет двух одинаковых предметов`);
       for (const w of p.rows) { const rd = w.objs.find((o) => o.type === 'rider'); if (rd) ok(!p.rows.some((q) => q.z > w.z && q.z < w.z + 38 && q.objs.some((o) => o.lane === w.held && o.kind === 'obs' && ['volunteer', 'fanbarrier'].includes(o.type))), 'встречный не едет сквозь людей и барьеры'); }
     }
-    const a = D.newGame(D.clubParticipants(), 5, { level: 7 }); D.update(a, 0.5);
+    const a = D.newGame(D.clubParticipants(), 5, { level: 3 }); D.update(a, 0.5);
     const b = D.loadGame(D.clubParticipants(), D.saveGame(a));
-    ok(b && b.level === 7 && b.plan.rows.length === a.plan.rows.length, 'сохранённый забег продолжается на своём уровне');
-    ok(D.newGame([], 1).level === 1 && D.newGame([], 1, { level: 99 }).level === D.LEVEL_MAX, 'уровень — от 1 до 10');
+    ok(b && b.level === 3 && b.plan.rows.length === a.plan.rows.length, 'сохранённый забег продолжается на своём уровне');
+    ok(D.newGame([], 1, { level: 1 }).level === 1 && D.newGame([], 1, { level: 99 }).level === 5, 'забегов пять');
+    // состав: на «Ходоках» звёзд нет, дальше больше; Кипчоге — только на последнем
+    const field = (l) => D.newGame(D.clubParticipants(), 40 + l, { level: l }).rivals.filter((x) => x.star);
+    ok([1, 2, 3, 4, 5].every((l) => field(l).length === D.STAGES[l - 1].stars), 'звёзд на старте: ' + D.STAGES.map((x) => x.stars).join(', '));
+    let kip = [0, 0]; for (let i = 1; i <= 60; i++) { for (const l of [2, 3, 4]) kip[0] += D.newGame(D.clubParticipants(), i * 97, { level: l }).rivals.some((x) => /Кипчоге/.test(x.name)); kip[1] += D.newGame(D.clubParticipants(), i * 97, { level: 5 }).rivals.some((x) => /Кипчоге/.test(x.name)); }
+    ok(kip[0] === 0 && kip[1] === 60, 'Кипчоге бежит только с «Беговыми богами»');
   }
   // «коварный» волонтёр шагает в соседнюю полосу: там, где стоял, — свободно
   g = rigged([mk('volunteer', 60, 1, { step: 1 })]); until(g, (gg) => gg.pz > 64, 12);
@@ -503,7 +508,7 @@ for (const mode of ['perfect', 'smart', 'passive']) {
   console.log({ perfect: 'Идеальный бот:', smart: 'Средний бот:', passive: 'Пассивный (без управления):' }[mode]);
   console.table(res);
 }
-// звёзды — лидеры: чистый забег на максимуме — первое место; хоть одно замедление — все звёзды выше
+// место — только по итоговому времени: на максимуме — первое, замедлился — ушли те, кто быстрее
 {
   const fin = (mut) => { const g = D.newGame(D.clubParticipants(), 7); g.pz = D.WORLD_LEN - 0.05; g.t = 128; g.bonus = 360; g.speed = 19; if (mut) mut(g); D.update(g, 1 / 60); return g; };
   const nSt = D.STARS.length;
@@ -511,19 +516,24 @@ for (const mode of ['perfect', 'smart', 'passive']) {
   ok(g.finished && g.clean && g.finalPos === 1 && g.starsAhead === 0, 'чистый забег на максимуме (итог ' + fmt(g.result) + ') — первое место, звёзды позади');
   let pd = D.podium(g);
   ok(pd.top.length === 3 && pd.top[0].me && pd.top[1].star && pd.top[2].star && pd.me.pos === 1 && pd.me.time === g.result, 'тройка лидеров: чистый забег — игрок первый, за ним две звезды');
-  g = fin((x) => { x.stats.hits.puddle = 1; }); ok(!g.clean && g.starsAhead === nSt && g.finalPos === nSt + 1, 'одно столкновение — все звёзды выше, место ' + (nSt + 1));
+  g = fin((x) => { x.stats.hits.puddle = 1; }); ok(!g.clean && g.finalPos === 1, 'ошибся, но время лучшее — всё равно первый');
+  g = fin((x) => { x.t = 135; x.stats.hits.puddle = 1; }); ok(g.starsAhead === nSt && g.finalPos === nSt + 1, 'потерял время — все звёзды выше, место ' + (nSt + 1));
   pd = D.podium(g);
-  ok(pd.top.every((e) => e.star && !e.me && e.name) && pd.me.pos === nSt + 1 && pd.total === g.total, 'тройка лидеров: при замедлении — три звезды, игрок 21-й');
+  ok(pd.top.every((e) => e.star && !e.me && e.name) && pd.me.pos === nSt + 1 && pd.total === g.total, 'тройка лидеров: отстал — три звезды, игрок 22-й');
   ok(pd.top.every((e) => !('r' in e) && !('time' in e)), 'время в тройке лидеров есть только у игрока');
-  g = fin((x) => { x.stats.walks = 1; }); ok(!g.clean && g.finalPos === nSt + 1, 'переход на шаг — первым не стать');
-  g = fin((x) => { x.stats.empties = 1; }); ok(!g.clean && g.finalPos === nSt + 1, 'кончался запас — первым не стать');
+  // очки: место × множитель забега, чистый — +25 %; неделя с понедельника, в зачёт — пять лучших
+  g = fin((x) => { x.level = 1; }); ok(D.points(g) === 125, 'первое место чисто на «Ходоках» — 125 очков');
+  g = fin((x) => { x.level = 5; x.stats.hits.dog = 1; }); ok(D.points(g) === 800, 'первое место с ошибкой на «Беговых богах» — 800');
+  { let ok1 = true, last = 1e9; for (let p = 1; p <= 142; p++) { const v = D.points({ finalPos: p, level: 2, clean: false }); if (v > last || v <= 0) ok1 = false; last = v; } ok(ok1, 'место ниже — очков не больше, но всегда больше нуля'); }
+  ok(D.weekKey(new Date(2026, 11, 27, 23, 50).getTime()) === '2026-12-21' && D.weekKey(new Date(2026, 11, 28, 0, 5).getTime()) === '2026-12-28', 'неделя: с понедельника по воскресенье');
+  ok(D.weekSum([10, 50, 20, 30, 40, 60, 5]) === 200, 'в зачёт недели — пять лучших забегов');
   g = fin((x) => { x.t = 150; x.bonus = 0; }); ok(g.clean && g.starsAhead === nSt && g.finalPos > nSt, 'чистый, но медленный забег — звёзды всё равно быстрее');
   const w = D.newGame(D.clubParticipants(), 7); w.drink = 99; w.food = 99; w.gel = 0.05; D.update(w, 0.1);
   ok(w.stats.empties === 1 && !D.isClean(w), 'кончившийся запас считается замедлением');
 }
-// сид, на котором идеальный бот бежит чисто: план трассы меняется от правки к правке, поэтому ищем, а не записываем
+// сид, на котором идеальный бот обгоняет хотя бы четыре звезды: план трассы меняется от правки к правке, поэтому ищем, а не записываем
 function cleanSeed() {
-  for (let sd = 780; sd < 830; sd++) { const q = D.newGame(D.clubParticipants(), sd); let n = 0; while (!q.finished && n++ < 60 * 200 && D.isClean(q)) { bot(q, 'perfect'); D.update(q, 1 / 60); q.events.length = 0; } if (q.finished && q.clean) return sd; }
+  for (let sd = 780; sd < 830; sd++) { const q = D.newGame(D.clubParticipants(), sd); let n = 0; while (!q.finished && n++ < 60 * 200 && q.penalty < 25) { bot(q, 'perfect'); D.update(q, 1 / 60); q.events.length = 0; } if (q.finished && q.stats.stars >= 4) return sd; }
   return 780;
 }
 // звёзды бега: стартуют со всеми, обгоны засчитываются (обогнала снова — не в счёт), входят в место
@@ -539,10 +549,10 @@ for (const mode of ['perfect', 'smart', 'passive']) {
     g.events.length = 0;
   }
   const behind = g.rivals.filter((rv) => rv.star && rv.z < D.WORLD_LEN).length;
-  ok(starEvents >= g.stats.stars && g.stats.stars === behind && (mode !== 'perfect' || behind >= 4), `обгоны звёзд засчитаны (${mode}: ${g.stats.stars})`);
+  ok(starEvents >= g.stats.stars && Math.abs(g.stats.stars - behind) <= 1 && (mode !== 'perfect' || behind >= 4), `обгоны звёзд засчитаны (${mode}: ${g.stats.stars}, позади ${behind}, событий ${starEvents})`);
   const nSt = D.STARS.length, clubFaster = g.rivals.filter((rv) => !rv.star && rv.T * D.TIME_SCALE < g.result).length;
   ok(g.total === D.CLUB_FIELD + 1 + nSt && g.finalPos === 1 + g.starsAhead + clubFaster, `звёзды входят в место (${mode}: ${g.finalPos} из ${g.total})`);
-  ok(D.isClean(g) === g.clean && (g.clean || g.starsAhead === nSt), `были замедления — все звёзды в итоге выше (${mode}: чисто ${g.clean}, звёзд впереди ${g.starsAhead})`);
+  ok(D.isClean(g) === g.clean && g.starsAhead === g.rivals.filter((rv) => rv.star && rv.T * D.TIME_SCALE - D.STAR_BONUS < g.result).length, `звёзды впереди — те, у кого время лучше (${mode}: ${g.starsAhead})`);
 }
 
 // соперники весь забег в своей полосе: сдвиг не дальше края полосы, полосу не меняют

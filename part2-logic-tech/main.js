@@ -106,25 +106,43 @@
   /* ---------- экраны ---------- */
   function show(id) { for (const s of ['start', 'pause', 'finish']) $(s).classList.toggle('show', s === id); }
 
-  // уровень сложности: занял первое место — открылся следующий (правила — D.LEVEL_MAX и HARD в sim.js)
-  const LVL = 'dusty_level';
-  let lvlNow = 0;
-  function level() {
-    if (!lvlNow) { try { lvlNow = parseInt(G.localStorage.getItem(LVL), 10) || 1; } catch (e) { lvlNow = 1; } lvlNow = D.clamp(lvlNow, 1, D.LEVEL_MAX); }
-    return lvlNow;
+  // Пять забегов (D.STAGES): тройка лидеров открывает следующий. Что открыто, что выбрано, лучшее место — в dusty_stage;
+  // очки недели — в dusty_week. Хранилища нет — до перезагрузки страницы помним и так
+  const mem = {};
+  const load = (k, d) => { if (mem[k]) return mem[k]; let v = null; try { v = JSON.parse(G.localStorage.getItem(k) || 'null'); } catch (e) { v = null; } return (mem[k] = v && typeof v === 'object' ? v : d); };
+  const save = (k) => { try { G.localStorage.setItem(k, JSON.stringify(mem[k])); } catch (e) { /* хранилище недоступно */ } };
+  const prog = () => { const p = load('dusty_stage', { open: 1, sel: 1, best: {} }); p.open = D.clamp(p.open | 0, 1, D.LEVEL_MAX); p.sel = D.clamp(p.sel | 0, 1, p.open); p.best = p.best || {}; return p; };
+  const week = () => { const key = D.weekKey(Date.now()); let w = load('dusty_week', { key, runs: [] }); if (w.key !== key || !Array.isArray(w.runs)) w = mem.dusty_week = { key, runs: [] }; return w; };
+  const pts = (n) => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'очко' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'очка' : 'очков');
+  function showStages() {
+    const p = prog(), st = D.STAGES[p.sel - 1], sum = D.weekSum(week().runs);
+    $('stageNum').textContent = 'Забег ' + p.sel + ' из ' + D.LEVEL_MAX; $('stageName').textContent = st.name;
+    $('stageList').innerHTML = D.STAGES.map((q, i) => { const n = i + 1, shut = n > p.open, b = p.best[n];
+      return '<li><button type="button" data-stage="' + n + '"' + (shut ? ' disabled' : '') + ' class="' + (n === p.sel ? 'on' : '') + '"><i>' + n + '</i><span><b>' + q.name + '</b><small>' +
+        (shut ? 'нужна тройка в забеге ' + (n - 1) : b ? 'лучшее место: ' + b : q.sub) + '</small></span><em>' + (shut ? '' : '×' + q.mult) + '</em></button></li>'; }).join('');
+    $('weekSum').textContent = sum ? 'Твои очки за неделю: ' + sum + '. В зачёт идут ' + D.WEEK_BEST + ' лучших забегов.' : 'За каждый забег дают очки. В зачёт недели идут ' + D.WEEK_BEST + ' лучших.';
   }
-  function showLevel() { const el = $('introLevel'); if (el) el.textContent = 'до Кремля, уровень ' + level() + ' из ' + D.LEVEL_MAX; }
-  function levelUp() {
-    if (trial || g.finalPos !== 1 || g.level < level()) return '';
-    if (g.level >= D.LEVEL_MAX) return 'Пройдены все ' + D.LEVEL_MAX + ' уровней. Сложнее в этой игре уже не бывает. ';
-    lvlNow = g.level + 1; showLevel();
-    try { G.localStorage.setItem(LVL, String(lvlNow)); } catch (e) { /* до перезагрузки уровень помним и так */ }
-    return 'Уровень ' + g.level + ' пройден! Следующий старт — уровень ' + lvlNow + ': препятствия плотнее, собаки и самокаты быстрее, звёзды прибавили. ';
+  $('stageList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-stage]'); if (!b || b.disabled) return;
+    prog().sel = +b.dataset.stage; save('dusty_stage'); showStages(); $('stageSheet').hidden = true;
+  });
+  // итог забега: место, очки, что открылось
+  function countRun() {
+    const p = prog(), n = g.level, pass = g.finalPos <= D.PASS, got = trial ? 0 : D.points(g), w = week();
+    const fresh = pass && !trial && n === p.open && n < D.LEVEL_MAX;
+    if (!trial) {
+      if (!p.best[n] || g.finalPos < p.best[n]) p.best[n] = g.finalPos;
+      if (fresh) p.open = n + 1;
+      if (pass && n < D.LEVEL_MAX) p.sel = n + 1; // дальше — следующий забег
+      w.runs.push(got); w.runs = w.runs.sort((a, b) => b - a).slice(0, D.WEEK_BEST); save('dusty_stage'); save('dusty_week');
+    }
+    showStages();
+    return { pass, fresh, got, sum: D.weekSum(w.runs), next: D.STAGES[n] || null };
   }
 
   function startRun() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: level() });
+    g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: prog().sel });
     dropRun();
     paused = false; finishDelay = 0; hudT = 0;
     clearBig();
@@ -133,6 +151,7 @@
     document.body.classList.add('playing');
     buildTrackTicks();
     A.setPaused(false);
+    D.Msg.big(D.STAGES[g.level - 1].name.toUpperCase(), 'забег ' + g.level + ' из ' + D.LEVEL_MAX + ', ' + (g.level < D.LEVEL_MAX ? 'дальше пускает тройка' : 'выше только Кипчоге'));
     updateHUD(true);
     setTimeout(() => { if (state !== 'menu' && R.disposeHero) R.disposeHero(); }, 400); // заставка на время забега выгружена целиком, в меню соберётся заново
   }
@@ -362,8 +381,15 @@
       (g.recordCapped ? ' Быстрее 2:00:00 финишировать нельзя — результат упёрся в рекорд-лимит. Идеальный забег!' : '');
     // вывод двумя строками: место и коротко почему (подробности — в примечании ниже)
     $('fPos').textContent = g.finalPos + ' место из ' + g.total;
-    const up = levelUp();
-    $('fWhy').textContent = up && g.level < D.LEVEL_MAX ? 'открыт уровень ' + (g.level + 1) : g.clean ? 'чистый забег, уровень ' + g.level : 'были замедления, уровень ' + g.level;
+    const run = countRun(), st = D.STAGES[g.level - 1];
+    $('fWhy').textContent = g.finalPos === 1 ? 'победа!' : run.pass ? 'есть тройка!' : g.finalPos <= 10 ? 'тройка рядом' : 'нужна тройка';
+    // что дальше: название следующего забега — крупно, шрифтом заголовков
+    $('fNext').className = 'fin-next' + (run.pass ? ' ok' : '');
+    $('fNextLbl').textContent = !run.next ? (run.pass ? 'Пройдены все пять забегов' : 'Забег 5 из 5') : run.pass ? (run.fresh ? 'Открыт забег ' : 'Дальше забег ') + (g.level + 1) + ' из ' + D.LEVEL_MAX : 'Чтобы открыть следующий, приди в тройке';
+    $('fNextName').textContent = run.next && run.pass ? run.next.name : st.name;
+    $('fNextSub').textContent = run.next && run.pass ? run.next.sub : 'забег ' + g.level + ' из ' + D.LEVEL_MAX + ', ' + st.sub;
+    $('fPts').textContent = trial ? 'Пробный забег: очки не идут' : '+' + pts(run.got) + '. За неделю: ' + run.sum;
+    $('btnAgainText').textContent = run.next && run.pass ? 'Следующий забег' : 'Бежать снова';
     // тройка лидеров и строка игрока со временем (время — только у игрока)
     const pd = D.podium(g), esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     const row = (e) => e.me ? '<li class="me"><i>' + e.pos + '</i><span>Ты</span><b>' + fmt(pd.me.time) + '</b></li>'
@@ -380,16 +406,12 @@
     $('fHits').textContent = 'Столкновения: ' + (ht || 'ни одного') + (g.forgiven ? ', одно стёрто шотом' : '') + (g.stats.shield ? '; пейсер защитил ×' + g.stats.shield : '') + '.';
     // сколько шли пешком (секунда игры = минута марафона)
     if (g.stats.walks) $('fHits').textContent += ' Шагом: ' + g.stats.walks + ' раз, ' + Math.round(g.stats.walkSec) + ' мин марафона — вовремя бери гель и питьё.';
-    // звёзды — лидеры и входят в место; обойти их в итоге можно только чистым забегом
     const nSt = g.rivals.filter((rv) => rv.star).length, slips = [];
-    const nHit = Object.values(g.stats.hits).reduce((a, b) => a + b, 0);
-    if (nHit) slips.push('столкновения ×' + nHit);
-    if (g.stats.walks) slips.push('шаг ×' + g.stats.walks);
-    if (g.stats.empties) slips.push('кончался запас ×' + g.stats.empties);
-    const starNote = !nSt ? '' : g.clean
-      ? 'Ни одного замедления. Звёзд бега впереди тебя: ' + g.starsAhead + ' из ' + nSt + '. ' + (g.starsAhead ? 'Бежал чисто, но не добрал секунд: пей все шоты, хватай ништяки и «дай пять». ' : '')
-      : 'Замедления: ' + slips.join(', ') + '. Звёзды бега бегут без ошибок, поэтому все ' + nSt + ' выше — первое место только за чистый забег. ';
-    $('fNote').textContent = up + starNote +
+    if (g.stats.walks) slips.push('переходил на шаг');
+    if (g.stats.empties) slips.push('кончался запас');
+    const starNote = (g.clean ? 'Чистый забег: очков на четверть больше. ' : slips.length ? 'Время съело то, что ты ' + slips.join(' и ') + '. ' : '') +
+      (nSt && g.starsAhead ? 'Звёзд бега впереди: ' + g.starsAhead + ' из ' + nSt + '. Пей все шоты и хватай ништяки. ' : '');
+    $('fNote').textContent = starNote +
       (roster.mode === 'demo' ? 'Соперники — демонстрационный список вымышленных бегунов.' : roster.mode === 'club' ? 'Соперники — участники клуба «Пыльные Гантели».' : 'Соперники загружены из файла «' + roster.file + '».') +
       ' Трасса — художественная адаптация, не GPS-копия.';
     show('finish');
@@ -540,7 +562,7 @@
      если забег оборвался без финиша, паузы и кнопки «Меню», при следующем запуске показываем на заставке, что было в последнюю
      секунду. `?gfx=2d` в адресе — запуск без 3D (проверить, не в графике ли дело); звук отключается кнопкой. */
   const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
-  const VER = '27.12-л'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
+  const VER = '27.12-м'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
   const BB = 'dusty_blackbox', bbLog = [];
   let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
   // последнее касание: где началось (в долях экрана), куда и на сколько сдвинулось — жест от края экрана iPhone может увести страницу
@@ -614,7 +636,7 @@
     if (soundPref() && A.supported()) A.setEnabled(true); // зазвучит с первого касания (или сразу, если приложение разрешает)
     soundUI();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => R.refreshShirt()).catch(() => {});
-    showLevel();
+    showStages();
     resumeRun();
     last = performance.now();
     requestAnimationFrame(frame);

@@ -90,12 +90,10 @@
   D.TRUCK = { v: 0.42, far: 120, len: 6.4, every: 5, w: 1.5 };
   // Промежуток между рядами, секунды бега на каденсе 200: на старте и у финиша (+ случайная добавка)
   D.ROW_T = { from: 1.15, to: 0.54, rnd: 0.16, snake: 0.56, min: 0.44 }; // min — чаще нельзя: не успеть приземлиться
-  /* Уровни: выиграл забег — следующий сложнее (ряды плотнее, собаки и самокаты быстрее, трудное начинается раньше).
-     Так попотеть придётся любому: сложность догоняет игрока. */
-  D.LEVEL_MAX = 10;
-  D.starBonus = (g) => D.STAR_BONUS + (g.level - 1); // звёзды с уровнем тоже прибавляют
-  const levelOf = (l) => clamp(Math.round(l) || 1, 1, D.LEVEL_MAX);
-  const HARD = (l) => 4 + 0.3 * (l - 1); // «градус» сложности: первый уровень уже не прогулка, дальше растёт ровно
+  // Пять забегов — D.STAGES (data.js). Без уровня — самый сложный: так зовут тесты и инструменты, игра уровень передаёт всегда
+  D.LEVEL_MAX = D.STAGES.length;
+  D.PASS = 3; // место, с которого пускают на следующий забег
+  const levelOf = (l) => clamp(Math.round(l) || D.LEVEL_MAX, 1, D.LEVEL_MAX);
   // «Стена» — как в настоящем марафоне после 30 км: запасы тают быстрее
   D.WALL = { from: 30, to: 36, drain: 1.5 };
   // Дорожка соперников — для обгона, а не чтобы прятаться от препятствий: дольше free секунд подряд — штраф pen каждую секунду
@@ -132,9 +130,10 @@
     return min;
   };
   D.buildPlan = function (seed, level) {
+    const st = D.STAGES[levelOf(level) - 1]; D.RAMP = st.ramp;
     let best = null, bs = -1e9;
     for (let i = 0; i < 40; i++) {
-      const p = makePlan(seed + i * 104729, HARD(levelOf(level))), s = D.supplySlack(p.objs);
+      const p = makePlan(seed + i * 104729, st.hard), s = D.supplySlack(p.objs);
       if (s > bs) { best = p; bs = s; }
       if (s >= 2) break;
     }
@@ -484,14 +483,18 @@
   // С дорожкой соперников все бегут только по ней (решение заказчика, 09.12.2026), три полосы игрока свободны.
   const starLook = (r, st) => ({ skin: st.skin || SKIN[Math.floor(r() * SKIN.length)], hair: st.hair || HAIR[Math.floor(r() * HAIR.length)], longHair: st.female, female: st.female,
     shirt: '#ffffff', shorts: '#1e3a8a', stripe: '#ffd23f', cap: null, shoes: '#ffd23f', swim: false, sport: null, glasses: false });
-  D.initRivals = function (participants, seed, rivalLane) {
+  D.initRivals = function (participants, seed, rivalLane, level) {
+    const stage = D.STAGES[levelOf(level) - 1]; D.RAMP = stage.ramp;
     const r = mulberry32(seed ^ 0x51ed27);
     // равномерно по слоям: у каждого свой слой [a + k·w, a + (k+1)·w), внутри — случайно
     const strat = (n, ab) => shuffle(r, [...Array(n).keys()]).map((k) => ab[0] + (ab[1] - ab[0]) * (k + r()) / n);
     const starLb = D.surnameLabels(D.STARS.map((st) => st.name));
-    const stars = shuffle(r, D.STARS.map((st, i) => Object.assign({ label: starLb[i] }, st))).map((st, k) => ({ id: 'star-' + (k + 1), name: st.name, label: st.label, tag: st.tag, star: true, look: starLook(r, st) }));
+    // на забеге — часть звёзд, случайные; Кипчоге — только там, где бегут все
+    const all = shuffle(r, D.STARS.map((st, i) => Object.assign({ label: starLb[i] }, st))).filter((st) => stage.stars >= D.STARS.length || !/Кипчоге/.test(st.name));
+    const stars = all.slice(0, stage.stars).map((st, k) => ({ id: 'star-' + (k + 1), name: st.name, label: st.label, tag: st.tag, star: true, look: starLook(r, st) }));
     // каждый старт — заново: кто из звёзд в каком темпе и на каком месте в колонне, решает случай (не «быстрые спереди»)
-    stars.forEach((st) => { st.T = D.STARS_T[0] + (D.STARS_T[1] - D.STARS_T[0]) * r(); });
+    // первая звезда — ровно lead, вторая и третья — сразу за ней, остальные — в пределах gap
+    stars.forEach((st, i) => { st.T = (stage.lead + D.STAR_BONUS + (i ? stage.gap * (0.12 + 0.88 * (i - 1 + r()) / Math.max(1, stars.length - 1)) : 0)) / TS; });
     // звёзды — колонна по трое перед игроком на дорожке соперников (без неё — на полосах игрока, его место свободно)
     const cols = rivalLane ? [D.RIVAL_LANE.x - 0.45, D.RIVAL_LANE.x, D.RIVAL_LANE.x + 0.45] : LANES;
     const gap = rivalLane ? 0.9 : 1.25, front = D.START_Z - 1.5, slots = [];
@@ -510,7 +513,7 @@
     // финиша, но соседи по темпу перемешаны
     // если в списке людей больше, чем мест на трассе, — на этот старт выходят случайные D.CLUB_FIELD из всего списка
     const club = shuffle(r, participants.slice()).slice(0, D.CLUB_FIELD).map((p) => ({ id: p.id, name: p.name, label: p.label || p.name, look: D.randomLook(r, false) }));
-    const n = club.length, vRef = L / D.CLUB_REF_T, zMin = D.unwarp(D.START_Z + 3);
+    const n = club.length, vRef = L / stage.ref, zMin = D.unwarp(D.START_Z + 3);
     const gaps = club.map(() => 0.3 - 0.7 * Math.log(1 - r() * 0.985)), fs = []; let acc = 0;
     for (const gp of gaps) { acc += gp; fs.push(acc); }
     club.forEach((rv, k) => {
@@ -580,7 +583,7 @@
     const rivalLane = !(opts && opts.rivalLane === false);
     seed = seed >>> 0;
     const level = levelOf(opts && opts.level);
-    const plan = D.buildPlan(seed, level), rivals = D.initRivals(participants, seed, rivalLane), scenery = D.buildScenery(seed, { rivalLane });
+    const plan = D.buildPlan(seed, level), rivals = D.initRivals(participants, seed, rivalLane, level), scenery = D.buildScenery(seed, { rivalLane });
     return {
       seed, level, plan, scenery, rivals, rivalLane, shouts: D.planShouts(scenery, seed), shoutIdx: 0,
       t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0, pace: D.paceAt(0),
@@ -716,10 +719,24 @@
   // (итоговое время; при замедлениях все звёзды выше игрока). Время отдаём только игрока: за реальных людей — звёзд и
   // участников клуба — результатов не показываем, только кто на каком месте.
   D.podium = function (g) {
-    const list = g.rivals.map((rv) => ({ name: rv.name, star: !!rv.star, r: rv.T * TS - (rv.star ? D.starBonus(g) : 0) })).sort((a, b) => a.r - b.r);
+    const list = g.rivals.map((rv) => ({ name: rv.name, star: !!rv.star, r: rv.T * TS - (rv.star ? D.STAR_BONUS : 0) })).sort((a, b) => a.r - b.r);
     list.splice(Math.min(list.length, Math.max(0, g.finalPos - 1)), 0, { me: true, r: g.result });
     return { top: list.slice(0, 3).map((e, i) => ({ pos: i + 1, name: e.name, star: !!e.star, me: !!e.me })), me: { pos: g.finalPos, time: g.result }, total: g.total };
   };
+
+  /* Очки за забег: место × множитель забега, чистый забег — ещё +25 %. В зачёт недели идут WEEK_BEST лучших забегов
+     (понедельник — воскресенье), чтобы побеждал тот, кто бежал лучше, а не тот, кто бежал чаще. */
+  D.WEEK_BEST = 5;
+  D.points = function (g) {
+    const p = g.finalPos, top = [100, 80, 65, 55, 50, 46, 43, 40, 38, 36];
+    const base = p <= 10 ? top[p - 1] : p <= 22 ? 36 - (p - 10) : Math.max(5, 24 - (p - 22) * 0.2);
+    return Math.round(base * D.STAGES[g.level - 1].mult * (g.clean ? 1.25 : 1));
+  };
+  D.weekKey = function (ms) { // дата понедельника, по местному времени: 2026-12-21
+    const d = new Date(ms); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+  D.weekSum = (list) => list.slice().sort((a, b) => b - a).slice(0, D.WEEK_BEST).reduce((a, b) => a + b, 0);
 
   // Чистый забег: ни одного столкновения, ни шага, ни разу не кончался запас (гель, питьё, еда)
   D.isClean = (g) => !Object.keys(g.stats.hits).length && !g.stats.walks && !g.stats.empties;
@@ -896,7 +913,7 @@
     const di = D.findDistrict(Math.min(km, 42.19));
     if (di !== g.district) { g.district = di; g.events.push({ kind: 'district', title: D.DISTRICTS[di].name, sub: '' }); }
     const unlockMsgs = [
-      ...(g.level === 1 ? [[0.35, 'shot', 'ШОТ В КАРМАНЕ', 'кнопка внизу: сразу каденс 200 и рывок']] : []),
+      ...(g.level === 1 ? [[0.6, 'shot', 'ШОТ В КАРМАНЕ', 'кнопка внизу: сразу каденс 200 и рывок']] : []),
       [D.UNLOCK.volunteer, 'u2', 'НОВОЕ НА ТРАССЕ', 'волонтёры — их не перепрыгнуть'],
       [5, 'u5', 'НОВОЕ НА ТРАССЕ', 'собаки носятся через всю дорогу'],
       [D.UNLOCK.scooter, 'u8', 'ОСТОРОЖНО', 'самокатчики петляют по всем полосам'],
@@ -928,10 +945,9 @@
       g.rawResult = Math.max(0, g.finishT * TS + g.penalty - g.bonus);
       g.result = D.finalTime(g.rawResult);
       g.recordCapped = g.rawResult < D.RECORD_SEC;
-      // Место — по итоговому времени. Звёзды бегут без ошибок, поэтому обойти их в итоге можно только чистым забегом:
-      // было хоть одно замедление (столкновение, шаг, кончился запас) — все звёзды выше (решение заказчика, 09.12.2026)
+      // Место — только по итоговому времени, у всех одинаково (27.12.2026: раньше любая ошибка ставила всех звёзд выше)
       g.clean = D.isClean(g);
-      g.starsAhead = g.rivals.filter((rv) => rv.star && (!g.clean || rv.T * TS - D.starBonus(g) < g.result)).length;
+      g.starsAhead = g.rivals.filter((rv) => rv.star && rv.T * TS - D.STAR_BONUS < g.result).length;
       g.finalPos = 1 + g.starsAhead + g.rivals.filter((rv) => !rv.star && rv.T * TS < g.result).length;
       g.overtakes = g.total - g.finalPos;
       g.finished = true;

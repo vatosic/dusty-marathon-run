@@ -130,6 +130,20 @@ body.playing:not(.touch) #keys { display: flex; }
 #start.gl .title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
 /* «Старт»: салатовый круг, вокруг по кругу едет маршрут */
 .intro-bottom { display: grid; justify-items: center; gap: clamp(8px, 1.6vh, 14px); }
+/* выбор забега: номер мелко, название крупно, шторка со списком */
+.stage-btn { position: relative; display: grid; justify-items: center; gap: 2px; min-height: 54px; max-width: 100%; padding: 6px 40px 8px 20px; border: 0; background: none; color: var(--fg); animation: fadeUp .9s var(--ease) 1.2s both; }
+.stage-btn small { font-size: 13px; color: rgba(255,247,251,0.72); }
+.stage-btn b { font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(20px, min(6.6vw, 3.6vh), 30px); line-height: 1; text-transform: uppercase; color: var(--lime); }
+.stage-btn svg { position: absolute; right: 10px; bottom: 9px; width: 24px; height: 24px; color: var(--lime); }
+.stage-btn:active { transform: scale(0.97); }
+.stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.stages button { width: 100%; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 14px; border: 0; border-radius: 16px; background: rgba(255,255,255,0.08); color: var(--fg); text-align: left; }
+.stages button.on { background: var(--lime); color: var(--ink); }
+.stages button:disabled { background: rgba(255,255,255,0.03); color: rgba(255,247,251,0.45); }
+.stages i { font-family: var(--dirt); font-style: normal; font-size: 26px; line-height: 1; text-align: center; }
+.stages b { display: block; font-weight: 800; font-size: 16px; line-height: 1.2; }
+.stages small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.25; opacity: 0.8; }
+.stages em { font-style: normal; font-weight: 800; font-size: 14px; }
 .launch { position: relative; display: grid; place-items: center; width: clamp(138px, min(45vw, 22vh), 190px); aspect-ratio: 1; animation: pop 1.1s var(--ease) 1.35s both; }
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .launch .ring { position: absolute; inset: 0; width: 100%; height: 100%; animation: spin 26s linear infinite; pointer-events: none; }
@@ -231,6 +245,14 @@ details.part[open] summary::after { content: " ▴"; }
 /* вывод двумя строками: место — кремовым, причина — акцентом */
 .fin-verdict { margin: 0; font-family: var(--dirt); font-weight: 400; font-synthesis: none; text-transform: uppercase; font-size: clamp(23px, 7.3vw, 36px); line-height: 1; letter-spacing: -0.02em; }
 .fin-verdict span { display: block; color: var(--s-acc); }
+/* что дальше */
+.fin-next { display: grid; gap: 4px; padding: 16px 18px; border-radius: 16px; border: 1px solid var(--s-faint); background: rgba(12,12,12,0.6); }
+.fin-next small { font-size: 14px; color: var(--s-dim); }
+.fin-next b { font-family: var(--dirt); font-weight: 400; font-synthesis: none; text-transform: uppercase; font-size: clamp(24px, 7.6vw, 38px); line-height: 1; letter-spacing: -0.01em; }
+.fin-next span { font-size: 15px; color: rgba(236,230,218,0.8); }
+.fin-next em { font-style: normal; font-weight: 800; font-size: 16px; margin-top: 6px; }
+.fin-next.ok { background: var(--lime); border-color: var(--lime); color: #0a0a0a; }
+.fin-next.ok small, .fin-next.ok span { color: rgba(10,10,10,0.75); }
 .fin-lead { margin: 0; font-size: 15px; line-height: 1.45; color: rgba(236,230,218,0.8); }
 /* метка с точкой */
 .fin-lbl { display: flex; align-items: center; gap: 10px; margin: 6px 0 -6px; font-size: 14px; font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; color: var(--s-dim); }
@@ -350,6 +372,7 @@ details.part[open] summary::after { content: " ▴"; }
       <h1 class="title" id="gameTitle" aria-label="Dusty Marathon Run"><span class="t1" aria-hidden="true">Dusty</span><span class="l2" aria-hidden="true">Marathon Run</span></h1>
     </div>
     <footer class="intro-bottom">
+      <button class="stage-btn" type="button" data-sheet="stageSheet"><small id="stageNum">Забег 1 из 5</small><b id="stageName">Ходоки</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
       <div class="launch">
         <svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="introOrbit" d="M100,100 m-90,0 a90,90 0 1,1 180,0 a90,90 0 1,1 -180,0"/></defs>
           <text><textPath href="#introOrbit" textLength="552" lengthAdjust="spacing">Краснопресненская → Лужники → Кремль → 42,195 км →</textPath></text></svg>
@@ -362,6 +385,15 @@ details.part[open] summary::after { content: " ▴"; }
       </div>
       <p class="note" id="gfxNote"></p>
     </footer>
+  </div>
+  <div class="sheet" id="stageSheet" role="dialog" aria-modal="true" aria-labelledby="stageTitle" hidden>
+    <div class="sheet-card">
+      <h2 id="stageTitle">Пять забегов</h2>
+      <p class="goal">Приходи в тройке, и откроется следующий.</p>
+      <ol class="stages" id="stageList"></ol>
+      <p id="weekSum"></p>
+      <button class="btn-sec sheet-close" type="button" data-close>Закрыть</button>
+    </div>
   </div>
   <div class="sheet" id="howSheet" role="dialog" aria-modal="true" aria-labelledby="howTitle" hidden>
     <div class="sheet-card">
@@ -378,8 +410,9 @@ details.part[open] summary::after { content: " ▴"; }
         <dt>Столкновения</dt><dd>любое препятствие — штраф по времени, и каденс падает до 120. Один раз за забег ошибку можно стереть: успей выпить шот за три секунды после удара</dd>
         <dt>Время</dt><dd>секунда игры — минута марафона; быстрее 2:00:00 не пробежать</dd>
         <dt>Скорость</dt><dd>чем ближе к Кремлю, тем быстрее всё летит навстречу и тем чаще препятствия</dd>
-        <dt>Уровни</dt><dd>занял первое место — открылся следующий уровень, всего десять. Там плотнее, быстрее, и звёзды прибавляют</dd>
-        <dt>Первое место</dt><dd>только за чистый забег: ни одного нестёртого столкновения, ни разу не пустой запас. И ещё собрать ништяки с «дай пять» — без них звёзды быстрее</dd>
+        <dt>Пять забегов</dt><dd>от «Ходоков» до «Беговых богов». Пришёл в тройке — открылся следующий. Чем дальше, тем плотнее препятствия, резвее звёзды и дороже очки</dd>
+        <dt>Место</dt><dd>по итоговому времени. На первых забегах ошибки простят, на последних нужно бежать чисто, пить все шоты и собирать ништяки</dd>
+        <dt>Очки</dt><dd>за место, умноженные на сложность забега, за чистый забег ещё четверть сверху. В зачёт недели идут пять лучших забегов</dd>
       </dl>
       <details class="part" id="crashLog"><summary>Журнал сбоев</summary><p id="crashText" style="white-space:pre-line;-webkit-user-select:text;user-select:text"></p></details>
       <button class="btn-sec sheet-close" type="button" data-close>Понятно</button>
@@ -424,6 +457,7 @@ details.part[open] summary::after { content: " ▴"; }
     <h2 class="fin-head" id="finTitle">Финиш у Кремля <span>( 42,195 км )</span></h2>
     <div class="fin-time"><b class="big-time" id="fTime">0:00:00</b><span>итоговое<br>время</span></div>
     <p class="fin-verdict"><b id="fPos" style="font-weight:inherit">—</b><span id="fWhy"></span></p>
+    <div class="fin-next" id="fNext"><small id="fNextLbl"></small><b id="fNextName"></b><span id="fNextSub"></span><em id="fPts"></em></div>
     <p class="fin-lead" id="fFormula"></p>
     <h3 class="fin-lbl">Тройка лидеров</h3>
     <ol class="podium" id="fPodium"></ol>
@@ -436,7 +470,7 @@ details.part[open] summary::after { content: " ▴"; }
     <p class="res-list" id="fHits"></p>
     <p class="note" id="fNote"></p>
     <div class="actions">
-      <button class="btn-main" id="btnAgain">Бежать снова <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+      <button class="btn-main" id="btnAgain"><span id="btnAgainText">Бежать снова</span> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
       <button class="btn-sec" id="btnMenu2">Меню</button>
     </div>
   </div>
@@ -578,6 +612,18 @@ details.part[open] summary::after { content: " ▴"; }
   // мало (заказчик: «все за две-три попытки приходят первыми»): чистый бег даёт 2:04:40–2:06:00, и лидера обходит тот, кто
   // ещё и хватал шоты над барьерами, вовремя их пил и собирал ништяки. Замер — `node test/balance.js`.
   D.STARS_T = [130, 133];
+  /* Пять забегов (заказчик, 27.12.2026): от простого, где первыми приходят 90 %, до самого сложного, где первым станет 1 %.
+     Дальше пускает тройка лидеров. hard — «градус» трассы (частота рядов, скорость собак и самокатов), ramp — насколько мир
+     медленнее на старте и быстрее у финиша, ref — опорное время клуба (секунды игры: сильнейший клубный ≈ на этом темпе),
+     stars — сколько звёзд бежит, lead и gap — итог первой звезды и разброс остальных (секунды марафона), mult — множитель очков.
+     Кипчоге выходит только на пятый. Подбор — `node test/stages.js`. */
+  D.STAGES = [
+    { name: 'Ходоки', sub: 'первый марафон', hard: -6, ramp: 0.92, ref: 130, stars: 0, lead: 0, gap: 0, mult: 1 },
+    { name: 'Доронин стайл', sub: 'уже бежим, а не идём', hard: -2, ramp: 0.86, ref: 139, stars: 3, lead: 7600, gap: 240, mult: 2 },
+    { name: 'Занимаюсь с тренером', sub: 'план, гели, темп', hard: 1, ramp: 0.8, ref: 139, stars: 8, lead: 7570, gap: 240, mult: 3 },
+    { name: 'Марафон из трёх — легко', sub: 'на старте звёзды бега', hard: 3.5, ramp: 0.75, ref: 139, stars: 15, lead: 7525, gap: 200, mult: 5 },
+    { name: 'Беговые боги', sub: 'все звёзды и Кипчоге', hard: 6, ramp: 0.7, ref: 139, stars: 21, lead: 7498, gap: 180, mult: 8 }
+  ];
   D.STAR_BONUS = 313;
   /* Клуб растянут по всей трассе — от новичков до почти звёзд (решение заказчика, 10.12.2026: «скучно, когда всех
      обогнал в начале и бежишь один»). У каждого свой темп — доля CLUB_PACE от темпа «опорного» игрока, который бежит
@@ -1074,12 +1120,10 @@ details.part[open] summary::after { content: " ▴"; }
   D.TRUCK = { v: 0.42, far: 120, len: 6.4, every: 5, w: 1.5 };
   // Промежуток между рядами, секунды бега на каденсе 200: на старте и у финиша (+ случайная добавка)
   D.ROW_T = { from: 1.15, to: 0.54, rnd: 0.16, snake: 0.56, min: 0.44 }; // min — чаще нельзя: не успеть приземлиться
-  /* Уровни: выиграл забег — следующий сложнее (ряды плотнее, собаки и самокаты быстрее, трудное начинается раньше).
-     Так попотеть придётся любому: сложность догоняет игрока. */
-  D.LEVEL_MAX = 10;
-  D.starBonus = (g) => D.STAR_BONUS + (g.level - 1); // звёзды с уровнем тоже прибавляют
-  const levelOf = (l) => clamp(Math.round(l) || 1, 1, D.LEVEL_MAX);
-  const HARD = (l) => 4 + 0.3 * (l - 1); // «градус» сложности: первый уровень уже не прогулка, дальше растёт ровно
+  // Пять забегов — D.STAGES (data.js). Без уровня — самый сложный: так зовут тесты и инструменты, игра уровень передаёт всегда
+  D.LEVEL_MAX = D.STAGES.length;
+  D.PASS = 3; // место, с которого пускают на следующий забег
+  const levelOf = (l) => clamp(Math.round(l) || D.LEVEL_MAX, 1, D.LEVEL_MAX);
   // «Стена» — как в настоящем марафоне после 30 км: запасы тают быстрее
   D.WALL = { from: 30, to: 36, drain: 1.5 };
   // Дорожка соперников — для обгона, а не чтобы прятаться от препятствий: дольше free секунд подряд — штраф pen каждую секунду
@@ -1116,9 +1160,10 @@ details.part[open] summary::after { content: " ▴"; }
     return min;
   };
   D.buildPlan = function (seed, level) {
+    const st = D.STAGES[levelOf(level) - 1]; D.RAMP = st.ramp;
     let best = null, bs = -1e9;
     for (let i = 0; i < 40; i++) {
-      const p = makePlan(seed + i * 104729, HARD(levelOf(level))), s = D.supplySlack(p.objs);
+      const p = makePlan(seed + i * 104729, st.hard), s = D.supplySlack(p.objs);
       if (s > bs) { best = p; bs = s; }
       if (s >= 2) break;
     }
@@ -1468,14 +1513,18 @@ details.part[open] summary::after { content: " ▴"; }
   // С дорожкой соперников все бегут только по ней (решение заказчика, 09.12.2026), три полосы игрока свободны.
   const starLook = (r, st) => ({ skin: st.skin || SKIN[Math.floor(r() * SKIN.length)], hair: st.hair || HAIR[Math.floor(r() * HAIR.length)], longHair: st.female, female: st.female,
     shirt: '#ffffff', shorts: '#1e3a8a', stripe: '#ffd23f', cap: null, shoes: '#ffd23f', swim: false, sport: null, glasses: false });
-  D.initRivals = function (participants, seed, rivalLane) {
+  D.initRivals = function (participants, seed, rivalLane, level) {
+    const stage = D.STAGES[levelOf(level) - 1]; D.RAMP = stage.ramp;
     const r = mulberry32(seed ^ 0x51ed27);
     // равномерно по слоям: у каждого свой слой [a + k·w, a + (k+1)·w), внутри — случайно
     const strat = (n, ab) => shuffle(r, [...Array(n).keys()]).map((k) => ab[0] + (ab[1] - ab[0]) * (k + r()) / n);
     const starLb = D.surnameLabels(D.STARS.map((st) => st.name));
-    const stars = shuffle(r, D.STARS.map((st, i) => Object.assign({ label: starLb[i] }, st))).map((st, k) => ({ id: 'star-' + (k + 1), name: st.name, label: st.label, tag: st.tag, star: true, look: starLook(r, st) }));
+    // на забеге — часть звёзд, случайные; Кипчоге — только там, где бегут все
+    const all = shuffle(r, D.STARS.map((st, i) => Object.assign({ label: starLb[i] }, st))).filter((st) => stage.stars >= D.STARS.length || !/Кипчоге/.test(st.name));
+    const stars = all.slice(0, stage.stars).map((st, k) => ({ id: 'star-' + (k + 1), name: st.name, label: st.label, tag: st.tag, star: true, look: starLook(r, st) }));
     // каждый старт — заново: кто из звёзд в каком темпе и на каком месте в колонне, решает случай (не «быстрые спереди»)
-    stars.forEach((st) => { st.T = D.STARS_T[0] + (D.STARS_T[1] - D.STARS_T[0]) * r(); });
+    // первая звезда — ровно lead, вторая и третья — сразу за ней, остальные — в пределах gap
+    stars.forEach((st, i) => { st.T = (stage.lead + D.STAR_BONUS + (i ? stage.gap * (0.12 + 0.88 * (i - 1 + r()) / Math.max(1, stars.length - 1)) : 0)) / TS; });
     // звёзды — колонна по трое перед игроком на дорожке соперников (без неё — на полосах игрока, его место свободно)
     const cols = rivalLane ? [D.RIVAL_LANE.x - 0.45, D.RIVAL_LANE.x, D.RIVAL_LANE.x + 0.45] : LANES;
     const gap = rivalLane ? 0.9 : 1.25, front = D.START_Z - 1.5, slots = [];
@@ -1494,7 +1543,7 @@ details.part[open] summary::after { content: " ▴"; }
     // финиша, но соседи по темпу перемешаны
     // если в списке людей больше, чем мест на трассе, — на этот старт выходят случайные D.CLUB_FIELD из всего списка
     const club = shuffle(r, participants.slice()).slice(0, D.CLUB_FIELD).map((p) => ({ id: p.id, name: p.name, label: p.label || p.name, look: D.randomLook(r, false) }));
-    const n = club.length, vRef = L / D.CLUB_REF_T, zMin = D.unwarp(D.START_Z + 3);
+    const n = club.length, vRef = L / stage.ref, zMin = D.unwarp(D.START_Z + 3);
     const gaps = club.map(() => 0.3 - 0.7 * Math.log(1 - r() * 0.985)), fs = []; let acc = 0;
     for (const gp of gaps) { acc += gp; fs.push(acc); }
     club.forEach((rv, k) => {
@@ -1564,7 +1613,7 @@ details.part[open] summary::after { content: " ▴"; }
     const rivalLane = !(opts && opts.rivalLane === false);
     seed = seed >>> 0;
     const level = levelOf(opts && opts.level);
-    const plan = D.buildPlan(seed, level), rivals = D.initRivals(participants, seed, rivalLane), scenery = D.buildScenery(seed, { rivalLane });
+    const plan = D.buildPlan(seed, level), rivals = D.initRivals(participants, seed, rivalLane, level), scenery = D.buildScenery(seed, { rivalLane });
     return {
       seed, level, plan, scenery, rivals, rivalLane, shouts: D.planShouts(scenery, seed), shoutIdx: 0,
       t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0, pace: D.paceAt(0),
@@ -1700,10 +1749,24 @@ details.part[open] summary::after { content: " ▴"; }
   // (итоговое время; при замедлениях все звёзды выше игрока). Время отдаём только игрока: за реальных людей — звёзд и
   // участников клуба — результатов не показываем, только кто на каком месте.
   D.podium = function (g) {
-    const list = g.rivals.map((rv) => ({ name: rv.name, star: !!rv.star, r: rv.T * TS - (rv.star ? D.starBonus(g) : 0) })).sort((a, b) => a.r - b.r);
+    const list = g.rivals.map((rv) => ({ name: rv.name, star: !!rv.star, r: rv.T * TS - (rv.star ? D.STAR_BONUS : 0) })).sort((a, b) => a.r - b.r);
     list.splice(Math.min(list.length, Math.max(0, g.finalPos - 1)), 0, { me: true, r: g.result });
     return { top: list.slice(0, 3).map((e, i) => ({ pos: i + 1, name: e.name, star: !!e.star, me: !!e.me })), me: { pos: g.finalPos, time: g.result }, total: g.total };
   };
+
+  /* Очки за забег: место × множитель забега, чистый забег — ещё +25 %. В зачёт недели идут WEEK_BEST лучших забегов
+     (понедельник — воскресенье), чтобы побеждал тот, кто бежал лучше, а не тот, кто бежал чаще. */
+  D.WEEK_BEST = 5;
+  D.points = function (g) {
+    const p = g.finalPos, top = [100, 80, 65, 55, 50, 46, 43, 40, 38, 36];
+    const base = p <= 10 ? top[p - 1] : p <= 22 ? 36 - (p - 10) : Math.max(5, 24 - (p - 22) * 0.2);
+    return Math.round(base * D.STAGES[g.level - 1].mult * (g.clean ? 1.25 : 1));
+  };
+  D.weekKey = function (ms) { // дата понедельника, по местному времени: 2026-12-21
+    const d = new Date(ms); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+  D.weekSum = (list) => list.slice().sort((a, b) => b - a).slice(0, D.WEEK_BEST).reduce((a, b) => a + b, 0);
 
   // Чистый забег: ни одного столкновения, ни шага, ни разу не кончался запас (гель, питьё, еда)
   D.isClean = (g) => !Object.keys(g.stats.hits).length && !g.stats.walks && !g.stats.empties;
@@ -1880,7 +1943,7 @@ details.part[open] summary::after { content: " ▴"; }
     const di = D.findDistrict(Math.min(km, 42.19));
     if (di !== g.district) { g.district = di; g.events.push({ kind: 'district', title: D.DISTRICTS[di].name, sub: '' }); }
     const unlockMsgs = [
-      ...(g.level === 1 ? [[0.35, 'shot', 'ШОТ В КАРМАНЕ', 'кнопка внизу: сразу каденс 200 и рывок']] : []),
+      ...(g.level === 1 ? [[0.6, 'shot', 'ШОТ В КАРМАНЕ', 'кнопка внизу: сразу каденс 200 и рывок']] : []),
       [D.UNLOCK.volunteer, 'u2', 'НОВОЕ НА ТРАССЕ', 'волонтёры — их не перепрыгнуть'],
       [5, 'u5', 'НОВОЕ НА ТРАССЕ', 'собаки носятся через всю дорогу'],
       [D.UNLOCK.scooter, 'u8', 'ОСТОРОЖНО', 'самокатчики петляют по всем полосам'],
@@ -1912,10 +1975,9 @@ details.part[open] summary::after { content: " ▴"; }
       g.rawResult = Math.max(0, g.finishT * TS + g.penalty - g.bonus);
       g.result = D.finalTime(g.rawResult);
       g.recordCapped = g.rawResult < D.RECORD_SEC;
-      // Место — по итоговому времени. Звёзды бегут без ошибок, поэтому обойти их в итоге можно только чистым забегом:
-      // было хоть одно замедление (столкновение, шаг, кончился запас) — все звёзды выше (решение заказчика, 09.12.2026)
+      // Место — только по итоговому времени, у всех одинаково (27.12.2026: раньше любая ошибка ставила всех звёзд выше)
       g.clean = D.isClean(g);
-      g.starsAhead = g.rivals.filter((rv) => rv.star && (!g.clean || rv.T * TS - D.starBonus(g) < g.result)).length;
+      g.starsAhead = g.rivals.filter((rv) => rv.star && rv.T * TS - D.STAR_BONUS < g.result).length;
       g.finalPos = 1 + g.starsAhead + g.rivals.filter((rv) => !rv.star && rv.T * TS < g.result).length;
       g.overtakes = g.total - g.finalPos;
       g.finished = true;
@@ -7067,25 +7129,43 @@ details.part[open] summary::after { content: " ▴"; }
   /* ---------- экраны ---------- */
   function show(id) { for (const s of ['start', 'pause', 'finish']) $(s).classList.toggle('show', s === id); }
 
-  // уровень сложности: занял первое место — открылся следующий (правила — D.LEVEL_MAX и HARD в sim.js)
-  const LVL = 'dusty_level';
-  let lvlNow = 0;
-  function level() {
-    if (!lvlNow) { try { lvlNow = parseInt(G.localStorage.getItem(LVL), 10) || 1; } catch (e) { lvlNow = 1; } lvlNow = D.clamp(lvlNow, 1, D.LEVEL_MAX); }
-    return lvlNow;
+  // Пять забегов (D.STAGES): тройка лидеров открывает следующий. Что открыто, что выбрано, лучшее место — в dusty_stage;
+  // очки недели — в dusty_week. Хранилища нет — до перезагрузки страницы помним и так
+  const mem = {};
+  const load = (k, d) => { if (mem[k]) return mem[k]; let v = null; try { v = JSON.parse(G.localStorage.getItem(k) || 'null'); } catch (e) { v = null; } return (mem[k] = v && typeof v === 'object' ? v : d); };
+  const save = (k) => { try { G.localStorage.setItem(k, JSON.stringify(mem[k])); } catch (e) { /* хранилище недоступно */ } };
+  const prog = () => { const p = load('dusty_stage', { open: 1, sel: 1, best: {} }); p.open = D.clamp(p.open | 0, 1, D.LEVEL_MAX); p.sel = D.clamp(p.sel | 0, 1, p.open); p.best = p.best || {}; return p; };
+  const week = () => { const key = D.weekKey(Date.now()); let w = load('dusty_week', { key, runs: [] }); if (w.key !== key || !Array.isArray(w.runs)) w = mem.dusty_week = { key, runs: [] }; return w; };
+  const pts = (n) => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'очко' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'очка' : 'очков');
+  function showStages() {
+    const p = prog(), st = D.STAGES[p.sel - 1], sum = D.weekSum(week().runs);
+    $('stageNum').textContent = 'Забег ' + p.sel + ' из ' + D.LEVEL_MAX; $('stageName').textContent = st.name;
+    $('stageList').innerHTML = D.STAGES.map((q, i) => { const n = i + 1, shut = n > p.open, b = p.best[n];
+      return '<li><button type="button" data-stage="' + n + '"' + (shut ? ' disabled' : '') + ' class="' + (n === p.sel ? 'on' : '') + '"><i>' + n + '</i><span><b>' + q.name + '</b><small>' +
+        (shut ? 'нужна тройка в забеге ' + (n - 1) : b ? 'лучшее место: ' + b : q.sub) + '</small></span><em>' + (shut ? '' : '×' + q.mult) + '</em></button></li>'; }).join('');
+    $('weekSum').textContent = sum ? 'Твои очки за неделю: ' + sum + '. В зачёт идут ' + D.WEEK_BEST + ' лучших забегов.' : 'За каждый забег дают очки. В зачёт недели идут ' + D.WEEK_BEST + ' лучших.';
   }
-  function showLevel() { const el = $('introLevel'); if (el) el.textContent = 'до Кремля, уровень ' + level() + ' из ' + D.LEVEL_MAX; }
-  function levelUp() {
-    if (trial || g.finalPos !== 1 || g.level < level()) return '';
-    if (g.level >= D.LEVEL_MAX) return 'Пройдены все ' + D.LEVEL_MAX + ' уровней. Сложнее в этой игре уже не бывает. ';
-    lvlNow = g.level + 1; showLevel();
-    try { G.localStorage.setItem(LVL, String(lvlNow)); } catch (e) { /* до перезагрузки уровень помним и так */ }
-    return 'Уровень ' + g.level + ' пройден! Следующий старт — уровень ' + lvlNow + ': препятствия плотнее, собаки и самокаты быстрее, звёзды прибавили. ';
+  $('stageList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-stage]'); if (!b || b.disabled) return;
+    prog().sel = +b.dataset.stage; save('dusty_stage'); showStages(); $('stageSheet').hidden = true;
+  });
+  // итог забега: место, очки, что открылось
+  function countRun() {
+    const p = prog(), n = g.level, pass = g.finalPos <= D.PASS, got = trial ? 0 : D.points(g), w = week();
+    const fresh = pass && !trial && n === p.open && n < D.LEVEL_MAX;
+    if (!trial) {
+      if (!p.best[n] || g.finalPos < p.best[n]) p.best[n] = g.finalPos;
+      if (fresh) p.open = n + 1;
+      if (pass && n < D.LEVEL_MAX) p.sel = n + 1; // дальше — следующий забег
+      w.runs.push(got); w.runs = w.runs.sort((a, b) => b - a).slice(0, D.WEEK_BEST); save('dusty_stage'); save('dusty_week');
+    }
+    showStages();
+    return { pass, fresh, got, sum: D.weekSum(w.runs), next: D.STAGES[n] || null };
   }
 
   function startRun() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: level() });
+    g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: prog().sel });
     dropRun();
     paused = false; finishDelay = 0; hudT = 0;
     clearBig();
@@ -7094,6 +7174,7 @@ details.part[open] summary::after { content: " ▴"; }
     document.body.classList.add('playing');
     buildTrackTicks();
     A.setPaused(false);
+    D.Msg.big(D.STAGES[g.level - 1].name.toUpperCase(), 'забег ' + g.level + ' из ' + D.LEVEL_MAX + ', ' + (g.level < D.LEVEL_MAX ? 'дальше пускает тройка' : 'выше только Кипчоге'));
     updateHUD(true);
     setTimeout(() => { if (state !== 'menu' && R.disposeHero) R.disposeHero(); }, 400); // заставка на время забега выгружена целиком, в меню соберётся заново
   }
@@ -7323,8 +7404,15 @@ details.part[open] summary::after { content: " ▴"; }
       (g.recordCapped ? ' Быстрее 2:00:00 финишировать нельзя — результат упёрся в рекорд-лимит. Идеальный забег!' : '');
     // вывод двумя строками: место и коротко почему (подробности — в примечании ниже)
     $('fPos').textContent = g.finalPos + ' место из ' + g.total;
-    const up = levelUp();
-    $('fWhy').textContent = up && g.level < D.LEVEL_MAX ? 'открыт уровень ' + (g.level + 1) : g.clean ? 'чистый забег, уровень ' + g.level : 'были замедления, уровень ' + g.level;
+    const run = countRun(), st = D.STAGES[g.level - 1];
+    $('fWhy').textContent = g.finalPos === 1 ? 'победа!' : run.pass ? 'есть тройка!' : g.finalPos <= 10 ? 'тройка рядом' : 'нужна тройка';
+    // что дальше: название следующего забега — крупно, шрифтом заголовков
+    $('fNext').className = 'fin-next' + (run.pass ? ' ok' : '');
+    $('fNextLbl').textContent = !run.next ? (run.pass ? 'Пройдены все пять забегов' : 'Забег 5 из 5') : run.pass ? (run.fresh ? 'Открыт забег ' : 'Дальше забег ') + (g.level + 1) + ' из ' + D.LEVEL_MAX : 'Чтобы открыть следующий, приди в тройке';
+    $('fNextName').textContent = run.next && run.pass ? run.next.name : st.name;
+    $('fNextSub').textContent = run.next && run.pass ? run.next.sub : 'забег ' + g.level + ' из ' + D.LEVEL_MAX + ', ' + st.sub;
+    $('fPts').textContent = trial ? 'Пробный забег: очки не идут' : '+' + pts(run.got) + '. За неделю: ' + run.sum;
+    $('btnAgainText').textContent = run.next && run.pass ? 'Следующий забег' : 'Бежать снова';
     // тройка лидеров и строка игрока со временем (время — только у игрока)
     const pd = D.podium(g), esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     const row = (e) => e.me ? '<li class="me"><i>' + e.pos + '</i><span>Ты</span><b>' + fmt(pd.me.time) + '</b></li>'
@@ -7341,16 +7429,12 @@ details.part[open] summary::after { content: " ▴"; }
     $('fHits').textContent = 'Столкновения: ' + (ht || 'ни одного') + (g.forgiven ? ', одно стёрто шотом' : '') + (g.stats.shield ? '; пейсер защитил ×' + g.stats.shield : '') + '.';
     // сколько шли пешком (секунда игры = минута марафона)
     if (g.stats.walks) $('fHits').textContent += ' Шагом: ' + g.stats.walks + ' раз, ' + Math.round(g.stats.walkSec) + ' мин марафона — вовремя бери гель и питьё.';
-    // звёзды — лидеры и входят в место; обойти их в итоге можно только чистым забегом
     const nSt = g.rivals.filter((rv) => rv.star).length, slips = [];
-    const nHit = Object.values(g.stats.hits).reduce((a, b) => a + b, 0);
-    if (nHit) slips.push('столкновения ×' + nHit);
-    if (g.stats.walks) slips.push('шаг ×' + g.stats.walks);
-    if (g.stats.empties) slips.push('кончался запас ×' + g.stats.empties);
-    const starNote = !nSt ? '' : g.clean
-      ? 'Ни одного замедления. Звёзд бега впереди тебя: ' + g.starsAhead + ' из ' + nSt + '. ' + (g.starsAhead ? 'Бежал чисто, но не добрал секунд: пей все шоты, хватай ништяки и «дай пять». ' : '')
-      : 'Замедления: ' + slips.join(', ') + '. Звёзды бега бегут без ошибок, поэтому все ' + nSt + ' выше — первое место только за чистый забег. ';
-    $('fNote').textContent = up + starNote +
+    if (g.stats.walks) slips.push('переходил на шаг');
+    if (g.stats.empties) slips.push('кончался запас');
+    const starNote = (g.clean ? 'Чистый забег: очков на четверть больше. ' : slips.length ? 'Время съело то, что ты ' + slips.join(' и ') + '. ' : '') +
+      (nSt && g.starsAhead ? 'Звёзд бега впереди: ' + g.starsAhead + ' из ' + nSt + '. Пей все шоты и хватай ништяки. ' : '');
+    $('fNote').textContent = starNote +
       (roster.mode === 'demo' ? 'Соперники — демонстрационный список вымышленных бегунов.' : roster.mode === 'club' ? 'Соперники — участники клуба «Пыльные Гантели».' : 'Соперники загружены из файла «' + roster.file + '».') +
       ' Трасса — художественная адаптация, не GPS-копия.';
     show('finish');
@@ -7501,7 +7585,7 @@ details.part[open] summary::after { content: " ▴"; }
      если забег оборвался без финиша, паузы и кнопки «Меню», при следующем запуске показываем на заставке, что было в последнюю
      секунду. `?gfx=2d` в адресе — запуск без 3D (проверить, не в графике ли дело); звук отключается кнопкой. */
   const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
-  const VER = '27.12-л'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
+  const VER = '27.12-м'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
   const BB = 'dusty_blackbox', bbLog = [];
   let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
   // последнее касание: где началось (в долях экрана), куда и на сколько сдвинулось — жест от края экрана iPhone может увести страницу
@@ -7575,7 +7659,7 @@ details.part[open] summary::after { content: " ▴"; }
     if (soundPref() && A.supported()) A.setEnabled(true); // зазвучит с первого касания (или сразу, если приложение разрешает)
     soundUI();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => R.refreshShirt()).catch(() => {});
-    showLevel();
+    showStages();
     resumeRun();
     last = performance.now();
     requestAnimationFrame(frame);
