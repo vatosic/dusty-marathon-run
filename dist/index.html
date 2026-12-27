@@ -1161,6 +1161,13 @@ details.part[open] summary::after { content: " ▴"; }
         return o;
       };
       const pickLane = () => { const ls = [0, 1, 2].filter((l) => l !== held); return ls[Math.floor(r() * ls.length)]; };
+      // две преграды рядом — всегда разные: двое одинаковых волонтёров плечом к плечу смотрятся плохо (заказчик, 27.12.2026).
+      // Волонтёр (с вероятностью pv) + барьер или лужа; без волонтёра — барьер + лужа
+      const pair = (lanes, pv) => {
+        const soft = r() < 0.65 ? 'fanbarrier' : 'puddle', two = r() < pv ? ['volunteer', soft] : ['fanbarrier', 'puddle'];
+        if (r() < 0.5) two.reverse();
+        lanes.forEach((l, i) => add(two[i], l));
+      };
       const djCalm = k >= 23.2 && k <= 24.9;
       const overdue = want.length && k - want[0].km > 0.8; // ништяк опаздывает — ряд без препятствий
       const t = snake.length ? 'snake' : overdue ? 'empty' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.7]]) : weighted(r, [
@@ -1199,13 +1206,14 @@ details.part[open] summary::after { content: " ▴"; }
       } else if (t === 'snake') {
         // «змейка»: три ряда подряд, свободная полоса каждый раз другая — перестроился, перестроился, перестроился
         if (!snake.length) { let p = Math.floor(r() * 3); for (let i = 0; i < 3; i++) { snake.push(p); p = r() < 0.35 + 0.4 * d && p !== 1 ? 2 - p : p === 1 ? (r() < 0.5 ? 0 : 2) : 1; } }
-        const free = snake.shift(), soft = r() < 0.45 ? Math.floor(r() * 2) : -1;
-        [0, 1, 2].filter((i) => i !== free).forEach((l, i) => add(i === soft ? 'fanbarrier' : 'volunteer', l));
+        const free = snake.shift();
+        pair([0, 1, 2].filter((i) => i !== free), 1);
       } else if (t === 'double') {
         const free = held >= 0 ? held : Math.floor(r() * 3);
-        for (let i = 0; i < 3; i++) if (i !== free) add(weighted(r, [['volunteer', 1.2], ['fanbarrier', 1], ['puddle', 0.6]]), i);
+        pair([0, 1, 2].filter((i) => i !== free), 0.75);
       } else if (t === 'triple') {
-        for (let i = 0; i < 3; i++) add(r() < 0.5 ? 'fanbarrier' : 'puddle', i);
+        const odd = Math.floor(r() * 3), a = r() < 0.5; // не три одинаковых в ряд
+        for (let i = 0; i < 3; i++) add((i === odd) === a ? 'fanbarrier' : 'puddle', i);
       } else if (t === 'combo') {
         // свободна одна полоса; в соседней — прыгаемое (лужа или фан-барьер), в третьей — непрыгаемое
         const free = held >= 0 ? held : Math.floor(r() * 3), others = [0, 1, 2].filter((i) => i !== free);
@@ -7321,7 +7329,7 @@ details.part[open] summary::after { content: " ▴"; }
      если забег оборвался без финиша, паузы и кнопки «Меню», при следующем запуске показываем на заставке, что было в последнюю
      секунду. `?gfx=2d` в адресе — запуск без 3D (проверить, не в графике ли дело); звук отключается кнопкой. */
   const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
-  const VER = '27.12-е'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
+  const VER = '27.12-ж'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
   const BB = 'dusty_blackbox', bbLog = [];
   let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
   // последнее касание: где началось (в долях экрана), куда и на сколько сдвинулось — жест от края экрана iPhone может увести страницу

@@ -323,6 +323,7 @@ const cadOf = (g) => D.speedFactors(g).cad;
       ok(D.supplySlack(p.objs) >= 1.5, `уровень ${l}: запасов хватает на чистый забег`);
       ok(p.rows.every((w, i) => !i || (w.z - p.rows[i - 1].z) / D.V200(p.rows[i - 1].z) >= D.ROW_T.min - 1e-6), `уровень ${l}: между рядами успеваешь приземлиться`);
       ok(p.rows.every((w) => new Set(w.objs.filter((o) => o.kind === 'obs' && !D.OBST[o.type].jump).map(D.hardLane)).size <= 2), `уровень ${l}: в каждом ряду есть проход`);
+      ok(p.rows.every((w) => w.objs.filter((o) => o.type === 'volunteer').length <= 1), `уровень ${l}: два волонтёра рядом не стоят`);
       for (const w of p.rows) { const rd = w.objs.find((o) => o.type === 'rider'); if (rd) ok(!p.rows.some((q) => q.z > w.z && q.z < w.z + 38 && q.objs.some((o) => o.lane === w.held && o.kind === 'obs' && ['volunteer', 'fanbarrier'].includes(o.type))), 'встречный не едет сквозь людей и барьеры'); }
     }
     const a = D.newGame(D.clubParticipants(), 5, { level: 7 }); D.update(a, 0.5);
