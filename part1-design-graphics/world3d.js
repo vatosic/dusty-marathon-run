@@ -24,12 +24,13 @@
     const sc = g.scenery, L = D.WORLD_LEN;
     const z0 = -80, z1 = L + 320, len = z1 - z0;
     const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    const longBox = D.Fx3D.longBox(len), SEG = Math.ceil(len / 9); // длинное — нарезано, чтобы гнулось вместе с миром (fx3d.js)
     const T = D.Tex;
     const state = { root, landmarks: [], boats: [], dynamic: [], kremlinFrom: D.kmToZ(39.3) };
 
     /* ---- земля по районам ---- */
     {
-      const segs = Math.ceil(len / 20);
+      const segs = SEG;
       const geo = new THREE.PlaneGeometry(300, len, 1, segs).rotateX(-PI / 2).translate(-150 - 7.5, 0, -(z0 + len / 2));
       const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3), c = new THREE.Color();
       for (let i = 0; i < pos.count; i++) {
@@ -43,20 +44,20 @@
       m.receiveShadow = true; root.add(m);
     }
     const strip = (x0, x1, y, mat, rep) => {
-      const geo = new THREE.PlaneGeometry(x1 - x0, len).rotateX(-PI / 2).translate((x0 + x1) / 2, y, -(z0 + len / 2));
+      const geo = new THREE.PlaneGeometry(x1 - x0, len, 1, SEG).rotateX(-PI / 2).translate((x0 + x1) / 2, y, -(z0 + len / 2));
       if (rep) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rep[0], uv.getY(i) * rep[1]); }
       const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; root.add(m); return m;
     };
     // слева от трёх полос игрока — дорожка соперников (игрок тоже может по ней бежать), тротуар уже
     const RL = !!g.rivalLane, roadL = RL ? D.RIVAL_LANE.left : -2.45;
-    strip(-7.5, roadL - 0.3, 0.06, lambert('#ffffff', { map: T.tiles('#c3bbae', 'rgba(90,80,70,0.35)') }), [(roadL - 0.3 + 7.5) / 1.6, len / 1.6]);
-    strip(2.75, 6.2, 0.06, lambert('#ffffff', { map: T.tiles('#b2a69c', 'rgba(70,60,55,0.35)') }), [2, len / 1.6]);
+    strip(-7.5, roadL - 0.3, 0.06, lambert('#ffffff', { map: T.tiles('#e2c9ae', 'rgba(120,80,90,0.30)') }), [(roadL - 0.3 + 7.5) / 1.6, len / 1.6]);
+    strip(2.75, 6.2, 0.06, lambert('#ffffff', { map: T.tiles('#dcbfae', 'rgba(110,70,90,0.30)') }), [2, len / 1.6]);
     // дорога: асфальт до Лужников и после, между ними — беговое покрытие (куски встык, без наложения)
     {
       const ta = D.kmToZ(D.TRACK_KM[0]), tb = D.kmToZ(D.TRACK_KM[1]);
       // кусок покрытия: x0…x1 по ширине, u0…u1 — какой участок текстуры (у дорожки соперников — без разметки полос)
       const road = (za, zb, mat, repY, x0, x1, u0, u1) => {
-        const geo = new THREE.PlaneGeometry(x1 - x0, zb - za).rotateX(-PI / 2).translate((x0 + x1) / 2, 0, -(za + zb) / 2);
+        const geo = new THREE.PlaneGeometry(x1 - x0, zb - za, 1, Math.ceil((zb - za) / 9)).rotateX(-PI / 2).translate((x0 + x1) / 2, 0, -(za + zb) / 2);
         const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), uv.getY(i) * repY);
         const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; root.add(m);
       };
@@ -70,20 +71,22 @@
       const lineM = new THREE.MeshBasicMaterial({ color: '#ffffff' });
       for (const zz of [ta, tb]) root.add(boxAt(unitBox, lineM, roadL, 2.45, 0, 0.015, zz - 0.17, zz + 0.17));
     }
-    const curbMat = lambert('#dcd5c8');
-    for (const [a, b] of [[roadL - 0.3, roadL], [2.45, 2.75]]) { const m = boxAt(unitBox, curbMat, a, b, 0, 0.12, z0, z1); m.receiveShadow = true; root.add(m); }
+    // бордюр как на гоночной трассе: розово-белый, по 2 метра
+    const curbT = T.curb().clone(); curbT.needsUpdate = true; curbT.repeat.set(1, len / 4);
+    const curbMat = lambert('#ffffff', { map: curbT }), curbSide = lambert('#d9c9d6');
+    for (const [a, b] of [[roadL - 0.3, roadL], [2.45, 2.75]]) { const m = boxAt(longBox, [curbSide, curbSide, curbMat, curbSide, curbSide, curbSide], a, b, 0, 0.14, z0, z1); m.receiveShadow = true; root.add(m); }
     if (RL) {
       // разделитель: прерывистая белая линия — через неё можно перебегать (штрих 3 м, просвет 3 м)
       const n = Math.floor((z1 - z0) / 6), mt = new THREE.Matrix4();
-      const dash = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.014, 3), new THREE.MeshBasicMaterial({ color: '#ffffff' }), n);
+      const dash = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.014, 3), new THREE.MeshBasicMaterial({ color: '#ffffff' }), n);
       for (let i = 0; i < n; i++) { mt.makeTranslation(-2.45, 0.007, Z(z0 + i * 6 + 1.5)); dash.setMatrixAt(i, mt); }
       dash.frustumCulled = false; root.add(dash);
     }
     // гранитный парапет
     {
       const gt = T.granite().clone(); gt.needsUpdate = true; gt.repeat.set(len / 4, 1);
-      const m = boxAt(unitBox, lambert('#ffffff', { map: gt }), 6.2, 6.9, 0, 1.0, z0, z1); m.castShadow = true; m.receiveShadow = true; root.add(m);
-      const top = boxAt(unitBox, lambert('#c6bbb1'), 6.15, 6.95, 1.0, 1.08, z0, z1); root.add(top);
+      const m = boxAt(longBox, lambert('#ffffff', { map: gt }), 6.2, 6.9, 0, 1.0, z0, z1); m.castShadow = true; m.receiveShadow = true; root.add(m);
+      const top = boxAt(longBox, lambert('#f0dfcf'), 6.15, 6.95, 1.0, 1.08, z0, z1); root.add(top);
       const posts = new THREE.InstancedMesh(unitBox, lambert('#9b8f86'), sc.posts.length);
       const mt = new THREE.Matrix4();
       sc.posts.forEach((p, i) => { mt.compose(new THREE.Vector3(6.55, 0, Z(p.z)), new THREE.Quaternion(), new THREE.Vector3(0.42, 1.32, 0.42)); posts.setMatrixAt(i, mt); });
@@ -92,11 +95,11 @@
     // река
     {
       const wt = T.water().clone(); wt.needsUpdate = true; wt.repeat.set(10, len / 26);
-      const geo = new THREE.PlaneGeometry(260, len).rotateX(-PI / 2).translate(6.9 + 130, -2.3, -(z0 + len / 2));
-      const mat = new THREE.MeshPhongMaterial({ color: '#4a8fb0', map: wt, shininess: 80, specular: '#b8e2f5' });
+      const geo = new THREE.PlaneGeometry(260, len, 1, SEG).rotateX(-PI / 2).translate(6.9 + 130, -2.3, -(z0 + len / 2));
+      const mat = new THREE.MeshPhongMaterial({ color: '#5cc3e0', map: wt, shininess: 90, specular: '#e0f6ff' });
       root.add(new THREE.Mesh(geo, mat));
       state.water = wt;
-      const wall = boxAt(unitBox, lambert('#8d8079'), 6.9, 7.1, -2.3, 1.0, z0, z1); root.add(wall);
+      const wall = boxAt(longBox, lambert('#a08a86'), 6.9, 7.1, -2.3, 1.0, z0, z1); root.add(wall);
     }
 
     /* ---- здания: стили по районам, две линии застройки; том берег ---- */
@@ -116,9 +119,9 @@
       }
       far.build(root, true);
       // Воробьёвы горы напротив Лужников
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, PI * 2, 0, PI / 2), lambert('#6e9a63'));
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, PI * 2, 0, PI / 2), lambert('#6fae58'));
       hill.scale.set(60, 26, 380); hill.position.set(110, -2.3, Z(D.kmToZ(25.2))); root.add(hill);
-      const bank = boxAt(unitBox, lambert('#8a9a7a'), 74, 300, -2.3, -1.4, z0, z1); root.add(bank);
+      const bank = boxAt(longBox, lambert('#86b06a'), 74, 300, -2.3, -1.4, z0, z1); root.add(bank);
     }
     // Кремлёвская стена
     {
@@ -155,25 +158,24 @@
     {
       const n = sc.trees.length;
       const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.18, 1, 6).translate(0, 0.5, 0), lambert('#5a4030'), n);
-      const crownGeo = new THREE.IcosahedronGeometry(1, 1);
-      const crownMat = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true });
-      const crownA = new THREE.InstancedMesh(crownGeo, crownMat, n), crownB = new THREE.InstancedMesh(crownGeo, crownMat, n);
+      const crownMat = new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true });
+      const rounds = sc.trees.filter((t) => t.kind !== 'poplar'), tall = sc.trees.filter((t) => t.kind === 'poplar');
+      const crownA = new THREE.InstancedMesh(D.Fx3D.crown(5, false), crownMat, Math.max(1, rounds.length)), crownB = new THREE.InstancedMesh(D.Fx3D.crown(8, true), crownMat, Math.max(1, tall.length));
+      crownA.count = rounds.length; crownB.count = tall.length;
       const mt = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), v = new THREE.Vector3(), s = new THREE.Vector3();
       sc.trees.forEach((t, i) => {
         const h = t.h;
         mt.compose(v.set(t.x, 0, Z(t.z)), q, s.set(1, h * 0.5, 1)); trunk.setMatrixAt(i, mt);
-        const pop = t.kind === 'poplar';
-        mt.compose(v.set(t.x, h * (pop ? 0.62 : 0.68), Z(t.z)), q, pop ? s.set(0.95, h * 0.42, 0.95) : s.set(1.9, h * 0.3, 1.9)); crownA.setMatrixAt(i, mt);
-        mt.compose(v.set(t.x + 0.5, h * (pop ? 0.8 : 0.8), Z(t.z) - 0.4), q, pop ? s.set(0.6, h * 0.25, 0.6) : s.set(1.2, h * 0.2, 1.2)); crownB.setMatrixAt(i, mt);
-        crownA.setColorAt(i, c.set(t.tone < 0.5 ? '#4b8a3d' : '#3f7a3a'));
-        crownB.setColorAt(i, c.set(t.tone < 0.5 ? '#68a84f' : '#5c9c54'));
       });
+      const GREEN = ['#58b83e', '#74cc3f', '#3fa650', '#93d343'], up = new THREE.Vector3(0, 1, 0), tq = new THREE.Quaternion();
+      rounds.forEach((t, i) => { tq.setFromAxisAngle(up, t.tone * 6.28); const k = 1.55 + t.tone * 0.35; mt.compose(v.set(t.x - 0.25, t.h * 0.72, Z(t.z)), tq, s.set(k, t.h * 0.3, k)); crownA.setMatrixAt(i, mt); crownA.setColorAt(i, c.set(GREEN[Math.floor(t.tone * 3.99)])); });
+      tall.forEach((t, i) => { tq.setFromAxisAngle(up, t.tone * 6.28); mt.compose(v.set(t.x, t.h * 0.66, Z(t.z)), tq, s.set(1.15, t.h * 0.36, 1.15)); crownB.setMatrixAt(i, mt); crownB.setColorAt(i, c.set(GREEN[Math.floor(t.tone * 3.99)])); });
       for (const im of [trunk, crownA, crownB]) { im.frustumCulled = false; root.add(im); }
       trunk.castShadow = crownA.castShadow = true;
       const ln = sc.lamps.length;
       const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.09, 1, 6).translate(0, 0.5, 0), lambert('#2d2f38'), ln);
       const arm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.07, 0.07).translate(-0.45, 0, 0), lambert('#2d2f38'), ln);
-      const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 8, 6).scale(1.3, 0.6, 1), new THREE.MeshBasicMaterial({ color: '#fff4cf' }), ln);
+      const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 12, 8).scale(1.3, 0.6, 1), new THREE.MeshBasicMaterial({ color: '#fff4cf' }), ln);
       const qq = new THREE.Quaternion();
       sc.lamps.forEach((l, i) => {
         mt.compose(v.set(l.x, 0, Z(l.z)), q, s.set(1, 4.8, 1)); pole.setMatrixAt(i, mt);
@@ -428,7 +430,7 @@
     /* ---- небо, солнце, облака, дальние силуэты ---- */
     {
       const skyMat = new THREE.ShaderMaterial({
-        uniforms: { top: { value: new THREE.Color('#3d8fe0') }, mid: { value: new THREE.Color('#9fd0f2') }, hor: { value: new THREE.Color('#dcecf4') } },
+        uniforms: { top: { value: new THREE.Color('#1f7df0') }, mid: { value: new THREE.Color('#6cc3ff') }, hor: { value: new THREE.Color('#d6f0ff') } },
         vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
         fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 hor; varying vec3 vP; void main(){ float h = clamp(vP.y,0.0,1.0); vec3 c = mix(hor, mid, smoothstep(0.0,0.18,h)); c = mix(c, top, smoothstep(0.18,0.7,h)); if (vP.y < 0.0) c = hor; gl_FragColor = vec4(c,1.0); }',
         side: THREE.BackSide, depthWrite: false, fog: false
@@ -452,6 +454,7 @@
     return state;
   };
 
+  const SKY = { a: new THREE.Color('#5b4be8'), b: new THREE.Color('#ff93c0'), c: new THREE.Color('#ffd0b4') }; // золотой час к финишу
   /* ---- обновление статического мира за кадр ---- */
   W3.update = function (st, g, cam, t, km) {
     if (st.water) { st.water.offset.y = -t * 0.06; st.water.offset.x = Math.sin(t * 0.3) * 0.02; }
@@ -471,9 +474,9 @@
     // небо: летний день → золотой час к финишу
     const late = D.clamp((km - 26) / 16, 0, 1);
     const u = st.sky.material.uniforms;
-    u.top.value.set('#3d8fe0').lerp(new THREE.Color('#4f7fcf'), late);
-    u.mid.value.set('#9fd0f2').lerp(new THREE.Color('#f2c9a0'), late);
-    u.hor.value.set('#dcecf4').lerp(new THREE.Color('#ffe1b8'), late);
+    u.top.value.set('#1f7df0').lerp(SKY.a, late);
+    u.mid.value.set('#6cc3ff').lerp(SKY.b, late);
+    u.hor.value.set('#d6f0ff').lerp(SKY.c, late);
     st.sky.position.copy(cam.position);
     // видимый диск солнца впереди справа; свет падает сзади-справа, чтобы спины бегунов были освещены
     const sd = new THREE.Vector3(0.45, D.lerp(0.42, 0.2, late), -1).normalize();
@@ -487,7 +490,7 @@
     const place = (sp, op, x, h) => {
       sp.material.opacity = op; sp.visible = op > 0.01;
       if (!sp.visible) return;
-      sp.position.set(cam.position.x + x, -6, cam.position.z - 440); sp.scale.set(h * 2, h, 1);
+      sp.position.set(cam.position.x + x + D.Fx3D.side * 14, -34, cam.position.z - 440); sp.scale.set(h * 2, h, 1);
     };
     place(bd.city, D.clamp(1 - km / 10, 0, 1) * 0.95, -120, 150 * (1.1 - km / 25));
     place(bd.mgu, D.clamp(1 - Math.abs(km - 25) / 5, 0, 1), 170, 90);

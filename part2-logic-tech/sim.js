@@ -447,6 +447,38 @@
     };
   };
 
+  /* ---------------- Сохранение забега ----------------
+     iPhone иногда перезагружает страницу посреди забега (см. «Вылеты на iPhone» в CLAUDE.md). Раз в секунду main.js пишет
+     снимок, после перезагрузки забег собирается заново из того же сида и продолжается с того же места. В снимке только то,
+     что не восстановить из сида: состояние героя, счётчики и какие ништяки и препятствия уже пройдены. */
+  const SAVE_NUM = ['t', 'pz', 'px', 'lane', 'speed', 'cad', 'cadEff', 'gel', 'drink', 'food', 'hr', 'walkT', 'walkGraceT', 'walkFrac', 'bonus', 'penalty',
+    'boostT', 'pacerT', 'objIdx', 'shoutIdx', 'district', 'phase', 'position', 'overtakes'];
+  D.saveGame = function (g) {
+    if (!g || g.finished) return null;
+    const s = { v: 1, seed: g.seed, rivalLane: g.rivalLane, objs: g.plan.objs.length, riv: g.rivals.length };
+    for (const k of SAVE_NUM) s[k] = Math.round(g[k] * 1e4) / 1e4;
+    s.walking = g.walking; s.knock = g.knock; s.boostKind = g.boostKind; s.unlocked = Object.keys(g.unlocked); s.splits = g.splits; s.stats = g.stats;
+    s.taken = []; s.hit = [];
+    g.plan.objs.forEach((o, i) => { if (o.taken) s.taken.push(i); if (o.hit) s.hit.push(i); });
+    return s;
+  };
+  // null — снимок не подходит (другая версия трассы или другой список соперников): тогда просто меню
+  D.loadGame = function (participants, s) {
+    if (!s || s.v !== 1 || !(s.pz >= 0 && s.pz < L)) return null;
+    for (const k of SAVE_NUM) if (typeof s[k] !== 'number' || !isFinite(s[k])) return null;
+    const g = D.newGame(participants, s.seed, { rivalLane: s.rivalLane });
+    if (g.plan.objs.length !== s.objs || g.rivals.length !== s.riv) return null;
+    for (const k of SAVE_NUM) g[k] = s[k];
+    g.walking = !!s.walking; g.knock = !!s.knock; g.boostKind = s.boostKind || '';
+    (s.unlocked || []).forEach((k) => { g.unlocked[k] = true; });
+    g.splits = s.splits || []; g.stats = Object.assign(g.stats, s.stats);
+    (s.taken || []).forEach((i) => { g.plan.objs[i].taken = true; }); (s.hit || []).forEach((i) => { g.plan.objs[i].hit = true; });
+    for (const k of ['gel', 'drink', 'food']) g.warn[k] = g[k] <= D.SUPPLY_WARN;
+    for (const rv of g.rivals) { rv.z = D.rivalZ(rv, g.t); rv.ahead = rv.z > g.pz; if (g.t > 4) rv.x = rv.laneX; rv.passed = !!rv.star && !rv.ahead && rv.z < L; }
+    g.invulnT = 1.5; // секунда-полторы, чтобы сориентироваться
+    return g;
+  };
+
   D.raceTime = (g) => Math.max(0, g.t * TS + g.penalty - g.bonus);
   D.fmtTime = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
   D.finalTime = (raw) => Math.max(D.RECORD_SEC, raw);

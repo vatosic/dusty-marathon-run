@@ -106,6 +106,7 @@
   function startRun() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane });
+    dropRun();
     paused = false; finishDelay = 0; hudT = 0;
     $('toasts').textContent = ''; clearBig();
     state = 'countdown'; countT = 0; countShown = -1; lastStep = 0;
@@ -115,16 +116,61 @@
     A.setPaused(false);
     updateHUD(true);
   }
+  /* Сохранённый забег: если страницу перезагрузила система, а не игрок, — сразу продолжаем с того же места.
+     Пишем в localStorage; если приложение его не даёт — в history.state (переживает перезагрузку страницы). */
+  const RUN = 'dusty_run';
+  let resumes = 0, runT = 0, userPause = false; // userPause — паузу нажал игрок, а не система
+  function saveRun(force) {
+    const now = performance.now();
+    if (!force && now - runT < 1000) return;
+    runT = now;
+    const s = state === 'run' || state === 'countdown' ? D.saveGame(g) : null;
+    if (!s) return;
+    s.ms = Date.now(); s.mode = roster.mode; s.resumes = resumes; s.byUser = userPause;
+    let ok = false;
+    try { G.localStorage.setItem(RUN, JSON.stringify(s)); ok = true; } catch (e) { /* хранилище недоступно */ }
+    if (!ok) try { G.history.replaceState({ dustyRun: s }, ''); } catch (e) { /* и так нельзя — играем без сохранения */ }
+  }
+  function dropRun() {
+    resumes = 0; userPause = false;
+    try { G.localStorage.removeItem(RUN); } catch (e) { /* нет хранилища */ }
+    try { if (G.history.state && G.history.state.dustyRun) G.history.replaceState(null, ''); } catch (e) { /* нет истории */ }
+  }
+  function readRun() {
+    let s = null;
+    try { s = JSON.parse(G.localStorage.getItem(RUN) || 'null'); } catch (e) { /* нет хранилища */ }
+    try { if (!s && G.history.state) s = G.history.state.dustyRun || null; } catch (e) { /* нет истории */ }
+    return s;
+  }
+  // true — забег продолжен. Оборвался только что — отсчёт и вперёд; давно или стоял на паузе — экран паузы, решает игрок
+  function resumeRun() {
+    const s = readRun();
+    if (!s) return false;
+    const age = Date.now() - s.ms;
+    let ng = null;
+    if (s.mode === roster.mode && age >= 0 && age < 12 * 3600e3) try { ng = D.loadGame(roster.participants, s); } catch (e) { ng = null; }
+    if (!ng) { dropRun(); return false; }
+    g = ng; resumes = (s.resumes | 0) + 1;
+    // каждый обрыв — на ступень легче графика: если телефону не хватает памяти, повтор вероятно пройдёт
+    if (R.startLighter) R.startLighter(resumes);
+    paused = false; finishDelay = 0; hudT = 0; clearBig();
+    state = 'countdown'; countT = 0; countShown = -1; lastStep = Math.floor(g.phase / Math.PI);
+    show(null); document.body.classList.add('playing'); buildTrackTicks(); updateHUD(true);
+    toast('ПРОДОЛЖАЕМ', 'с ' + D.zToKm(g.pz).toFixed(1).replace('.', ',') + ' км — ничего не потеряно', 'good');
+    userPause = !!s.byUser;
+    if (age > 60e3 || s.byUser || resumes > 3 || document.hidden) setPause(true);
+    return true;
+  }
   function setPause(p) {
     if (state !== 'run' && state !== 'countdown') return;
-    paused = p;
-    bbSave();
+    paused = p; if (!p) userPause = false;
+    bbSave(); saveRun(true);
     A.setPaused(p);
     show(p ? 'pause' : null);
     if (!p) last = performance.now();
   }
   function toMenu() {
-    bbSave('menu');
+    bbSave('menu'); dropRun();
     state = 'menu'; paused = false; g = null; clearBig();
     document.body.classList.remove('playing');
     $('countdown').classList.remove('show');
@@ -137,7 +183,7 @@
   $('btnResume').addEventListener('click', () => setPause(false));
   $('btnMenu').addEventListener('click', toMenu);
   $('btnMenu2').addEventListener('click', toMenu);
-  $('btnPause').addEventListener('click', () => setPause(!paused));
+  $('btnPause').addEventListener('click', () => { userPause = !paused; setPause(!paused); });
 
   /* ---------- HUD ---------- */
   const fmt = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
@@ -289,7 +335,7 @@
   }
 
   function showFinish() {
-    bbSave('finish');
+    bbSave('finish'); dropRun();
     state = 'done';
     A.updateMusic(0); A.updateCrowd(0); A.updatePack(0); A.roar(0);
     $('fTime').textContent = fmt(g.result);
@@ -368,6 +414,10 @@
   // Во время забега касание поля отменяем сразу (preventDefault на touchstart): иначе свайп, начатый у края экрана, Safari
   // на iPhone принимает за свой жест «назад/вперёд» и уводит страницу — игра «сама» оказывается в меню (заказчик, 15.12.2026:
   // обрывается только когда играешь, без касаний — нет). Кнопки каденса и паузы — отдельные элементы, их это не касается.
+  // То же — для касаний мимо поля (плашки, область вокруг кнопок каденса). Паузе и звуку нужен обычный click — их не трогаем.
+  document.addEventListener('touchstart', (e) => {
+    if ((state === 'run' || state === 'countdown') && !paused && e.cancelable && !(e.target.closest && e.target.closest('.icon-btns'))) e.preventDefault();
+  }, { passive: false });
   cvs.addEventListener('touchstart', (e) => {
     const t = e.changedTouches[0]; ts = { x: t.clientX, y: t.clientY, t: performance.now() };
     if ((state === 'run' || state === 'countdown') && !paused && e.cancelable) e.preventDefault();
@@ -391,7 +441,7 @@
     if (document.hidden) { if ((state === 'run' || state === 'countdown') && !paused) setPause(true); else if (!paused) A.setPaused(true); } // свернули — тишина
     else if (!paused) A.setPaused(false);
   });
-  G.addEventListener('pagehide', () => { if ((state === 'run' || state === 'countdown') && !paused) setPause(true); });
+  G.addEventListener('pagehide', () => { if (state === 'run') saveRun(true); if ((state === 'run' || state === 'countdown') && !paused) setPause(true); });
   G.addEventListener('resize', () => R && R.resize());
   if (reduceMQ && reduceMQ.addEventListener) reduceMQ.addEventListener('change', () => R && R.setReduced(reduceMQ.matches));
 
@@ -421,7 +471,7 @@
         } else if (state === 'run') {
           D.update(g, dt);
           handleEvents();
-          bbTick();
+          bbTick(); saveRun();
           // техно DJ KIM: в Лужниках — на всю зону поддержки, на точках Дасти — слышно издалека, на малых — тише
           let lvl = 0;
           for (const k of D.RAVE_KM) {
@@ -508,7 +558,13 @@
       (r.heap >= 0 ? ', память ' + r.heap + ' МБ' : '') + (r.hidden ? ', сворачивали ' + r.hidden + ' раз' : '') + (r.paused ? ', стояла пауза' : '') +
       (r.touch ? '. Последнее касание за ' + ((r.ms - r.touch.at) / 1000).toFixed(1) + ' с до записи: начало ' + Math.round(r.touch.x * 100) + '%×' + Math.round(r.touch.y * 100) +
         '%, сдвиг ' + Math.round(r.touch.dx * 100) + '%×' + Math.round(r.touch.dy * 100) + '%, ' + (r.touch.up ? (r.touch.end === 'touchcancel' ? 'система отобрала жест' : 'палец отпущен') : 'палец ещё на экране') : '. Касаний не было') +
-      (r.log && r.log.length ? '. События: ' + r.log.join('; ') : '. Ошибок не записано') + '. Пришлите этот текст разработчику.';
+      (r.log && r.log.length ? '. События: ' + r.log.join('; ') : '. Ошибок не записано') + '.';
+  }
+  // последние пять обрывов — в «Как играть» → «Журнал сбоев»; на заставке игроку техническое не показываем
+  function keepLog(txt) {
+    let a = [];
+    try { a = JSON.parse(G.localStorage.getItem('dusty_crashes') || '[]'); if (txt) { a.unshift(txt); a = a.slice(0, 5); G.localStorage.setItem('dusty_crashes', JSON.stringify(a)); } } catch (e) { if (txt) a = [txt]; }
+    $('crashLog').hidden = !a.length; $('crashText').textContent = a.join('\n\n');
   }
   G.addEventListener('error', (e) => bbNote('ошибка: ' + (e.message || (e.target && e.target.tagName) || '?')));
   G.addEventListener('unhandledrejection', (e) => bbNote('отказ: ' + (e.reason && e.reason.message || e.reason)));
@@ -533,12 +589,12 @@
       catch (e) { fatal('Браузер не дал доступ ни к WebGL, ни к Canvas 2D. Обнови браузер или открой игру в Safari или Chrome.'); return; }
       $('gfxNote').textContent = 'Упрощённая графика: ' + (note || '3D (WebGL) недоступен в этом браузере.');
     }
-    const crash = bbReport();
-    if (crash) $('gfxNote').textContent = ($('gfxNote').textContent ? $('gfxNote').textContent + ' ' : '') + crash;
+    keepLog(bbReport());
     loadRoster(); renderRoster();
     if (soundPref() && A.supported()) A.setEnabled(true); // зазвучит с первого касания (или сразу, если приложение разрешает)
     soundUI();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => R.refreshShirt()).catch(() => {});
+    resumeRun();
     last = performance.now();
     requestAnimationFrame(frame);
   }

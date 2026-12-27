@@ -158,6 +158,7 @@
     for (const n of JOINTS) J[n] = new THREE.Object3D();
     J.pelvis.position.y = 0.95;
     const B = (n) => bones[BONE[n]];
+    B('head').scale.setScalar(1.16); B('handL').scale.setScalar(1.18); B('handR').scale.setScalar(1.18); B('footL').scale.set(1.22, 1.12, 1.16); B('footR').scale.set(1.22, 1.12, 1.16);
     J.apply = function () {
       B('pelvis').rotation.copy(J.pelvis.rotation); B('pelvis').position.y = restY + (J.pelvis.position.y - 0.95);
       const t = J.torso.rotation;
@@ -189,7 +190,7 @@
       vec4 cp = dKC(10); c = mix(c, cp.rgb, dAA(vKit2.w) * cp.a);
       return c;
     }`;
-  const RIM_GLSL = '  { float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0); gl_FragColor.rgb += vec3(1.0, 0.93, 0.88) * fr * 0.22; }';
+  const RIM_GLSL = '  { float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0); gl_FragColor.rgb += vec3(1.0, 0.93, 0.88) * fr * 0.34; }';
   const SKIN_VERT = `
     uniform highp sampler2D dPose; attribute vec4 dBone; attribute vec4 dWgt;
     mat4 dBoneM(float b) { int x = int(b + 0.5) * 4; return mat4(texelFetch(dPose, ivec2(x, gl_InstanceID), 0), texelFetch(dPose, ivec2(x + 1, gl_InstanceID), 0), texelFetch(dPose, ivec2(x + 2, gl_InstanceID), 0), texelFetch(dPose, ivec2(x + 3, gl_InstanceID), 0)); }
@@ -336,15 +337,19 @@
     J.pelvis.position.y = snap.y + (J.pelvis.position.y - snap.y) * e;
     fin(J);
   };
-  C.poseJump = function (J, t) {
+  // k: −1 — толчок (летит вверх), 0 — верхняя точка, 1 — приземление; side — какая нога впереди
+  C.poseJump = function (J, k, side) {
     reset(J);
+    k = Math.max(-1, Math.min(1, k || 0));
+    const up = Math.max(0, -k), dn = Math.max(0, k), mid = 1 - Math.abs(k), F = side ? 'R' : 'L', B = side ? 'L' : 'R', sg = (s) => (s === 'L' ? -1 : 1);
+    J['hip' + F].rotation.x = 1.25 * up + 1.45 * mid + 0.75 * dn; J['knee' + F].rotation.x = -(1.7 * up + 1.75 * mid + 0.35 * dn);
+    J['hip' + B].rotation.x = -0.55 * up + 0.75 * mid + 0.35 * dn; J['knee' + B].rotation.x = -(0.35 * up + 1.9 * mid + 0.7 * dn);
+    J['ankle' + F].rotation.x = 0.25; J['ankle' + B].rotation.x = -0.5 * up + 0.2 * dn;
     for (const s of ['L', 'R']) {
-      const k = s === 'L' ? 1 : 0.6;
-      J['hip' + s].rotation.x = 0.9 * k; J['knee' + s].rotation.x = -1.5 * k; J['ankle' + s].rotation.x = 0.3;
-      J['shoulder' + s].rotation.x = s === 'L' ? -0.5 : 0.9; J['shoulder' + s].rotation.z = (s === 'L' ? -1 : 1) * 0.35;
-      J['elbow' + s].rotation.x = 1.3;
+      J['shoulder' + s].rotation.x = (s === B ? 1.5 : 0.2) * up + 0.5 * mid - 0.2 * dn;
+      J['shoulder' + s].rotation.z = sg(s) * (0.35 * up + 1.05 * mid + 0.85 * dn); J['elbow' + s].rotation.x = 1.2 * up + 0.7 * mid + 0.5 * dn;
     }
-    J.torso.rotation.x = -0.18; J.pelvis.position.y = 0.95;
+    J.torso.rotation.x = -0.12 * up - 0.34 * mid - 0.2 * dn; J.head.rotation.x = 0.2 * mid + 0.1; J.pelvis.position.y = 0.95;
     fin(J);
   };
   C.posePerson = function (J, pose, t, ph) {
@@ -474,45 +479,5 @@
     };
   };
 
-  /* ---------- собака ---------- */
-  C.buildDog = function () {
-    const fur = new THREE.MeshStandardMaterial({ color: '#c98b4e', roughness: 0.9 });
-    const dark = new THREE.MeshStandardMaterial({ color: '#6b4a2b', roughness: 0.9 });
-    const light = new THREE.MeshStandardMaterial({ color: '#f2e3cf', roughness: 0.9 });
-    const black = new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.4 });
-    const collar = new THREE.MeshStandardMaterial({ color: '#ff2e93', roughness: 0.5 });
-    const root = new THREE.Group();
-    const body = new THREE.Group(); body.position.y = 0.42; root.add(body);
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.4, 6, 12).rotateX(PI / 2), fur); torso.castShadow = true; body.add(torso);
-    const belly = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.3, 4, 8).rotateX(PI / 2), light); belly.position.set(0, -0.06, 0); body.add(belly);
-    const head = new THREE.Group(); head.position.set(0, 0.12, -0.3); body.add(head);
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), fur); skull.castShadow = true; head.add(skull);
-    const snout = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.08, 4, 8).rotateX(PI / 2), light); snout.position.set(0, -0.03, -0.11); head.add(snout);
-    const noseM = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), black); noseM.position.set(0, -0.01, -0.17); head.add(noseM);
-    for (const s of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.1, 6), dark); ear.position.set(s * 0.065, 0.09, 0.01); ear.rotation.z = -s * 0.3; head.add(ear);
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), black); eye.position.set(s * 0.045, 0.03, -0.09); head.add(eye);
-    }
-    const col = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.018, 6, 14), collar); col.position.set(0, 0.06, -0.24); col.rotation.x = PI / 2.4; body.add(col);
-    const legs = [];
-    for (const [lx, lz, ph] of [[-0.08, -0.2, 0], [0.08, -0.2, PI], [-0.08, 0.2, PI], [0.08, 0.2, 0]]) {
-      const pivot = new THREE.Group(); pivot.position.set(lx, -0.02, lz); body.add(pivot);
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.3, 4, 8), fur); leg.position.y = -0.19; leg.castShadow = true; pivot.add(leg);
-      const paw = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), light); paw.scale.set(1, 0.6, 1.3); paw.position.set(0, -0.37, -0.02); pivot.add(paw);
-      legs.push({ pivot, ph });
-    }
-    const tail = new THREE.Group(); tail.position.set(0, 0.06, 0.32); body.add(tail);
-    const tm = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.2, 4, 6), fur); tm.position.y = 0.1; tail.add(tm);
-    tail.rotation.x = -0.6;
-    return {
-      root,
-      animate(t) {
-        const k = t * 15;
-        for (const l of legs) l.pivot.rotation.x = 0.7 * Math.sin(k + l.ph);
-        body.position.y = 0.42 + 0.03 * Math.abs(Math.sin(k));
-        head.rotation.x = 0.08 * Math.sin(k);
-        tail.rotation.z = 0.5 * Math.sin(t * 18);
-      }
-    };
-  };
+  C.buildDog = () => D.Fx3D.buildDog(); // собака — в fx3d.js
 })(typeof globalThis !== 'undefined' ? globalThis : window);

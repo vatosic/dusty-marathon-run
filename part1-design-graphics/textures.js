@@ -114,10 +114,10 @@
   T.asphalt = function () {
     if (cache.has('asphalt')) return cache.get('asphalt');
     const c = canvas(256, 256), x = c.getContext('2d'); const r = D.rng(5);
-    x.fillStyle = '#4b4c56'; x.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 3500; i++) { const v = 60 + r() * 50 | 0; x.fillStyle = 'rgba(' + v + ',' + v + ',' + (v + 6) + ',0.5)'; x.fillRect(r() * 256, r() * 256, 1.5, 1.5); }
+    x.fillStyle = '#6a6780'; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 3500; i++) { const v = 92 + r() * 40 | 0; x.fillStyle = 'rgba(' + v + ',' + (v - 3) + ',' + (v + 20) + ',0.5)'; x.fillRect(r() * 256, r() * 256, 1.5, 1.5); }
     // едва заметные границы игровых полос (u = 0.35 и 0.65 на ширине дороги)
-    x.fillStyle = 'rgba(255,255,255,0.13)';
+    x.fillStyle = 'rgba(255,255,255,0.42)';
     for (let y = 0; y < 256; y += 64) { x.fillRect(256 * 0.352 - 2, y, 4, 36); x.fillRect(256 * 0.648 - 2, y, 4, 36); }
     const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; cache.set('asphalt', t); return t;
   };
@@ -126,7 +126,7 @@
   T.tartan = function () {
     if (cache.has('tartan')) return cache.get('tartan');
     const c = canvas(512, 256), x = c.getContext('2d'); const r = D.rng(17);
-    x.fillStyle = '#b4452f'; x.fillRect(0, 0, 512, 256);
+    x.fillStyle = '#e2553a'; x.fillRect(0, 0, 512, 256);
     for (let i = 0; i < 9000; i++) { const v = r(); x.fillStyle = v < 0.5 ? 'rgba(120,30,18,0.35)' : 'rgba(230,120,90,0.3)'; x.fillRect(r() * 512, r() * 256, 1.5, 1.5); }
     x.fillStyle = 'rgba(255,255,255,0.92)';
     for (const u of [0.035, 0.352, 0.648, 0.965]) x.fillRect(512 * u - 3, 0, 6, 256);
@@ -144,10 +144,16 @@
     const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; cache.set(k, t); return t;
   };
 
+  T.curb = function () {
+    if (cache.has('curb')) return cache.get('curb');
+    const c = canvas(8, 64), x = c.getContext('2d'); x.fillStyle = '#fff7fb'; x.fillRect(0, 0, 8, 64); x.fillStyle = PINK; x.fillRect(0, 0, 8, 32);
+    const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; cache.set('curb', t); return t;
+  };
+
   T.granite = function () {
     if (cache.has('granite')) return cache.get('granite');
     const c = canvas(128, 64), x = c.getContext('2d'); const r = D.rng(11);
-    x.fillStyle = '#a1928a'; x.fillRect(0, 0, 128, 64);
+    x.fillStyle = '#c9ab9f'; x.fillRect(0, 0, 128, 64);
     for (let i = 0; i < 900; i++) { x.fillStyle = r() < 0.5 ? 'rgba(60,40,40,0.25)' : 'rgba(255,240,230,0.25)'; x.fillRect(r() * 128, r() * 64, 1.5, 1.5); }
     x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(0, 0, 2, 64); x.fillRect(64, 0, 2, 64);
     const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; cache.set('granite', t); return t;
@@ -156,7 +162,7 @@
   T.water = function () {
     if (cache.has('water')) return cache.get('water');
     const c = canvas(256, 256), x = c.getContext('2d'); const r = D.rng(13);
-    const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#3f86a8'); g.addColorStop(1, '#2f6f8f');
+    const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#4fb4dc'); g.addColorStop(1, '#4fb4dc');
     x.fillStyle = g; x.fillRect(0, 0, 256, 256);
     x.strokeStyle = 'rgba(255,255,255,0.5)'; x.lineCap = 'round';
     for (let i = 0; i < 120; i++) { x.lineWidth = 1 + r() * 2; const px = r() * 256, py = r() * 256, l = 6 + r() * 22; x.beginPath(); x.moveTo(px, py); x.lineTo(px + l, py); x.stroke(); }

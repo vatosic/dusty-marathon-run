@@ -526,6 +526,25 @@ for (let s = 9; s <= 40; s++) {
   const same = D.newGame(P, 4242);
   ok(same.shouts.map((x) => x.id + '@' + x.z).join() === g.shouts.map((x) => x.id + '@' + x.z).join(), 'один сид — те же выкрики');
 }
+/* ---------- сохранение и продолжение забега после перезагрузки страницы ---------- */
+{
+  const P = D.clubParticipants();
+  for (const at of [5, 40, 90, 130]) {
+    const a = D.newGame(P, 777 + at);
+    const drive = (g) => { if (Math.floor(g.t * 60) % 45 === 0) D.act(g, ['left', 'right', 'jump', 'cadUp'][Math.floor(g.t * 60 / 45) % 4]); D.update(g, 1 / 60); g.events.length = 0; };
+    while (a.t < at) drive(a);
+    a.invulnT = 0;
+    const b = D.loadGame(P, JSON.parse(JSON.stringify(D.saveGame(a))));
+    ok(!!b, `сохранение на ${at} с открывается`);
+    ok(Math.abs(b.pz - a.pz) < 0.001 && b.cad === a.cad && Math.abs(b.gel - a.gel) < 0.001 && b.penalty === a.penalty && b.bonus === a.bonus, `на ${at} с: место, каденс, запасы и время те же`);
+    ok(b.plan.objs.every((o, i) => o.taken === a.plan.objs[i].taken && o.hit === a.plan.objs[i].hit), `на ${at} с: подобранное и сбитое не возвращается`);
+    ok(b.rivals.every((r, i) => r.id === a.rivals[i].id && Math.abs(r.z - a.rivals[i].z) < 0.05), `на ${at} с: соперники на своих местах`);
+    let n = 0; while (!b.finished && n++ < 60 * 900) drive(b);
+    ok(b.finished && b.finalPos >= 1 && b.finalPos <= b.total, `после продолжения с ${at} с забег доходит до финиша`);
+  }
+  ok(D.loadGame(P, null) === null && D.loadGame(P, { v: 1, seed: 1, pz: NaN }) === null, 'испорченное сохранение не ломает игру');
+  ok(D.loadGame(P.slice(0, 30), D.saveGame(D.newGame(P, 5))) === null, 'сохранение с другим списком соперников не подходит');
+}
 function fmtMS(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0'); }
 function fmt(s) { s = Math.round(s); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
 

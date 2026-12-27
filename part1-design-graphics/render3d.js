@@ -14,7 +14,7 @@
     { dpr: 1.15, crowdShadow: false, shadows: true }, { dpr: 1.15, crowdShadow: false, shadows: false }];
   let qLevel = 0;
   let renderer, scene, camera, overlay, octx, W = 1, H = 1, dpr = 1, odpr = 1, maxDpr = 1, reduced = false, time = 0, pitch = 0.2;
-  let hemi, sun, world = null, crowd = null, crowdFar = null, player = null, curGame = null;
+  let hemi, sun, bits, blobs, fxLite = false, world = null, crowd = null, crowdFar = null, player = null, curGame = null;
   const camState = { x: 0, y: 3.4, back: 6.9 };
   const pools = {};
   const speedLines = [];
@@ -29,18 +29,20 @@
   };
 
   R.init = function (canvas, overlayCanvas) {
+    D.Fx3D.patch(); // до первого шейдера: изгиб мира и цветокоррекция
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    D.Fx3D.env = D.Fx3D.envMap(renderer);
     overlay = overlayCanvas; octx = overlay.getContext('2d');
     reduced = !!(G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches);
     scene = new THREE.Scene();
-    scene.fog = new THREE.Fog('#dcecf4', 140, 330);
+    scene.fog = new THREE.Fog('#d6f0ff', 110, 330);
     camera = new THREE.PerspectiveCamera(65, 1, 0.3, 600);
     camera.rotation.order = 'YXZ';
-    hemi = new THREE.HemisphereLight('#e4f1ff', '#7a6f62', 0.58); scene.add(hemi);
+    hemi = new THREE.HemisphereLight('#d9ecff', '#a5809a', 0.66); scene.add(hemi);
     const fill = new THREE.DirectionalLight('#ffe6f2', 0.25); fill.position.set(-4, 3, 6); scene.add(fill);
-    sun = new THREE.DirectionalLight('#fff3dc', 0.9);
+    sun = new THREE.DirectionalLight('#ffedc4', 0.95);
     sun.castShadow = true;
     const coarse = G.matchMedia && G.matchMedia('(pointer: coarse)').matches;
     sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
@@ -54,6 +56,7 @@
     player = D.Chars.buildRig({ skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#121216', shoes: '#f4f4f4', cap: PINK, stripe: '#2a2a30' }, { shirtTex: D.Tex.shirt() });
     scene.add(player.root);
     buildFx();
+    bits = new D.Fx3D.Bits(scene); blobs = new D.Fx3D.Blobs(scene, 260);
     R.resize();
   };
   R.setReduced = (v) => { reduced = v; };
@@ -77,7 +80,7 @@
   };
 
   /* ---------- пулы предметов и препятствий ---------- */
-  function std(color, extra) { return new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.6 }, extra || {})); }
+  function std(color, extra) { return new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.45, envMap: D.Fx3D.env || null, envMapIntensity: 0.55 }, extra || {})); }
   // Модели ништяков по видам: гели четырёх марок, три напитка, три вида еды, три бустера
   const label = (text, bg, fg, w, h) => new THREE.MeshStandardMaterial({ map: D.Tex.text(text, { bg, fg, w: w || 128, h: h || 192 }), roughness: 0.4 });
   const MODEL = {
@@ -176,36 +179,50 @@
   function makeObstacle(type) {
     const grp = new THREE.Group();
     if (type === 'puddle') {
-      const p = new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-PI / 2), new THREE.MeshPhongMaterial({ color: '#3c6f96', shininess: 120, specular: '#ffffff', transparent: true, opacity: 0.85 }));
-      p.scale.set(0.7, 1, 0.24); p.position.y = 0.015; p.receiveShadow = true; grp.add(p);
-      const r = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, depthWrite: false }));
-      r.position.y = 0.02; grp.add(r); grp.userData.ripple = r;
-    } else if (type === 'fanbarrier') {
-      // металлический фан-барьер с баннером клуба
-      const metal = std('#aab2bb', { metalness: 0.6, roughness: 0.35 });
-      const tube = (len, x, y, rotZ) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, len, 8), metal); m.position.set(x, y, 0); m.rotation.z = rotZ || 0; grp.add(m); };
-      for (const sx of [-0.63, 0.63]) { tube(0.66, sx, 0.33); const foot = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.55).translate(0, 0.015, 0), metal); foot.position.x = sx; grp.add(foot); }
-      tube(1.26, 0, 0.64, PI / 2); tube(1.26, 0, 0.1, PI / 2);
-      for (let i = 1; i < 9; i++) tube(0.5, -0.63 + i * 0.14, 0.37);
-      const face = new THREE.MeshStandardMaterial({ map: D.Tex.text('DUSTY', { bg: PINK, fg: '#ffffff', stripe: LIME, w: 512, h: 128 }), roughness: 0.6 });
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, 0.02), [metal, metal, metal, metal, face, face]); panel.position.y = 0.42; grp.add(panel);
+      // лужа: неровный край, глянцевая вода с отражением неба, светлая кромка, круги
+      const pts = (k) => { const sh = new THREE.Shape(); for (let i = 0; i <= 40; i++) { const a = i / 40 * PI * 2, r = k * (1 + 0.1 * Math.sin(a * 3 + 0.6) + 0.07 * Math.sin(a * 5 + 2)); const x = Math.cos(a) * r * 0.68, y = Math.sin(a) * r * 0.42; i ? sh.lineTo(x, y) : sh.moveTo(x, y); } return new THREE.ShapeGeometry(sh, 1).rotateX(-PI / 2); };
+      const layer = (k, y, m) => { const o = new THREE.Mesh(pts(k), m); o.position.y = y; grp.add(o); return o; };
+      layer(1.12, 0.012, new THREE.MeshBasicMaterial({ color: '#4d4a6b', transparent: true, opacity: 0.55, depthWrite: false }));
+      layer(1.0, 0.018, new THREE.MeshBasicMaterial({ color: '#d8f6ff' }));
+      layer(0.92, 0.024, std('#27b3f2', { roughness: 0.06, metalness: 0.25, envMapIntensity: 1.1 }));
+      const hl = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.24, 4, 8).rotateZ(PI / 2).scale(1, 0.05, 1), new THREE.MeshBasicMaterial({ color: '#ffffff' })); hl.position.set(-0.22, 0.03, -0.16); grp.add(hl);
+      const r = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, depthWrite: false }));
+      r.position.y = 0.032; grp.add(r); grp.userData.ripple = r;
+    } else if (type.indexOf('fanbarrier') === 0) {
+      // толстый мягкий барьер: две полосатые балки, ноги-домики, мигающие фонари. Три расцветки клуба
+      const pal = [[PINK, '#ffffff'], [VIOLET, LIME], ['#ff7a1a', '#fff3d6']][+type.slice(10) || 0];
+      const body = new THREE.Group(); grp.add(body); grp.userData.body = body;
+      const put = (g, m, x, y, z, rx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.x = rx || 0; body.add(o); return o; };
+      const strp = std('#ffffff', { map: D.Tex.stripes(pal[0], pal[1], 6, true), roughness: 0.32 }), leg = std('#3a2d5c', { roughness: 0.35 });
+      put(D.Fx3D.rbox(1.34, 0.25, 0.17, 0.06), strp, 0, 0.47, 0); put(D.Fx3D.rbox(1.22, 0.14, 0.13, 0.05), strp, 0, 0.21, 0);
+      const lg = D.Fx3D.rbox(0.11, 0.62, 0.1, 0.04);
+      for (const sx of [-0.5, 0.5]) { put(lg, leg, sx, 0.29, 0.13, -0.36); put(lg, leg, sx, 0.29, -0.13, 0.36); }
+      grp.userData.lamps = [-0.5, 0.5].map((sx) => { put(new THREE.CylinderGeometry(0.07, 0.08, 0.05, 14), leg, sx, 0.61, 0); return put(new THREE.SphereGeometry(0.075, 14, 10), new THREE.MeshBasicMaterial({ color: '#ffc21a' }), sx, 0.67, 0); });
     } else if (type === 'scooter') {
-      // электросамокат: дека, руль, колёса (ездок — из толпы)
-      const dark = std('#1d1f26', { roughness: 0.4 }), acc = std(LIME, { roughness: 0.4 });
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.05, 0.78).translate(0, 0.12, 0), dark); grp.add(deck);
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.02, 8), dark); stem.position.set(0, 0.62, -0.36); stem.rotation.x = -0.12; grp.add(stem);
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 8).rotateZ(PI / 2), dark); bar.position.set(0, 1.12, -0.42); grp.add(bar);
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.04), new THREE.MeshBasicMaterial({ color: '#fff7cf' })); lamp.position.set(0, 0.95, -0.44); grp.add(lamp);
-      for (const z of [-0.34, 0.33]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.05, 16).rotateZ(PI / 2), dark); w.position.set(0, 0.095, z); grp.add(w); const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.055, 10).rotateZ(PI / 2), acc); hub.position.copy(w.position); grp.add(hub); }
+      // электросамокат: широкая дека, толстые колёса, фара с лучом; за спиной ездока — короб
+      const dark = std('#2b2442', { roughness: 0.3 }), acc = std(LIME, { roughness: 0.3 }), tire = std('#15121f', { roughness: 0.7 });
+      const put = (g, m, x, y, z, rx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.x = rx || 0; grp.add(o); return o; };
+      put(D.Fx3D.rbox(0.25, 0.085, 0.86, 0.035), acc, 0, 0.13, 0); put(D.Fx3D.rbox(0.19, 0.02, 0.62, 0.008), dark, 0, 0.18, 0.02);
+      put(new THREE.CylinderGeometry(0.036, 0.045, 1.06, 12), dark, 0, 0.64, -0.38, -0.12); put(D.Fx3D.rbox(0.12, 0.3, 0.1, 0.04), acc, 0, 0.34, -0.42, -0.12);
+      put(new THREE.CylinderGeometry(0.026, 0.026, 0.5, 10).rotateZ(PI / 2), dark, 0, 1.15, -0.45);
+      for (const sx of [-0.25, 0.25]) put(new THREE.CapsuleGeometry(0.036, 0.09, 4, 10).rotateZ(PI / 2), std(PINK, { roughness: 0.4 }), sx, 1.15, -0.45);
+      put(new THREE.SphereGeometry(0.06, 14, 10), new THREE.MeshBasicMaterial({ color: '#fff7cf' }), 0, 0.98, -0.48);
+      const ray = put(new THREE.ConeGeometry(0.42, 1.7, 18, 1, true).translate(0, -0.85, 0).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: '#fff2b0', transparent: true, opacity: 0.09, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 0, 0.98, -0.5, -0.12); ray.userData.noShadow = true;
+      for (const z of [-0.42, 0.42]) { put(new THREE.TorusGeometry(0.105, 0.048, 10, 22).rotateY(PI / 2), tire, 0, 0.15, z); put(new THREE.CylinderGeometry(0.07, 0.07, 0.07, 14).rotateZ(PI / 2), acc, 0, 0.15, z); }
+      const bag = std(VIOLET, { roughness: 0.5 }), face = std('#ffffff', { map: D.Tex.text('DUSTY', { bg: VIOLET, fg: LIME, w: 256, h: 256 }), roughness: 0.5 });
+      put(D.Fx3D.rbox(0.46, 0.5, 0.34, 0.06), bag, 0, 1.36, 0.36);
+      for (const s of [-1, 1]) { const f = put(new THREE.PlaneGeometry(0.24, 0.36).rotateY(s * PI / 2), face, s * 0.232, 1.36, 0.36); f.userData.noShadow = true; }
     } else if (type === 'cup') {
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.034, 0.1, 12), std('#ffffff')); grp.add(c);
-      const w = new THREE.Mesh(new THREE.CircleGeometry(0.04, 12).rotateX(-PI / 2), std('#7fd0ff', { roughness: 0.1 })); w.position.y = 0.045; grp.add(w);
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.06, 0.2, 18), std('#ffffff', { map: D.Tex.stripes('#ffffff', PINK, 2, false), roughness: 0.35 })); grp.add(c);
+      const w = new THREE.Mesh(new THREE.CircleGeometry(0.076, 18).rotateX(-PI / 2), std('#35b8ff', { roughness: 0.05 })); w.position.y = 0.09; grp.add(w);
     } else if (type === 'dog') {
       const d = D.Chars.buildDog(); grp.add(d.root); grp.userData.dog = d;
     } else if (type === 'camera') {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.11), std('#1b1b1f', { roughness: 0.3 })); grp.add(body);
-      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.14, 14).rotateX(PI / 2), std('#2d2d34', { roughness: 0.2 })); lens.position.z = -0.12; grp.add(lens);
-      const fl = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.05), new THREE.MeshBasicMaterial({ color: '#ffffff' })); fl.position.set(0.06, 0.1, 0); grp.add(fl);
+      const dark = std('#2b2442', { roughness: 0.25 }), glass = std('#2f6bff', { roughness: 0.03, metalness: 0.4 });
+      const put = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); grp.add(o); return o; };
+      put(D.Fx3D.rbox(0.3, 0.2, 0.15, 0.04), dark, 0, 0, 0); put(D.Fx3D.rbox(0.13, 0.08, 0.1, 0.025), dark, 0, 0.12, 0);
+      put(new THREE.CylinderGeometry(0.095, 0.08, 0.2, 20).rotateX(PI / 2), dark, 0, -0.01, -0.16); put(new THREE.TorusGeometry(0.09, 0.014, 8, 22), std(PINK, { roughness: 0.3 }), 0, -0.01, -0.23); put(new THREE.SphereGeometry(0.078, 16, 10).scale(1, 1, 0.35), glass, 0, -0.01, -0.255);
+      grp.userData.flash = put(D.Fx3D.rbox(0.13, 0.08, 0.05, 0.015), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 0.09, 0.15, -0.03);
     } else if (type === 'sign') {
       const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.45), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })); plane.position.y = 0.32; grp.add(plane);
       const stick = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.6, 0.03).translate(0, 0, 0), std('#6b5a4a')); grp.add(stick);
@@ -219,7 +236,7 @@
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.4).translate(0.35, 0, 0), new THREE.MeshLambertMaterial({ map: D.Tex.text('ПЕЙС', { bg: VIOLET, fg: '#ffffff', w: 256, h: 128 }), side: THREE.DoubleSide }));
       fl.position.y = 1.3; grp.add(fl);
     }
-    grp.traverse((c) => { if (c.isMesh && type !== 'puddle') c.castShadow = true; });
+    grp.traverse((c) => { if (c.isMesh && type !== 'puddle' && !c.userData.noShadow) c.castShadow = true; });
     return grp;
   }
   function take(kind, make) {
@@ -257,7 +274,9 @@
   };
 
   /* ---------- кадр ---------- */
-  const LOOK_PLAYER = { skin: '#e2ab84' };
+  const LATE_FOG = new THREE.Color('#ffd0b4'), LATE_SUN = new THREE.Color('#ffb870');
+  // живость героя: пружина на толчке и приземлении, пыль из-под стоп, встряска камеры
+  const an = { sq: 0, sv: 0, air: false, foot: 0, shake: 0, jumpN: 0, hit: 0, pick: 0 };
   // Адаптивное качество: если кадр стабильно дольше 26 мс — по шагу: мягче разрешение → без теней толпы → ещё мягче → без теней.
   // Ровные 30 кадров/с при любом качестве — это ограничение системы (режим энергосбережения iPhone), а не слабый телефон:
   // тогда возвращаем полное качество и больше не трогаем.
@@ -289,6 +308,8 @@
       else if (cap30 > 0.85) { qCapped = true; setQuality(0); qTimer = 0; }
     }
   }
+  // после обрыва забега (main.js) начинаем на ступень-две легче: n — сколько раз забег уже обрывался
+  R.startLighter = (n) => { fxLite = n > 1; setQuality(Math.min(QL.length - 1, 1 + n)); qLock = true; };
   R._setQuality = (l) => { qLock = true; setQuality(Math.max(0, Math.min(QL.length - 1, l))); }; // для проверок в браузере
   R.quality = () => ({ level: qLevel, ft: ftAvg });
   R.render = function (g, dt, state) {
@@ -308,25 +329,44 @@
     const baseFov = 2 * Math.atan((H / 2) / Math.min(H * 0.78, W * 1.6)) * 180 / PI;
     camera.fov += (baseFov + fovBoost - camera.fov) * Math.min(1, dt * 3);
     camera.updateProjectionMatrix();
+    // дорога плавно виляет: изгиб зависит от места на трассе, а не от времени; у старта прямо
+    const sway = reduced ? 0 : clamp(g.pz / 120, 0, 1) * (0.7 * Math.sin(g.pz / 105) + 0.3 * Math.sin(g.pz / 41 + 1));
+    D.Fx3D.setBend(camera, sway);
+    an.shake = Math.max(0, an.shake - dt * 2.6);
+    if (g.hitT > an.hit + 0.1 && !reduced) an.shake = 1;
+    if (!reduced && an.shake > 0) { const q = an.shake * an.shake; camera.position.x += Math.sin(time * 61) * 0.09 * q; camera.position.y += Math.sin(time * 47) * 0.08 * q; camera.rotation.z = Math.sin(time * 39) * 0.012 * q; }
 
     D.World3D.update(world, g, camera, time, km);
     // свет и туман
     const late = clamp((km - 26) / 16, 0, 1);
-    scene.fog.color.set('#dcecf4').lerp(new THREE.Color('#ffe1b8'), late);
-    sun.color.set('#fff3dc').lerp(new THREE.Color('#ffc98a'), late);
+    scene.fog.color.set('#d6f0ff').lerp(LATE_FOG, late);
+    sun.color.set('#ffedc4').lerp(LATE_SUN, late);
     const sd = world.sunDir || v3.set(0.45, 0.42, -1).normalize();
     sun.position.set(g.px + sd.x * 60, sd.y * 60 + 6, Z(g.pz) + sd.z * 60);
     sun.target.position.set(g.px, 0, Z(g.pz + 8));
     sun.target.updateMatrixWorld();
 
     poolsBegin();
-    crowd.begin(); crowdFar.begin();
+    crowd.begin(); crowdFar.begin(); blobs.begin();
+    const zb = Z(g.pz);
     const labels = [];
 
     // герой
     player.root.position.set(g.px, g.y, Z(g.pz));
-    player.root.rotation.set(0, 0, clamp(g.vx * 0.022, -0.2, 0.2) * (reduced ? 0.5 : 1));
-    if (g.y > 0.05) D.Chars.poseJump(player);
+    player.root.rotation.set(0, 0, -clamp(g.vx * 0.026, -0.27, 0.27) * (reduced ? 0.5 : 1));
+    player.root.rotation.y = -clamp(g.vx * 0.03, -0.32, 0.32) * (reduced ? 0 : 1);
+    const air = g.y > 0.05;
+    if (air && !an.air) { an.sv = 4.2; an.jumpN++; bits.dust(g.px, zb, 7, 0); }
+    if (!air && an.air) { an.sv = -5.2; bits.dust(g.px, zb, 12, 0); }
+    an.air = air;
+    an.sv += (-190 * an.sq - 15 * an.sv) * Math.min(dt, 0.033); an.sq = clamp(an.sq + an.sv * Math.min(dt, 0.033), -0.2, 0.2);
+    const sq = reduced ? 0 : an.sq; player.root.scale.set(1 - sq * 0.55, 1 + sq, 1 - sq * 0.55);
+    const foot = Math.floor(g.phase / PI);
+    if (foot !== an.foot) { an.foot = foot; if (!air && g.speed > 9 && !reduced) bits.dust(g.px + (foot % 2 ? 0.1 : -0.1), zb + 0.1, g.boostT > 0 ? 4 : 2, 1.2, g.boostT > 0 ? BOOST_COL[g.boostKind] : null); }
+    if (g.pickT > an.pick + 0.1) bits.burst(g.px, g.y + 1.15, zb - 0.3, -g.speed * 0.55, [g.pickColor, '#ffffff', LIME, PINK]);
+    an.pick = g.pickT; an.hit = g.hitT;
+    blobs.add(g.px, 0.02, zb, 0.95 - g.y * 0.35, 0.8 - g.y * 0.3);
+    if (air) D.Chars.poseJump(player, -g.vy / D.JUMP_V, an.jumpN % 2);
     // бег, а без геля или питья — шаг (g.walkFrac 0…1 — плавный переход)
     else D.Chars.poseGait(player, g.state === 'idle' ? 0 : g.phase, g.speed > 0.5 ? clamp(0.75 + g.speed / 40, 0.75, 1.25) : 0.05, g.hitT > 0 ? 0.32 : 0.13, g.walkFrac || 0);
     const blink = g.invulnT > 0 && g.pacerT <= 0 && !reduced && Math.floor(g.invulnT * 12) % 2;
@@ -360,6 +400,7 @@
       const rv = vis[i];
       crowd.add({ x: rv.x, y: rv.y || 0, z: Z(rv.z) }, rv.look, (J) => D.Chars.poseRun(J, rv.phase, 0.8 + rv.v / 60, 0.12));
       const dz = rv.z - g.pz;
+      if (dz < 60) blobs.add(rv.x, 0.02, Z(rv.z), 0.85, 0.75);
       if (i < 12 && dz > -0.5 && dz < 70) labels.push({ x: rv.x, y: 2.1, z: rv.z, name: (rv.star ? '★ ' : '') + (rv.label || rv.name), star: rv.star, dz }); // над бегуном — только фамилия
     }
 
@@ -373,6 +414,7 @@
       if (cw.full()) continue;
       if (f.zone && f.z > g.pz + 110) continue; // танцпол Лужников — только ближняя часть
       const pose = f.sign ? 'sign' : f.pose;
+      if (f.z < g.pz + 45) blobs.add(f.x, 0.075, Z(f.z), 0.8, 0.7);
       const ry = 2.5 + (f.phase - 3) * 0.08;
       cw.add({ x: f.x, z: Z(f.z), ry }, f.look, (J) => D.Chars.posePerson(J, pose, time, f.phase));
       if (f.sign && f.z < g.pz + 110) {
@@ -412,7 +454,7 @@
     const objs = g.plan.objs;
     for (let i = Math.max(0, g.objIdx - 2); i < objs.length; i++) {
       const o = objs[i]; if (o.z > g.pz + 260) break;
-      if (o.taken || o.z < g.pz - 1.2) continue;
+      if (o.taken || o.z < g.pz - (o.hit ? 6 : 1.2)) continue;
       if (o.kind === 'item') {
         if (o.type === 'highfive') {
           crowd.add({ x: o.x, z: Z(o.z), ry: PI * 0.92 }, { skin: '#f1c9a5', hair: '#5a3a22', shirt: PINK, shorts: '#1e1e28', shoes: '#fff', cap: LIME }, (J) => D.Chars.posePerson(J, 'highfive', time, o.z));
@@ -420,16 +462,20 @@
         const it = take('item_' + o.type + (o.variant || ''), () => makeItem(o.type, o.variant));
         it.position.set(o.x, 0, Z(o.z));
         const m = it.userData.model;
-        if (m) { m.position.y = 0.9 + (reduced ? 0 : Math.sin(time * 3 + o.z) * 0.07); m.rotation.y = reduced ? 0.4 : time * 1.6 + o.z; }
+        if (m) { m.position.y = 0.95 + (reduced ? 0 : Math.sin(time * 3 + o.z) * 0.09); m.scale.setScalar(1.38); m.rotation.y = reduced ? 0.4 : time * 1.6 + o.z; }
         it.userData.ring.material.opacity = 0.4 + 0.3 * Math.sin(time * 4 + o.z);
-      } else if (!o.hit || o.z > g.pz - 1.2) {
+      } else {
+        if (o.hit && !o._k) { o._k = { t: 0, s: g.px > o.x ? -1 : 1 }; if (o.z > g.pz - 2) { if (o.type === 'puddle') bits.splash(o.x, Z(o.z), -g.speed * 0.3); else bits.crash(o.x, 0.7, Z(o.z), -g.speed * 0.4); } }
+        if (o._k) o._k.t += dt;
+        if (o.type !== 'puddle' && o.z < g.pz + 70) blobs.add(o.x, 0.022, Z(o.z), o.type === 'fanbarrier' ? 1.7 : o.type === 'scooter' ? 1.5 : 0.95, 0.85);
         if (o.type === 'photographer') {
           const ry = o.walking ? PI / 2 + 0.3 : PI * 0.92;
           crowd.add({ x: o.x, z: Z(o.z), ry }, { skin: '#e0ac85', hair: '#2b1d16', shirt: '#ffd23f', shorts: '#2f3a55', shoes: '#222', cap: '#1e1e28' },
             (J) => D.Chars.posePerson(J, o.walking ? 'walk' : 'camera', time, o.z));
           const cam = take('camera', () => makeObstacle('camera'));
           if (o.walking) { cam.position.set(o.x + 0.3, 1.0, Z(o.z)); cam.rotation.set(0, ry, 0); }
-          else { cam.position.set(o.x - 0.02, 1.62, Z(o.z) + 0.22); cam.rotation.set(0, ry, 0); }
+          else { cam.position.set(o.x - 0.02, 1.62, Z(o.z) + 0.26); cam.rotation.set(0, ry, 0); }
+          cam.userData.flash.visible = o.walking ? false : (time * 1.7 + o.z) % 1 < 0.16;
         } else if (o.type === 'scooter') {
           // едет поперёк трассы справа налево; ездок стоит на деке
           const ry = PI / 2;
@@ -440,20 +486,29 @@
           // волонтёр в оранжевом жилете протягивает стакан
           crowd.add({ x: o.x, z: Z(o.z), ry: PI }, { skin: '#e3b18c', hair: '#5a3a22', longHair: (o.z | 0) % 2 === 0, female: (o.z | 0) % 2 === 0, shirt: '#ff7a1a', shorts: '#2f3a55', shoes: '#222', cap: '#ffffff' },
             (J) => D.Chars.posePerson(J, 'offer', time, o.z));
-          const cup = take('cup', () => makeObstacle('cup')); cup.position.set(o.x - 0.2, 1.22, Z(o.z) + 0.5);
+          const cup = take('cup', () => makeObstacle('cup')); cup.position.set(o.x - 0.2, 1.27, Z(o.z) + 0.52);
         } else if (o.type === 'dog') {
           const d = take('dog', () => makeObstacle('dog'));
           d.position.set(o.x, 0, Z(o.z)); d.rotation.y = o.dir > 0 ? -PI / 2 : PI / 2;
           d.userData.dog.animate(time);
         } else {
-          const ob = take('obs_' + o.type, () => makeObstacle(o.type));
-          ob.position.set(o.x, 0, Z(o.z));
-          if (o.type === 'puddle') { const q = reduced ? 0.4 : (time * 0.8 + o.z) % 1; ob.userData.ripple.scale.set(0.2 + q * 0.5, 1, 0.08 + q * 0.16); ob.userData.ripple.material.opacity = 0.5 * (1 - q); }
+          const kind = o.type === 'fanbarrier' ? 'fanbarrier' + (Math.abs(Math.round(o.z * 7)) % 3) : o.type;
+          const ob = take('obs_' + kind, () => makeObstacle(kind));
+          ob.position.set(o.x, 0, Z(o.z)); ob.rotation.set(0, 0, 0);
+          if (o.type === 'fanbarrier') {
+            const near = o.z - g.pz, bd = ob.userData.body;
+            // подпрыгивает, когда герой близко, — заметно, что пора прыгать
+            const hop = reduced || near > 26 ? 0 : Math.abs(Math.sin(time * 6 + o.x)) * 0.05;
+            bd.position.set(0, hop, 0); bd.scale.set(1 - hop * 0.6, 1 + hop * 1.2, 1); bd.rotation.set(0, 0, 0);
+            if (o._k) { const q = o._k.t; bd.position.set(o._k.s * 3.4 * q, 0.4 + 5.2 * q - 9 * q * q, -g.speed * 0.6 * q); bd.rotation.set(-7 * q, 2 * q, o._k.s * 6 * q); ob.visible = q < 1.1; }
+            const on = Math.floor(time * 4 + o.x) % 2; ob.userData.lamps.forEach((l, k) => l.material.color.set(k === on ? '#fff1a0' : '#ff8a00'));
+          }
+          if (o.type === 'puddle') { const q = reduced ? 0.4 : (time * 0.8 + o.z) % 1; ob.userData.ripple.scale.set(0.12 + q * 0.42, 1, 0.08 + q * 0.26); ob.userData.ripple.material.opacity = 0.5 * (1 - q); }
         }
       }
     }
     poolsEnd();
-    crowd.end(); crowdFar.end();
+    crowd.end(); crowdFar.end(); blobs.end(); bits.update(dt);
 
     renderer.render(scene, camera);
     drawOverlay(g, dt, labels);
@@ -461,8 +516,9 @@
 
   /* ---------- 2D-слой: имена и экранные эффекты ---------- */
   function project(x, y, z) {
-    v3.set(x, y, Z(z)).project(camera);
-    if (v3.z > 1) return null;
+    v3.set(x, y, Z(z)).applyMatrix4(camera.matrixWorldInverse);
+    if (v3.z > -0.3) return null;
+    D.Fx3D.bendPoint(v3).applyMatrix4(camera.projectionMatrix);
     return { x: (v3.x + 1) / 2 * W, y: (1 - v3.y) / 2 * H };
   }
   function drawOverlay(g, dt, labels) {

@@ -17,21 +17,21 @@
   // Художественная адаптация маршрута: последовательность и характер районов, не GPS-копия.
   D.DISTRICTS = [
     { id: 'krasnopresnenskaya', styles: [['modern', 4], ['stalin', 3], ['panel', 3]], name: 'Краснопресненская набережная', from: 0, to: 7,
-      palette: ['#8fa9c4', '#b9c6d2', '#6f8ba6', '#d6dde4', '#a2b6ca', '#5d7690'], hMin: 18, hMax: 40, trees: 0.55, ground: '#7d8a7a', gap: 0.12 },
+      palette: ['#8fa9c4', '#b9c6d2', '#6f8ba6', '#d6dde4', '#a2b6ca', '#5d7690'], hMin: 18, hMax: 40, trees: 0.55, ground: '#7fae62', gap: 0.12 },
     { id: 'smolenskaya', styles: [['stalin', 7], ['classic', 3]], name: 'Смоленская набережная', from: 7, to: 10,
-      palette: ['#d8c3a0', '#cdb48c', '#e3d2b4', '#bfa27a', '#c9b08f'], hMin: 20, hMax: 34, trees: 0.6, ground: '#808b72', gap: 0.08 },
+      palette: ['#d8c3a0', '#cdb48c', '#e3d2b4', '#bfa27a', '#c9b08f'], hMin: 20, hMax: 34, trees: 0.6, ground: '#83ad60', gap: 0.08 },
     { id: 'rostovskaya', styles: [['merchant', 8], ['classic', 2]], name: 'Ростовская набережная', from: 10, to: 12,
-      palette: ['#f0d58a', '#e8b7a0', '#cfe0c8', '#f3e6c8', '#e6a77f', '#f5c9c9'], hMin: 10, hMax: 18, trees: 0.7, ground: '#7a8b6c', gap: 0.06 },
+      palette: ['#f0d58a', '#e8b7a0', '#cfe0c8', '#f3e6c8', '#e6a77f', '#f5c9c9'], hMin: 10, hMax: 18, trees: 0.7, ground: '#7cb05c', gap: 0.06 },
     { id: 'savvinskaya', styles: [['brick', 5], ['merchant', 2.5], ['stalin', 2.5]], name: 'Саввинская набережная', from: 12, to: 18,
-      palette: ['#b5523b', '#c96a4f', '#e2d6c2', '#8e3d2c', '#d7c3a8', '#a9b6c0'], hMin: 12, hMax: 26, trees: 0.6, ground: '#7c866c', gap: 0.1 },
+      palette: ['#b5523b', '#c96a4f', '#e2d6c2', '#8e3d2c', '#d7c3a8', '#a9b6c0'], hMin: 12, hMax: 26, trees: 0.6, ground: '#80ab60', gap: 0.1 },
     { id: 'novodevichya', styles: [['merchant', 5], ['classic', 5]], name: 'Новодевичья набережная', from: 18, to: 22,
       palette: ['#e8e2d0', '#c9b99b', '#e6d4c3'], hMin: 7, hMax: 13, trees: 1, ground: '#5f8a4e', gap: 0.45 },
     { id: 'luzhnetskaya', styles: [['sport', 6], ['panel', 4]], name: 'Лужнецкая набережная · Лужники', from: 22, to: 29,
       palette: ['#e9eef2', '#cfd8dc', '#d4e3d0'], hMin: 6, hMax: 11, trees: 0.95, ground: '#5d8f4c', gap: 0.5 },
     { id: 'frunzenskaya', styles: [['stalin', 8], ['classic', 2]], name: 'Фрунзенская набережная', from: 29, to: 35,
-      palette: ['#d9c9a3', '#c2b08a', '#e6d8b6', '#a99a7c', '#d8bfa0'], hMin: 18, hMax: 30, trees: 0.75, ground: '#77866a', gap: 0.06 },
+      palette: ['#d9c9a3', '#c2b08a', '#e6d8b6', '#a99a7c', '#d8bfa0'], hMin: 18, hMax: 30, trees: 0.75, ground: '#7aac5c', gap: 0.06 },
     { id: 'prechistenskaya', styles: [['classic', 6], ['merchant', 4]], name: 'Пречистенская набережная', from: 35, to: 39,
-      palette: ['#f2e2c4', '#e9cfa5', '#f4f0e6', '#d7b98e', '#f0d2cf'], hMin: 10, hMax: 20, trees: 0.6, ground: '#7a8670', gap: 0.08 },
+      palette: ['#f2e2c4', '#e9cfa5', '#f4f0e6', '#d7b98e', '#f0d2cf'], hMin: 10, hMax: 20, trees: 0.6, ground: '#7dab60', gap: 0.08 },
     { id: 'kremlevskaya', styles: [['classic', 1]], name: 'Кремлёвская набережная', from: 39, to: 42.195,
       palette: ['#b23a2c'], hMin: 7, hMax: 7, trees: 0.5, ground: '#6f8a5a', gap: 0 }
   ];
