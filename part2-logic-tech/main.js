@@ -108,7 +108,7 @@
     g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane });
     dropRun();
     paused = false; finishDelay = 0; hudT = 0;
-    $('toasts').textContent = ''; clearBig();
+    clearBig();
     state = 'countdown'; countT = 0; countShown = -1; lastStep = 0;
     show(null);
     document.body.classList.add('playing');
@@ -236,19 +236,13 @@
     if (g.pacerT > 0) chips += '<span class="chip c-pacer">Пейсер ' + Math.ceil(g.pacerT) + ' с</span>';
     if (g.walking) chips += '<span class="chip c-walk">Идёшь шагом — нужен ' + D.WALK.supplies.filter((k) => g[k] <= 0).map((k) => D.SUPPLY_NAME[k]).join(' и ') + '</span>';
     if (g.knock && !g.walking) chips += '<span class="chip c-slow">Каденс сбит до ' + g.cad + ' — жми «+»</span>';
-    if (chips !== lastChips || force) { $('chips').innerHTML = chips; lastChips = chips; }
+    if (chips !== lastChips) { $('chips').innerHTML = chips; lastChips = chips; }
+    const sh = (chips ? 1 : 0) + '' + g.warn.gel + g.warn.drink + g.warn.food;
+    if (force === 1 || !same('hudH', sh)) D.Msg.top = Math.round($('hud').getBoundingClientRect().bottom) || 130; // под плашкой — место для сообщений
   }
 
-  function toast(title, sub, tone) {
-    const box = $('toasts');
-    while (box.children.length >= 2) box.removeChild(box.firstChild);
-    const el = document.createElement('div');
-    el.className = 'toast ' + tone;
-    const b = document.createElement('b'); b.textContent = title; el.appendChild(b);
-    if (sub) { const s = document.createElement('span'); s.textContent = sub; el.appendChild(s); }
-    box.appendChild(el);
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 2350);
-  }
+  // сообщения рисуются на холсте забега (labels.js, D.Msg), а не элементами страницы
+  function toast(title, sub, tone) { D.Msg.toast(title, sub, tone); }
 
   // Крупное предупреждение о запасе: всплывает по центру и улетает с уменьшением в свою плашку под HUD.
   // Несколько подряд — по очереди: следующее появляется, когда предыдущее уже улетает.
@@ -257,7 +251,7 @@
   function bigWarn(res, out, custom) { bigQueue.push({ res, out, custom }); if (!bigBusy) nextBig(); }
   function clearBig() {
     bigQueue.length = 0; bigBusy = false;
-    for (const el of document.querySelectorAll('.bigwarn')) el.remove();
+    D.Msg.clear();
   }
   function nextBig() {
     const it = bigQueue.shift();
@@ -266,24 +260,9 @@
     if (it.custom ? !g.walking : it.out ? g[it.res] > 0 : !g.warn[it.res] || g[it.res] <= 0) return nextBig();
     bigBusy = true;
     const w = { gel: ['ГЕЛЬ', 'ГЕЛЯ', 'гель'], drink: ['ПИТЬЁ', 'ПИТЬЯ', 'питьё'], food: ['ЕДА', 'ЕДЫ', 'еду'] }[it.res];
-    const el = document.createElement('div');
-    el.className = 'bigwarn' + (it.out ? ' out' : '');
     const walkRes = D.WALK.supplies.includes(it.res);
-    const b = document.createElement('b'); b.textContent = it.custom ? it.custom[0] : it.out ? 'НЕТ ' + w[1] : w[0] + ' — 5 СЕКУНД'; el.appendChild(b);
-    const s = document.createElement('span');
-    s.textContent = it.custom ? it.custom[1] : it.out ? (walkRes ? 'через секунду — шаг. Подбери ' + w[2] : 'каденс −' + D.CAD.empty + ' — подбери ' + w[2]) : 'скоро закончится — возьми ' + w[2];
-    el.appendChild(s);
-    document.body.appendChild(el);
-    // цель полёта — центр плашки этого запаса; анимацию запускаем сразу, без ожидания кадра (на слабых устройствах кадр бывает долгим)
-    const pill = $({ gel: 'wGel', drink: 'wDrink', food: 'wFood' }[it.res]);
-    const r = el.getBoundingClientRect(), p = pill.getBoundingClientRect();
-    if (p.width) {
-      el.style.setProperty('--tx', (p.left + p.width / 2 - (r.left + r.width / 2)) + 'px');
-      el.style.setProperty('--ty', (p.top + p.height / 2 - (r.top + r.height / 2)) + 'px');
-    }
-    el.classList.add('go');
-    el.addEventListener('animationend', () => el.remove());
-    setTimeout(() => el.remove(), 6000); // если анимация так и не запустилась
+    D.Msg.big(it.custom ? it.custom[0] : it.out ? 'НЕТ ' + w[1] : w[0] + ' — 5 СЕКУНД',
+      it.custom ? it.custom[1] : it.out ? (walkRes ? 'через секунду — шаг. Подбери ' + w[2] : 'каденс −' + D.CAD.empty + ' — подбери ' + w[2]) : 'скоро закончится — возьми ' + w[2], it.out);
     setTimeout(nextBig, 1300);
   }
 
@@ -450,12 +429,15 @@
     else if (!paused) A.setPaused(false);
   });
   G.addEventListener('pagehide', () => { if (state === 'run') saveRun(true); if ((state === 'run' || state === 'countdown') && !paused) setPause(true); });
-  G.addEventListener('resize', () => R && R.resize());
+  G.addEventListener('resize', () => { if (R) R.resize(); if (g) updateHUD(1); });
   if (reduceMQ && reduceMQ.addEventListener) reduceMQ.addEventListener('change', () => R && R.setReduced(reduceMQ.matches));
 
   /* ---------- игровой цикл ---------- */
   let heroOn = true;
+  // замирание: кадр дольше 0,5 с. Пишем в журнал, что именно тормозило и что было перед этим
+  const part = { rules: 0, events: 0, draw: 0 }; let lastEv = '';
   function frame(now) {
+    if (state === 'run' && !paused && last && now - last > 500 && now - last < 60000 && !document.hidden && g && g.t > 1) keepLog('Замирание ' + ((now - last) / 1000).toFixed(1).replace('.', ',') + ' с на ' + D.zToKm(g.pz).toFixed(1).replace('.', ',') + ' км, сборка ' + VER + ': рисование ' + Math.round(part.draw) + ' мс, правила ' + Math.round(part.rules) + ' мс, события ' + Math.round(part.events) + ' мс, качество ' + (R.quality ? R.quality().level : '2D') + (lastEv ? ', перед этим: ' + lastEv : '') + '.');
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000 || 0));
     last = now;
     try {
@@ -477,8 +459,9 @@
           A.updateCrowd(0.7); A.roar(0.7); // старт: болельщики шумят
           R.render(g, dt, { musicLevel: 0 });
         } else if (state === 'run') {
-          D.update(g, dt);
-          handleEvents();
+          const p0 = performance.now(); D.update(g, dt); const p1 = performance.now();
+          if (g.events.length) lastEv = g.events.map((e) => e.kind + (e.type ? ' ' + e.type : '')).join(', ');
+          handleEvents(); const p2 = performance.now(); part.rules = p1 - p0; part.events = p2 - p1;
           bbTick(); saveRun();
           // техно DJ KIM: в Лужниках — на всю зону поддержки, на точках Дасти — слышно издалека, на малых — тише
           let lvl = 0;
@@ -496,7 +479,7 @@
           A.updatePack(packNear(g), zk >= D.TRACK_KM[0] && zk <= D.TRACK_KM[1]);
           stepSound(zk >= D.TRACK_KM[0] && zk <= D.TRACK_KM[1]);
           if (g.finished) { state = 'finishing'; finishDelay = 0; }
-          R.render(g, dt, { musicLevel: lvl });
+          const p3 = performance.now(); R.render(g, dt, { musicLevel: lvl }); part.draw = performance.now() - p3;
           hudT -= dt; if (hudT <= 0) { updateHUD(); hudT = 0.2; }
         } else if (state === 'finishing') {
           // после финиша бегун плавно сбавляет; мир для результата уже зафиксирован
@@ -530,7 +513,7 @@
      если забег оборвался без финиша, паузы и кнопки «Меню», при следующем запуске показываем на заставке, что было в последнюю
      секунду. `?gfx=2d` в адресе — запуск без 3D (проверить, не в графике ли дело); звук отключается кнопкой. */
   const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
-  const VER = '27.12-б'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
+  const VER = '27.12-в'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
   const BB = 'dusty_blackbox', bbLog = [];
   let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
   // последнее касание: где началось (в долях экрана), куда и на сколько сдвинулось — жест от края экрана iPhone может увести страницу
@@ -574,7 +557,7 @@
   function keepLog(txt) {
     let a = [];
     try { a = JSON.parse(G.localStorage.getItem('dusty_crashes') || '[]'); if (txt) { a.unshift(txt); a = a.slice(0, 5); G.localStorage.setItem('dusty_crashes', JSON.stringify(a)); } } catch (e) { if (txt) a = [txt]; }
-    $('crashLog').hidden = !a.length; $('crashText').textContent = a.join('\n\n');
+    $('crashText').textContent = 'Сборка ' + VER + '. ' + (a.length ? '\n\n' + a.join('\n\n') : 'Сбоев и замираний не записано.');
   }
   G.addEventListener('error', (e) => bbNote('ошибка: ' + (e.message || (e.target && e.target.tagName) || '?')));
   G.addEventListener('unhandledrejection', (e) => bbNote('отказ: ' + (e.reason && e.reason.message || e.reason)));

@@ -69,31 +69,9 @@ body.playing #hud { display: flex; }
 #chips:empty { display: none; }
 .chip { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.1); white-space: nowrap; }
 .chip.c-caff { box-shadow: inset 0 0 0 2px var(--pink); } .chip.c-pacer { box-shadow: inset 0 0 0 2px #8b5cff; } .chip.c-slow { box-shadow: inset 0 0 0 2px var(--bad); } .chip.c-walk { box-shadow: inset 0 0 0 2px #ff5a5a; background: rgba(255,90,90,0.25); }
-#toasts { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; }
-.toast { text-align: center; padding: 5px 14px 6px; border-radius: 14px; background: var(--panel-strong); animation: toast 2.3s ease-out forwards; max-width: 92vw; }
-.toast b { display: block; font-family: var(--display); font-weight: 800; font-size: clamp(14px, 4.2vw, 18px); line-height: 1.15; }
-.toast span { display: block; font-size: 12px; color: var(--muted); }
-.toast.good b { color: var(--good); } .toast.bad b { color: var(--bad); } .toast.info b { color: #fff; } .toast.star b { color: #ffd23f; }
-@keyframes toast { 0% { opacity: 0; transform: translateY(8px); } 10% { opacity: 1; transform: translateY(0); } 75% { opacity: 1; transform: translateY(-4px); } 100% { opacity: 0; transform: translateY(-10px); } }
 #warns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .warn { display: none; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 9px; line-height: 1.3; background: #ffd23f; color: var(--ink); }
 .warn.out { background: #ff5a5a; color: #fff; }
-/* крупное предупреждение о запасе: всплывает по центру и улетает с уменьшением в плашку под HUD */
-.bigwarn { position: fixed; left: 50%; top: 25%; z-index: 7; transform: translate(-50%, -50%) scale(0.6); opacity: 0; text-align: center; pointer-events: none;
-  padding: 9px 16px 10px; border-radius: 16px; background: #ffd23f; color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.3); width: max-content; max-width: 86vw; }
-.bigwarn b { display: block; font-family: var(--display); font-weight: 800; font-size: clamp(19px, 5.8vw, 34px); line-height: 1.05; letter-spacing: -0.01em; text-wrap: balance; }
-.bigwarn span { display: block; font-size: clamp(11px, 3vw, 15px); font-weight: 700; margin-top: 3px; }
-.bigwarn.out { background: #ff5a5a; color: #fff; }
-.bigwarn.go { animation: bigwarn 2.4s linear forwards; }
-/* всплывает, ~0,9 с держится, затем с разгоном улетает с уменьшением в свою плашку (--tx/--ty задаёт main.js) */
-@keyframes bigwarn {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-  10% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); animation-timing-function: ease-out; }
-  18% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  55% { opacity: 1; transform: translate(-50%, -50%) scale(1); animation-timing-function: ease-in; }
-  92% { opacity: 0.95; transform: translate(calc(-50% + var(--tx, 0px)), calc(-50% + var(--ty, -30vh))) scale(0.22); }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--tx, 0px)), calc(-50% + var(--ty, -30vh))) scale(0.2); }
-}
 .warn.show { display: block; }
 
 /* ---------- управление ---------- */
@@ -102,7 +80,7 @@ body.playing #hud { display: flex; }
 body.playing #controls { display: flex; }
 .cadgrp { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px; background: rgba(30,11,46,0.78);
   box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); pointer-events: auto; touch-action: manipulation; }
-.ctl { border: 0; border-radius: 50%; color: #fff; display: grid; place-items: center; flex: none; transition: transform .12s ease-out, opacity .2s; }
+.ctl { border: 0; border-radius: 50%; color: #fff; display: grid; place-items: center; flex: none; }
 .ctl svg { width: 26px; height: 26px; }
 .cad-minus { width: 52px; height: 52px; background: rgba(255,255,255,0.14); }
 .cad-plus { width: 68px; height: 68px; background: var(--lime); color: var(--ink); box-shadow: 0 0 22px rgba(200,255,26,0.4); }
@@ -112,9 +90,7 @@ body.playing #controls { display: flex; }
 .cad-plus:active, .cad-plus.on { background: #fff; }
 .ctl.lim { opacity: 0.38; }
 /* каденс сбит столкновением: «+» пульсирует, пока игрок не разгонится */
-.cad-plus.need { animation: cadNeed 0.7s ease-in-out infinite; }
-@keyframes cadNeed { 0%, 100% { box-shadow: 0 0 0 0 rgba(200,255,26,0.75), 0 0 22px rgba(200,255,26,0.4); } 60% { box-shadow: 0 0 0 16px rgba(200,255,26,0), 0 0 22px rgba(200,255,26,0.4); } }
-@media (prefers-reduced-motion: reduce) { .cad-plus.need { animation: none; box-shadow: 0 0 0 4px #fff; } }
+.cad-plus.need { box-shadow: 0 0 0 5px #fff, 0 0 0 9px var(--pink); } /* без анимации: в забеге страница не анимирует ничего */
 .cadgrp span { min-width: 64px; font-size: 11px; text-align: center; line-height: 1.1; color: var(--muted); }
 .cadgrp span b { display: block; font-family: var(--display); font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; color: #fff; }
 .cadgrp span b.low { color: #ff8fc4; } /* фактический каденс сейчас ниже выбранного — не хватает запасов, шаг или столкновение */
@@ -313,15 +289,10 @@ details.part[open] summary::after { content: " ▴"; }
   .hud-block { max-width: 360px; }
 }
 @media (max-height: 640px) and (orientation: portrait) {
-  .toast { padding: 3px 12px 4px; } .toast b { font-size: 14px; } .toast span { font-size: 11px; }
   .hud-main { padding: 6px 7px 7px; gap: 5px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .toast { animation: toastR 2.3s linear forwards; }
-  @keyframes toastR { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
   .bar i { transition: none; }
-  .bigwarn.go { animation: bigwarnR 2.4s linear forwards; }
-  @keyframes bigwarnR { 0% { opacity: 0; transform: translate(-50%, -50%); } 10%, 70% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -50%); } }
 }
 </style>
 </head>
@@ -350,7 +321,6 @@ details.part[open] summary::after { content: " ▴"; }
     <div class="route"><b id="hDistrict">Краснопресненская набережная</b><div class="track" id="track"><i id="hProg"></i></div></div>
     <div id="chips"></div>
   </div>
-  <div class="hud-block" id="toasts"></div>
   <div class="hud-block" id="warns">
     <div class="warn" id="wGel"></div>
     <div class="warn" id="wDrink"></div>
@@ -406,7 +376,7 @@ details.part[open] summary::after { content: " ▴"; }
         <dt>Столкновения</dt><dd>любое препятствие — штраф по времени, и каденс падает до 120. Сам он не вернётся: разгоняйся кнопкой + (её можно держать). Бустер поднимает сбитый каденс до 160</dd>
         <dt>Время</dt><dd>секунда игры — минута марафона; быстрее 2:00:00 не пробежать</dd>
       </dl>
-      <details class="part" id="crashLog" hidden><summary>Журнал сбоев</summary><p id="crashText" style="white-space:pre-line;-webkit-user-select:text;user-select:text"></p></details>
+      <details class="part" id="crashLog"><summary>Журнал сбоев</summary><p id="crashText" style="white-space:pre-line;-webkit-user-select:text;user-select:text"></p></details>
       <button class="btn-sec sheet-close" type="button" data-close>Понятно</button>
     </div>
   </div>
@@ -2154,6 +2124,47 @@ details.part[open] summary::after { content: " ▴"; }
   L._stats = () => slots.size;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
+/* Сообщения забега («ГЕЛЬ SiS −10 сек», «ГЕЛЬ — 5 СЕКУНД») — на холсте, а не элементами страницы.
+   Элементы с CSS-анимацией появлялись и удалялись при каждом подборе и столкновении; на iPhone игра замерла ровно в момент
+   подбора (27.12.2026). Теперь каждое сообщение один раз рисуется в свой холстик (их четыре, переиспользуются), дальше — картинка. */
+(function (G) {
+  'use strict';
+  const D = G.DUSTY, M = (D.Msg = { top: 130 }); // top — нижний край плашки HUD, ставит main.js
+  const S = 2, FAM = '"Rubik", system-ui, -apple-system, "Segoe UI", sans-serif', still = () => !!(G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const TONE = { good: '#c8ff1a', bad: '#ff8a3d', info: '#ffffff', star: '#ffd23f' };
+  const free = []; let toasts = [], big = null;
+  function paint(title, sub, look) {
+    const cv = free.pop() || document.createElement('canvas'); if (cv.width !== 760) { cv.width = 760; cv.height = 150; }
+    const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 760, 150); x.scale(S, S); x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    const f1 = '800 ' + look.a + 'px ' + FAM, f2 = '500 ' + look.b + 'px ' + FAM, MAX = 350;
+    x.font = f1; const w1 = Math.min(MAX, x.measureText(title).width); let w2 = 0; if (sub) { x.font = f2; w2 = Math.min(MAX, x.measureText(sub).width); }
+    const w = Math.max(w1, w2) + 28, h = look.a * 1.2 + (sub ? look.b * 1.35 : 0) + 11, x0 = 190 - w / 2;
+    x.fillStyle = look.bg; x.beginPath(); const r = 14; x.moveTo(x0 + r, 0); x.arcTo(x0 + w, 0, x0 + w, h, r); x.arcTo(x0 + w, h, x0, h, r); x.arcTo(x0, h, x0, 0, r); x.arcTo(x0, 0, x0 + w, 0, r); x.closePath(); x.fill();
+    x.font = f1; x.fillStyle = look.fg; x.fillText(title, 190, look.a + 5, MAX); if (sub) { x.font = f2; x.fillStyle = look.dim; x.fillText(sub, 190, look.a * 1.2 + look.b + 5, MAX); }
+    return { cv, h, t: 0 };
+  }
+  const drop = (m) => { if (m && free.length < 4) free.push(m.cv); };
+  M.toast = function (title, sub, tone) { while (toasts.length >= 2) drop(toasts.shift()); toasts.push(paint(title, sub, { a: 17, b: 12, bg: 'rgba(30,11,46,0.86)', fg: TONE[tone] || '#fff', dim: 'rgba(255,247,251,0.75)' })); };
+  M.big = function (title, sub, out) { drop(big); big = paint(title, sub, { a: 23, b: 13, bg: out ? '#ff5a5a' : '#ffd23f', fg: out ? '#fff' : '#1e0b2e', dim: out ? '#fff' : '#1e0b2e' }); };
+  M.clear = function () { toasts.forEach(drop); toasts = []; drop(big); big = null; };
+  const put = (c, m, cx, y, k, a) => { c.globalAlpha = Math.max(0, Math.min(1, a)); c.drawImage(m.cv, cx - 190 * k, y, 380 * k, 75 * k); };
+  M.draw = function (c, W, H, dt) {
+    const calm = still(); let y = M.top + 6;
+    for (let i = 0; i < toasts.length; i++) {
+      const m = toasts[i]; m.t += dt; if (m.t > 2.3) { drop(m); toasts.splice(i--, 1); continue; }
+      const q = m.t / 2.3; put(c, m, W / 2, y + (calm ? 0 : q < 0.08 ? (1 - q / 0.08) * 8 : q > 0.78 ? -(q - 0.78) * 30 : 0), 1, Math.min(q / 0.08, (1 - q) / 0.2)); y += m.h + 4;
+    }
+    if (big) { // всплывает, держится и улетает с уменьшением к плашке HUD — дорогу не закрывает
+      big.t += dt; const q = big.t / 2.4;
+      if (q >= 1) { drop(big); big = null; } else {
+        const y0 = Math.max(H * 0.25 - big.h / 2, y), fly = calm ? 0 : Math.max(0, (q - 0.55) / 0.45), e = fly * fly, pop = calm ? 1 : q < 0.1 ? 0.6 + 4.8 * q : q < 0.18 ? 1.08 - (q - 0.1) : 1, k = pop * (1 - 0.78 * e);
+        put(c, big, W / 2, y0 + (M.top - y0) * e + big.h * (1 - k) / 2, k, Math.min(q / 0.08, (1 - q) / 0.1));
+      }
+    }
+    c.globalAlpha = 1;
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
 </script>
 <script>
 /* part1-design-graphics/render2d.js */
@@ -3207,6 +3218,7 @@ details.part[open] summary::after { content: " ▴"; }
     ctx.globalAlpha = 1;
     drawLabels(labels);
     drawEffects(g, dt);
+    D.Msg.draw(ctx, W, H, dt);
   };
 
   function shadow(c, r) { c.fillStyle = 'rgba(20,10,30,0.28)'; ell(c, 0, 0, r, r * 0.28); c.fill(); }
@@ -5551,10 +5563,12 @@ details.part[open] summary::after { content: " ▴"; }
     grp.traverse((c) => { if (c.isMesh && type !== 'puddle' && !c.userData.noShadow) c.castShadow = true; });
     return grp;
   }
+  // прозрачное двустороннее three.js рисует в два прохода и каждый кадр заново подбирает шейдер — лишняя работа и мусор
+  const onePass = (o) => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; };
   function take(kind, make) {
     let p = pools[kind];
     if (!p) p = pools[kind] = { list: [], used: 0 };
-    if (p.used >= p.list.length) { const o = make(); scene.add(o); p.list.push(o); }
+    if (p.used >= p.list.length) { const o = make(); o.traverse(onePass); scene.add(o); p.list.push(o); }
     const o = p.list[p.used++]; o.visible = true; return o;
   }
   function poolsBegin() { for (const k in pools) pools[k].used = 0; }
@@ -5577,11 +5591,29 @@ details.part[open] summary::after { content: " ▴"; }
   }
 
   /* ---------- мир ---------- */
+  /* Прогрев: до старта один раз рисуем вообще всё, что встретится на трассе, — шейдеры собираются и текстуры уходят в
+     видеопамять здесь, а не рывками посреди забега. Проверка: test/stall.py (сборок в забеге — 0). */
+  let warm = false, frameN = 0;
+  function warmUp(g) {
+    warm = false;
+    for (const type in D.ITEMS) for (const v of D.ITEMS[type].variants || [{ id: '' }]) take('item_' + type + v.id, () => makeItem(type, v.id || undefined));
+    for (const k of ['fanbarrier0', 'fanbarrier1', 'fanbarrier2', 'puddle']) take('obs_' + k, () => makeObstacle(k));
+    for (const k of ['scooter', 'dog', 'camera', 'cup', 'sign', 'flag', 'pflag']) take(k, () => makeObstacle(k));
+    const was = [], look = { skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#111111', shoes: '#ffffff' };
+    for (const c of [crowd, crowdFar]) { c.begin(); for (const female of [false, true]) c.add({ x: 0, z: 0 }, Object.assign({ female }, look), (J) => D.Chars.poseRun(J, 0, 1)); c.end(); }
+    blobs.begin(); blobs.add(0, 0, 0, 1, 1); blobs.end();
+    scene.traverse((o) => {
+      was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false;
+      onePass(o);
+    });
+    renderer.render(scene, camera);
+    for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
+  }
   R.prepare = function (g) {
     if (curGame === g) return;
     if (world) D.World3D.dispose(world, scene);
     world = D.World3D.build(scene, g);
-    curGame = g;
+    curGame = g; warm = true;
     camState.x = 0; camState.y = 3.4; camState.back = 6.9;
   };
 
@@ -5592,16 +5624,14 @@ details.part[open] summary::after { content: " ▴"; }
   // Адаптивное качество: если кадр стабильно дольше 26 мс — по шагу: мягче разрешение → без теней толпы → ещё мягче → без теней.
   // Ровные 30 кадров/с при любом качестве — это ограничение системы (режим энергосбережения iPhone), а не слабый телефон:
   // тогда возвращаем полное качество и больше не трогаем.
-  let ftAvg = 16, qTimer = 0, lastNow = 0, cap30 = 0, qLock = false, qCapped = false, upTimer = 0, upNeed = 600;
+  let ftAvg = 16, qTimer = 0, lastNow = 0, cap30 = 0, qLock = false, qCapped = false, upTimer = 0, upNeed = 600, ups = 0;
   function setQuality(l) {
     const q = QL[l]; qLevel = l;
     const nd = Math.min(maxDpr, q.dpr);
     if (nd !== dpr) { dpr = nd; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); }
     if (crowd && crowd.setShadow) crowd.setShadow(q.crowdShadow);
-    if (renderer.shadowMap.enabled !== q.shadows) {
-      renderer.shadowMap.enabled = q.shadows; sun.castShadow = q.shadows;
-      scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); });
-    }
+    // Тени целиком НЕ выключаем: это пересборка всех шейдеров разом — на iPhone игра замирала (27.12.2026, Лужники).
+    // На самой лёгкой ступени карта теней просто обновляется через два кадра на третий (см. R.render)
   }
   function adapt() {
     const now = performance.now();
@@ -5609,9 +5639,9 @@ details.part[open] summary::after { content: " ▴"; }
     lastNow = now; qTimer++;
     if (qLock) return;
     // тяжёлое место позади (кадры снова быстрые 10 с подряд) — возвращаем качество на шаг; каждый следующий возврат ждёт вдвое дольше
-    if (qLevel > 0 && !qCapped) {
+    if (qLevel > 0 && !qCapped && ups < 1) { // не больше одного возврата за забег: каждая смена пересоздаёт экранный буфер
       upTimer = ftAvg < 18.5 ? upTimer + 1 : 0;
-      if (upTimer > upNeed) { setQuality(qLevel - 1); upTimer = 0; qTimer = 0; upNeed = Math.min(upNeed * 2, 7200); return; }
+      if (upTimer > upNeed) { setQuality(qLevel - 1); ups++; upTimer = 0; qTimer = 0; upNeed = Math.min(upNeed * 2, 7200); return; }
     }
     if (qTimer <= 120) return;
     if (qCapped) { if (ftAvg > 42) { setQuality(QL.length - 1); qLock = true; } return; } // на полном качестве хуже 30 к/с — телефон и правда слабый
@@ -5623,6 +5653,7 @@ details.part[open] summary::after { content: " ▴"; }
   // после обрыва забега (main.js) начинаем на ступень-две легче: n — сколько раз забег уже обрывался
   R.startLighter = (n) => { fxLite = n > 1; setQuality(Math.min(QL.length - 1, 1 + n)); qLock = true; };
   R._setQuality = (l) => { qLock = true; setQuality(Math.max(0, Math.min(QL.length - 1, l))); }; // для проверок в браузере
+  D._scene = () => scene; R._renderer = () => renderer; // для проверок
   R.quality = () => ({ level: qLevel, ft: ftAvg });
   R.render = function (g, dt, state) {
     R.prepare(g);
@@ -5658,6 +5689,8 @@ details.part[open] summary::after { content: " ▴"; }
     sun.target.position.set(g.px, 0, Z(g.pz + 8));
     sun.target.updateMatrixWorld();
 
+    if (warm) { poolsBegin(); warmUp(g); }
+    renderer.shadowMap.autoUpdate = QL[qLevel].shadows; if (!QL[qLevel].shadows && ++frameN % 3 === 0) renderer.shadowMap.needsUpdate = true;
     poolsBegin();
     crowd.begin(); crowdFar.begin(); blobs.begin();
     const zb = Z(g.pz);
@@ -5824,6 +5857,7 @@ details.part[open] summary::after { content: " ▴"; }
 
     renderer.render(scene, camera);
     drawOverlay(g, dt, labels);
+    D.Msg.draw(octx, W, H, dt);
   };
 
   /* ---------- 2D-слой: имена и экранные эффекты ---------- */
@@ -6624,7 +6658,7 @@ details.part[open] summary::after { content: " ▴"; }
     g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane });
     dropRun();
     paused = false; finishDelay = 0; hudT = 0;
-    $('toasts').textContent = ''; clearBig();
+    clearBig();
     state = 'countdown'; countT = 0; countShown = -1; lastStep = 0;
     show(null);
     document.body.classList.add('playing');
@@ -6752,19 +6786,13 @@ details.part[open] summary::after { content: " ▴"; }
     if (g.pacerT > 0) chips += '<span class="chip c-pacer">Пейсер ' + Math.ceil(g.pacerT) + ' с</span>';
     if (g.walking) chips += '<span class="chip c-walk">Идёшь шагом — нужен ' + D.WALK.supplies.filter((k) => g[k] <= 0).map((k) => D.SUPPLY_NAME[k]).join(' и ') + '</span>';
     if (g.knock && !g.walking) chips += '<span class="chip c-slow">Каденс сбит до ' + g.cad + ' — жми «+»</span>';
-    if (chips !== lastChips || force) { $('chips').innerHTML = chips; lastChips = chips; }
+    if (chips !== lastChips) { $('chips').innerHTML = chips; lastChips = chips; }
+    const sh = (chips ? 1 : 0) + '' + g.warn.gel + g.warn.drink + g.warn.food;
+    if (force === 1 || !same('hudH', sh)) D.Msg.top = Math.round($('hud').getBoundingClientRect().bottom) || 130; // под плашкой — место для сообщений
   }
 
-  function toast(title, sub, tone) {
-    const box = $('toasts');
-    while (box.children.length >= 2) box.removeChild(box.firstChild);
-    const el = document.createElement('div');
-    el.className = 'toast ' + tone;
-    const b = document.createElement('b'); b.textContent = title; el.appendChild(b);
-    if (sub) { const s = document.createElement('span'); s.textContent = sub; el.appendChild(s); }
-    box.appendChild(el);
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 2350);
-  }
+  // сообщения рисуются на холсте забега (labels.js, D.Msg), а не элементами страницы
+  function toast(title, sub, tone) { D.Msg.toast(title, sub, tone); }
 
   // Крупное предупреждение о запасе: всплывает по центру и улетает с уменьшением в свою плашку под HUD.
   // Несколько подряд — по очереди: следующее появляется, когда предыдущее уже улетает.
@@ -6773,7 +6801,7 @@ details.part[open] summary::after { content: " ▴"; }
   function bigWarn(res, out, custom) { bigQueue.push({ res, out, custom }); if (!bigBusy) nextBig(); }
   function clearBig() {
     bigQueue.length = 0; bigBusy = false;
-    for (const el of document.querySelectorAll('.bigwarn')) el.remove();
+    D.Msg.clear();
   }
   function nextBig() {
     const it = bigQueue.shift();
@@ -6782,24 +6810,9 @@ details.part[open] summary::after { content: " ▴"; }
     if (it.custom ? !g.walking : it.out ? g[it.res] > 0 : !g.warn[it.res] || g[it.res] <= 0) return nextBig();
     bigBusy = true;
     const w = { gel: ['ГЕЛЬ', 'ГЕЛЯ', 'гель'], drink: ['ПИТЬЁ', 'ПИТЬЯ', 'питьё'], food: ['ЕДА', 'ЕДЫ', 'еду'] }[it.res];
-    const el = document.createElement('div');
-    el.className = 'bigwarn' + (it.out ? ' out' : '');
     const walkRes = D.WALK.supplies.includes(it.res);
-    const b = document.createElement('b'); b.textContent = it.custom ? it.custom[0] : it.out ? 'НЕТ ' + w[1] : w[0] + ' — 5 СЕКУНД'; el.appendChild(b);
-    const s = document.createElement('span');
-    s.textContent = it.custom ? it.custom[1] : it.out ? (walkRes ? 'через секунду — шаг. Подбери ' + w[2] : 'каденс −' + D.CAD.empty + ' — подбери ' + w[2]) : 'скоро закончится — возьми ' + w[2];
-    el.appendChild(s);
-    document.body.appendChild(el);
-    // цель полёта — центр плашки этого запаса; анимацию запускаем сразу, без ожидания кадра (на слабых устройствах кадр бывает долгим)
-    const pill = $({ gel: 'wGel', drink: 'wDrink', food: 'wFood' }[it.res]);
-    const r = el.getBoundingClientRect(), p = pill.getBoundingClientRect();
-    if (p.width) {
-      el.style.setProperty('--tx', (p.left + p.width / 2 - (r.left + r.width / 2)) + 'px');
-      el.style.setProperty('--ty', (p.top + p.height / 2 - (r.top + r.height / 2)) + 'px');
-    }
-    el.classList.add('go');
-    el.addEventListener('animationend', () => el.remove());
-    setTimeout(() => el.remove(), 6000); // если анимация так и не запустилась
+    D.Msg.big(it.custom ? it.custom[0] : it.out ? 'НЕТ ' + w[1] : w[0] + ' — 5 СЕКУНД',
+      it.custom ? it.custom[1] : it.out ? (walkRes ? 'через секунду — шаг. Подбери ' + w[2] : 'каденс −' + D.CAD.empty + ' — подбери ' + w[2]) : 'скоро закончится — возьми ' + w[2], it.out);
     setTimeout(nextBig, 1300);
   }
 
@@ -6966,12 +6979,15 @@ details.part[open] summary::after { content: " ▴"; }
     else if (!paused) A.setPaused(false);
   });
   G.addEventListener('pagehide', () => { if (state === 'run') saveRun(true); if ((state === 'run' || state === 'countdown') && !paused) setPause(true); });
-  G.addEventListener('resize', () => R && R.resize());
+  G.addEventListener('resize', () => { if (R) R.resize(); if (g) updateHUD(1); });
   if (reduceMQ && reduceMQ.addEventListener) reduceMQ.addEventListener('change', () => R && R.setReduced(reduceMQ.matches));
 
   /* ---------- игровой цикл ---------- */
   let heroOn = true;
+  // замирание: кадр дольше 0,5 с. Пишем в журнал, что именно тормозило и что было перед этим
+  const part = { rules: 0, events: 0, draw: 0 }; let lastEv = '';
   function frame(now) {
+    if (state === 'run' && !paused && last && now - last > 500 && now - last < 60000 && !document.hidden && g && g.t > 1) keepLog('Замирание ' + ((now - last) / 1000).toFixed(1).replace('.', ',') + ' с на ' + D.zToKm(g.pz).toFixed(1).replace('.', ',') + ' км, сборка ' + VER + ': рисование ' + Math.round(part.draw) + ' мс, правила ' + Math.round(part.rules) + ' мс, события ' + Math.round(part.events) + ' мс, качество ' + (R.quality ? R.quality().level : '2D') + (lastEv ? ', перед этим: ' + lastEv : '') + '.');
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000 || 0));
     last = now;
     try {
@@ -6993,8 +7009,9 @@ details.part[open] summary::after { content: " ▴"; }
           A.updateCrowd(0.7); A.roar(0.7); // старт: болельщики шумят
           R.render(g, dt, { musicLevel: 0 });
         } else if (state === 'run') {
-          D.update(g, dt);
-          handleEvents();
+          const p0 = performance.now(); D.update(g, dt); const p1 = performance.now();
+          if (g.events.length) lastEv = g.events.map((e) => e.kind + (e.type ? ' ' + e.type : '')).join(', ');
+          handleEvents(); const p2 = performance.now(); part.rules = p1 - p0; part.events = p2 - p1;
           bbTick(); saveRun();
           // техно DJ KIM: в Лужниках — на всю зону поддержки, на точках Дасти — слышно издалека, на малых — тише
           let lvl = 0;
@@ -7012,7 +7029,7 @@ details.part[open] summary::after { content: " ▴"; }
           A.updatePack(packNear(g), zk >= D.TRACK_KM[0] && zk <= D.TRACK_KM[1]);
           stepSound(zk >= D.TRACK_KM[0] && zk <= D.TRACK_KM[1]);
           if (g.finished) { state = 'finishing'; finishDelay = 0; }
-          R.render(g, dt, { musicLevel: lvl });
+          const p3 = performance.now(); R.render(g, dt, { musicLevel: lvl }); part.draw = performance.now() - p3;
           hudT -= dt; if (hudT <= 0) { updateHUD(); hudT = 0.2; }
         } else if (state === 'finishing') {
           // после финиша бегун плавно сбавляет; мир для результата уже зафиксирован
@@ -7046,7 +7063,7 @@ details.part[open] summary::after { content: " ▴"; }
      если забег оборвался без финиша, паузы и кнопки «Меню», при следующем запуске показываем на заставке, что было в последнюю
      секунду. `?gfx=2d` в адресе — запуск без 3D (проверить, не в графике ли дело); звук отключается кнопкой. */
   const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
-  const VER = '27.12-б'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
+  const VER = '27.12-в'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
   const BB = 'dusty_blackbox', bbLog = [];
   let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
   // последнее касание: где началось (в долях экрана), куда и на сколько сдвинулось — жест от края экрана iPhone может увести страницу
@@ -7090,7 +7107,7 @@ details.part[open] summary::after { content: " ▴"; }
   function keepLog(txt) {
     let a = [];
     try { a = JSON.parse(G.localStorage.getItem('dusty_crashes') || '[]'); if (txt) { a.unshift(txt); a = a.slice(0, 5); G.localStorage.setItem('dusty_crashes', JSON.stringify(a)); } } catch (e) { if (txt) a = [txt]; }
-    $('crashLog').hidden = !a.length; $('crashText').textContent = a.join('\n\n');
+    $('crashText').textContent = 'Сборка ' + VER + '. ' + (a.length ? '\n\n' + a.join('\n\n') : 'Сбоев и замираний не записано.');
   }
   G.addEventListener('error', (e) => bbNote('ошибка: ' + (e.message || (e.target && e.target.tagName) || '?')));
   G.addEventListener('unhandledrejection', (e) => bbNote('отказ: ' + (e.reason && e.reason.message || e.reason)));

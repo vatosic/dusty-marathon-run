@@ -239,10 +239,12 @@
     grp.traverse((c) => { if (c.isMesh && type !== 'puddle' && !c.userData.noShadow) c.castShadow = true; });
     return grp;
   }
+  // прозрачное двустороннее three.js рисует в два прохода и каждый кадр заново подбирает шейдер — лишняя работа и мусор
+  const onePass = (o) => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; };
   function take(kind, make) {
     let p = pools[kind];
     if (!p) p = pools[kind] = { list: [], used: 0 };
-    if (p.used >= p.list.length) { const o = make(); scene.add(o); p.list.push(o); }
+    if (p.used >= p.list.length) { const o = make(); o.traverse(onePass); scene.add(o); p.list.push(o); }
     const o = p.list[p.used++]; o.visible = true; return o;
   }
   function poolsBegin() { for (const k in pools) pools[k].used = 0; }
@@ -265,11 +267,29 @@
   }
 
   /* ---------- мир ---------- */
+  /* Прогрев: до старта один раз рисуем вообще всё, что встретится на трассе, — шейдеры собираются и текстуры уходят в
+     видеопамять здесь, а не рывками посреди забега. Проверка: test/stall.py (сборок в забеге — 0). */
+  let warm = false, frameN = 0;
+  function warmUp(g) {
+    warm = false;
+    for (const type in D.ITEMS) for (const v of D.ITEMS[type].variants || [{ id: '' }]) take('item_' + type + v.id, () => makeItem(type, v.id || undefined));
+    for (const k of ['fanbarrier0', 'fanbarrier1', 'fanbarrier2', 'puddle']) take('obs_' + k, () => makeObstacle(k));
+    for (const k of ['scooter', 'dog', 'camera', 'cup', 'sign', 'flag', 'pflag']) take(k, () => makeObstacle(k));
+    const was = [], look = { skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#111111', shoes: '#ffffff' };
+    for (const c of [crowd, crowdFar]) { c.begin(); for (const female of [false, true]) c.add({ x: 0, z: 0 }, Object.assign({ female }, look), (J) => D.Chars.poseRun(J, 0, 1)); c.end(); }
+    blobs.begin(); blobs.add(0, 0, 0, 1, 1); blobs.end();
+    scene.traverse((o) => {
+      was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false;
+      onePass(o);
+    });
+    renderer.render(scene, camera);
+    for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
+  }
   R.prepare = function (g) {
     if (curGame === g) return;
     if (world) D.World3D.dispose(world, scene);
     world = D.World3D.build(scene, g);
-    curGame = g;
+    curGame = g; warm = true;
     camState.x = 0; camState.y = 3.4; camState.back = 6.9;
   };
 
@@ -280,16 +300,14 @@
   // Адаптивное качество: если кадр стабильно дольше 26 мс — по шагу: мягче разрешение → без теней толпы → ещё мягче → без теней.
   // Ровные 30 кадров/с при любом качестве — это ограничение системы (режим энергосбережения iPhone), а не слабый телефон:
   // тогда возвращаем полное качество и больше не трогаем.
-  let ftAvg = 16, qTimer = 0, lastNow = 0, cap30 = 0, qLock = false, qCapped = false, upTimer = 0, upNeed = 600;
+  let ftAvg = 16, qTimer = 0, lastNow = 0, cap30 = 0, qLock = false, qCapped = false, upTimer = 0, upNeed = 600, ups = 0;
   function setQuality(l) {
     const q = QL[l]; qLevel = l;
     const nd = Math.min(maxDpr, q.dpr);
     if (nd !== dpr) { dpr = nd; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); }
     if (crowd && crowd.setShadow) crowd.setShadow(q.crowdShadow);
-    if (renderer.shadowMap.enabled !== q.shadows) {
-      renderer.shadowMap.enabled = q.shadows; sun.castShadow = q.shadows;
-      scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); });
-    }
+    // Тени целиком НЕ выключаем: это пересборка всех шейдеров разом — на iPhone игра замирала (27.12.2026, Лужники).
+    // На самой лёгкой ступени карта теней просто обновляется через два кадра на третий (см. R.render)
   }
   function adapt() {
     const now = performance.now();
@@ -297,9 +315,9 @@
     lastNow = now; qTimer++;
     if (qLock) return;
     // тяжёлое место позади (кадры снова быстрые 10 с подряд) — возвращаем качество на шаг; каждый следующий возврат ждёт вдвое дольше
-    if (qLevel > 0 && !qCapped) {
+    if (qLevel > 0 && !qCapped && ups < 1) { // не больше одного возврата за забег: каждая смена пересоздаёт экранный буфер
       upTimer = ftAvg < 18.5 ? upTimer + 1 : 0;
-      if (upTimer > upNeed) { setQuality(qLevel - 1); upTimer = 0; qTimer = 0; upNeed = Math.min(upNeed * 2, 7200); return; }
+      if (upTimer > upNeed) { setQuality(qLevel - 1); ups++; upTimer = 0; qTimer = 0; upNeed = Math.min(upNeed * 2, 7200); return; }
     }
     if (qTimer <= 120) return;
     if (qCapped) { if (ftAvg > 42) { setQuality(QL.length - 1); qLock = true; } return; } // на полном качестве хуже 30 к/с — телефон и правда слабый
@@ -311,6 +329,7 @@
   // после обрыва забега (main.js) начинаем на ступень-две легче: n — сколько раз забег уже обрывался
   R.startLighter = (n) => { fxLite = n > 1; setQuality(Math.min(QL.length - 1, 1 + n)); qLock = true; };
   R._setQuality = (l) => { qLock = true; setQuality(Math.max(0, Math.min(QL.length - 1, l))); }; // для проверок в браузере
+  D._scene = () => scene; R._renderer = () => renderer; // для проверок
   R.quality = () => ({ level: qLevel, ft: ftAvg });
   R.render = function (g, dt, state) {
     R.prepare(g);
@@ -346,6 +365,8 @@
     sun.target.position.set(g.px, 0, Z(g.pz + 8));
     sun.target.updateMatrixWorld();
 
+    if (warm) { poolsBegin(); warmUp(g); }
+    renderer.shadowMap.autoUpdate = QL[qLevel].shadows; if (!QL[qLevel].shadows && ++frameN % 3 === 0) renderer.shadowMap.needsUpdate = true;
     poolsBegin();
     crowd.begin(); crowdFar.begin(); blobs.begin();
     const zb = Z(g.pz);
@@ -512,6 +533,7 @@
 
     renderer.render(scene, camera);
     drawOverlay(g, dt, labels);
+    D.Msg.draw(octx, W, H, dt);
   };
 
   /* ---------- 2D-слой: имена и экранные эффекты ---------- */

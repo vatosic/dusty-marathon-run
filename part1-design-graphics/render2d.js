@@ -1048,6 +1048,7 @@
     ctx.globalAlpha = 1;
     drawLabels(labels);
     drawEffects(g, dt);
+    D.Msg.draw(ctx, W, H, dt);
   };
 
   function shadow(c, r) { c.fillStyle = 'rgba(20,10,30,0.28)'; ell(c, 0, 0, r, r * 0.28); c.fill(); }
