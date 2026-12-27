@@ -1,6 +1,7 @@
 /* Проверка игровых правил: node test/test.js */
 require('../part2-logic-tech/data.js');
 require('../part2-logic-tech/prizes.js');
+require('../part2-logic-tech/achievements.js');
 require('../part2-logic-tech/club.js');
 require('../part2-logic-tech/shouts.js');
 require('../part2-logic-tech/sim.js');
@@ -723,6 +724,25 @@ function fmt(s) { s = Math.round(s); return Math.floor(s / 3600) + ':' + String(
   const g = D.newGame(D.clubParticipants(), 5, { level: 6, route: 'moon' }); ok(g.level === 6 && g.route === 'moon' && D.R.gravity < D.GRAVITY, 'Луна запускается'); g.finalPos = 1; g.clean = true; ok(D.points(g) === 0, 'за Луну очков нет');
   const peak = D.R.jumpV * D.R.jumpV / 2 / D.R.gravity; ok(peak > D.OBST.photographer.h && peak < D.OBST.truck.h, 'на Луне перепрыгнешь всех, кроме сыровоза: ' + peak.toFixed(2));
   D.setRoute('moscow'); ok(!D.R.gravity && !D.R.rowT, 'на Земле притяжение прежнее');
+}
+
+/* ---------- ачивки ---------- */
+{
+  const fs = require('fs'), dir = __dirname + '/../part1-design-graphics/prizes/', gear = fs.readFileSync(__dirname + '/../part1-design-graphics/gear3d.js', 'utf8');
+  ok(D.ACHS.length === 15 && new Set(D.ACHS.map((a) => a.id)).size === 15 && [0, 1, 2].every((i) => D.ACHS.filter((a) => a.shelf === i).length === 5), 'пятнадцать ачивок, три полки по пять');
+  for (const a of D.ACHS) { ok(fs.existsSync(dir + a.look + '.webp') && new RegExp('^    ' + a.look + '\\(', 'm').test(gear), a.id + ': есть картинка и модель'); ok(D.prize(a.id) === a && D.prizeSlot(a) === a.slot && a.note && a.how && !/[.]$/.test(a.note + a.how), a.id + ': вещь в общей копилке, тексты на месте'); for (const x of ['m', 'f']) { D.sex = x; ok(!/[{}|]/.test(D.say(a.name) + D.say(a.note) + D.say(a.title) + D.say(a.how)), a.id + ' ' + x + ': без скобок'); } D.sex = 'm'; }
+  const run = (o) => Object.assign({ route: 'moscow', finalPos: 30, total: 142, overtakes: 112, forgiven: null }, o, { stats: Object.assign({ hits: { puddle: 1 }, items: {}, jumps: {}, shots: 0, walkSec: 0 }, (o || {}).stats) });
+  const give = (o, c, bk, b) => D.giveAchs(b || D.prizeBag(null), bk || D.achBook(null), run(o), Object.assign({ best: {}, hour: 14 }, c)).map((a) => a.look).join();
+  ok(give() === '', 'обычный забег днём ачивок не даёт'); ok(give({ stats: { hits: {} } }) === 'gloves' && give({ forgiven: 'dog', stats: { hits: {} } }) === '', 'перчатки — без столкновений, стёртое шотом не в счёт');
+  ok(give({ route: 'forest', stats: { hits: { truck: 1 } } }) === 'antlers' && give({ stats: { hits: { truck: 1 } } }) === '', 'рога — только за лося'); ok(give({ stats: { hits: { dog: 12, puddle: 8 } } }) === 'cast' && give({ stats: { hits: { dog: 19 } } }) === '', 'гипс — ровно за двадцать');
+  ok(give({ stats: { shots: 6 } }) === 'straws' && give({ stats: { walkSec: 10.2 } }) === 'cane' && give({ stats: { walkSec: 9.9 } }) === '', 'каска и трость'); ok(give({ finalPos: 142 }) === 'duck', 'утка — последнему');
+  ok(give(0, { hour: 6 }) === 'lamp' && give(0, { hour: 7 }) === '' && give(0, { hour: 23 }) === 'slippers' && give(0, { hour: 2 }) === 'slippers' && give(0, { hour: 4 }) === 'lamp', 'утро и ночь'); ok(give(0, { best: { 1: 1, 2: 3, 3: 2, 4: 3, 5: 3 } }) === 'belt' && give(0, { best: { 1: 1, 2: 3, 3: 2, 4: 4, 5: 3 } }) === '', 'пояс — пять троек');
+  const bk = D.achBook({ sum: { runs: 'x', food: -5, passed: 390, crew: 3.7 } }), b = D.prizeBag(null); ok(bk.sum.runs === 0 && bk.sum.food === 0 && bk.sum.crew === 3, 'испорченные счётчики чинятся');
+  ok(give({ stats: { items: { highfive: 7 } } }, 0, bk, b) === 'spoiler' && b.on.back === 'a-spoiler', 'спойлер — за пятьсот обгонов, сразу на спине'); for (let i = 0; i < 9; i++) give({ overtakes: 0, stats: { items: { food: 5, highfive: i ? 0 : 3 }, jumps: { puddle: 4 } } }, 0, bk, b);
+  ok(['a-foil', 'a-foam', 'a-boots', 'a-bananas'].every((id) => b.got[id]) && b.on.back === 'a-spoiler' && b.on.hand === 'a-foam', 'счётчики копятся; занятое место новая вещь не отбирает'); ok(!b.got['a-cone'], 'чего не заработал, того нет');
+  const g = D.newGame(D.clubParticipants(), 11, { level: 1, route: 'forest' }); ok(!D.achLive(g, D.achBook(null), {}).length, 'на старте ничего не выполнено'); g.stats.shots = 6; g.stats.hits.truck = 1; ok(D.achLive(g, D.achBook(null), {}).map((a) => a.look).join() === 'straws,antlers' && !D.achLive(g, D.achBook(null), { 'a-straws': 1, 'a-antlers': 1 }).length, 'на бегу видно выполненное, один раз');
+  // прыжок через лужу засчитывается один раз, наезд — нет
+  for (const jump of [true, false]) { const q = D.newGame([], 5, { level: 1, route: 'moscow' }), o = { type: 'puddle', lane: 1, x: 0, z: 0, kind: 'obs' }; q.pz = 60; q.t = 5; q.speed = 15; q.gel = q.drink = q.food = 20; o.z = q.pz + 4; q.plan.objs.length = 0; q.plan.objs.push(o); q.plan.rows.length = 0; q.objIdx = 0; q.lane = 1; q.px = 0; for (let i = 0; i < 70; i++) { if (jump && !o._u && o.z - q.pz < 2.4) { o._u = 1; D.act(q, 'jump'); } D.update(q, 1 / 60); } ok(((q.stats.jumps || {}).puddle || 0) === (jump ? 1 : 0) && !!o.hit === !jump, jump ? 'лужа перепрыгнута' : 'лужа по самому центру'); }
 }
 
 console.log(`\n${passes} проверок пройдено, ${fails} не пройдено`);

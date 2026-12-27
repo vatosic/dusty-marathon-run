@@ -80,20 +80,22 @@
 
   /* ---------- надеть ---------- */
   // on — { head, back, feet, … } из копилки призов (id), force — вещь на голову поверх выбора (на Луне шлем обязателен)
+  // место → кости, на которых висит вещь. У вещи могут быть свои (MAKE.look.bones); для левой и правой — s = −1 и 1
+  const SLOTS = { head: ['head'], back: ['spineC'], feet: ['footL', 'footR'] }, SHOES = { goldshoes: ['#ffb81c', '#fff0b0'] };
+  MAKE.goldshoes = MAKE.heel; MAKE.nocap = ['ushanka', 'laurel']; // под ними кепки нет: козырёк торчит насквозь
+  P3.kit = { MAKE, SLOTS, SHOES, soft, metal, mesh, fur, own }; // вещи за ачивки — gear3d.js
   P3.wear = function (rig, on, force) {
     const bone = (n) => rig.mesh.skeleton.bones.find((b) => b.name === n), cur = rig._wear || (rig._wear = {});
-    const look = (s) => { const p = on && D.prize && D.prize(on[s]); return p && p.kind === 'wear' ? p.look : null; };
-    const want = { head: force || look('head'), back: look('back'), feet: look('feet') };
-    for (const s of ['head', 'back', 'feet']) {
+    const look = (s) => { const p = on && D.prize && D.prize(on[s]); return p && p.kind === 'wear' && MAKE[p.look] ? p.look : null; }, want = {};
+    for (const s in SLOTS) want[s] = (s === 'head' && force) || look(s);
+    for (const s in SLOTS) {
       if ((cur[s] || {}).look === (want[s] || undefined)) continue;
-      if (cur[s]) { for (const o of cur[s].parts) { o.parent.remove(o); o.traverse((q) => { if (q.geometry) q.geometry.dispose(); if (q.material && q.material !== gm && q.material.dispose) q.material.dispose(); }); } delete cur[s]; }
-      const cols = rig.cols; if (s === 'feet' && cols) { const set = (i, hex) => { const c = new THREE.Color(hex); cols[i].set(c.r, c.g, c.b, 1); }; set(8, want.feet ? '#ffb81c' : rig.look.shoes || '#f4f4f4'); set(9, want.feet ? '#fff0b0' : '#f2f2f2'); }
+      if (cur[s]) { for (const o of cur[s].parts) { o.parent.remove(o); if (o.userData.tex) o.userData.tex.dispose(); o.traverse((q) => { if (q.geometry) q.geometry.dispose(); if (q.material && q.material !== gm && q.material.dispose) q.material.dispose(); }); } delete cur[s]; }
+      if (s === 'feet' && rig.cols) { const set = (i, hex) => { const c = new THREE.Color(hex); rig.cols[i].set(c.r, c.g, c.b, 1); }, c = SHOES[want.feet] || [rig.look.shoes || '#f4f4f4', '#f2f2f2']; set(8, c[0]); set(9, c[1]); }
       if (!want[s]) continue;
-      const parts = []; if (s === 'feet') for (const [n, q] of [['footL', -1], ['footR', 1]]) { const o = MAKE.heel(q); bone(n).add(o); parts.push(o); } else { const o = MAKE[want[s]](); bone(s === 'head' ? 'head' : 'spineC').add(o); parts.push(o); }
-      cur[s] = { look: want[s], parts };
+      const make = MAKE[want[s]], parts = (make.bones || SLOTS[s]).map((n) => { const o = make(/L$/.test(n) ? -1 : 1, rig); bone(n).add(o); return o; }); cur[s] = { look: want[s], parts };
     }
-    // под шлемом и ушанкой кепка не нужна: козырёк торчит сквозь мех и стекло
-    if (rig.cols) rig.cols[10].w = want.head === 'ushanka' || want.head === 'laurel' ? 0 : rig.look.cap ? 1 : 0;
+    if (rig.cols) rig.cols[10].w = MAKE.nocap.includes(want.head) ? 0 : rig.look.cap ? 1 : 0;
   };
   // run: 0 — стоит, 1 — бежит
   P3.animate = function (rig, t, run) { const c = rig._wear; if (c) for (const s in c) for (const o of c[s].parts) if (o.userData.animate) o.userData.animate(t, run); };

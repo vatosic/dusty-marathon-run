@@ -150,16 +150,18 @@
     const p = prog(), n = g.level, pass = g.finalPos <= D.PASS, got = trial ? 0 : D.points(g), w = week();
     const prize = D.givePrizes(trial ? D.prizeBag(bag()) : bag(), n, g.finalPos), moon = n === D.LEVEL_MAX && g.finalPos === 1;
     const fresh = pass && !trial && n === p.open && n < D.LEVEL_MAX;
+    let achs = [];
     if (!trial) {
       if (!p.best[n] || g.finalPos < p.best[n]) p.best[n] = g.finalPos;
       if (fresh) p.open = n + 1;
       if (pass && n < D.LEVEL_MAX) p.sel = n + 1; // дальше — следующий забег
       if (moon) { p.moon = 1; p.sel = MOON; }
       if (got) { w.runs.push(got); w.runs = w.runs.sort((a, b) => b - a).slice(0, D.WEEK_BEST); save('dusty_week'); }
+      achs = D.giveAchs(bag(), book(), g, { best: p.best, hour: new Date().getHours() }); if (achs.length) { tab = 'ach'; for (const a of achs) picked['a' + a.shelf] = a.id; } else tab = 'race'; save('dusty_ach');
       save('dusty_stage'); save('dusty_prizes');
     }
     showStages(); showPrizes(); dress();
-    return { pass, fresh, got, moon, prize, sum: D.weekSum(w.runs), next: moon ? D.SECRET : n < D.LEVEL_MAX ? D.STAGES[n] : null };
+    return { pass, fresh, got, moon, prize, achs, sum: D.weekSum(w.runs), next: moon ? D.SECRET : n < D.LEVEL_MAX ? D.STAGES[n] : null };
   }
 
   /* ---------- призы: шкаф и карточка на финише ---------- */
@@ -171,17 +173,30 @@
     : p.kind === 'paper' ? '<span class="pz-paper"><b>Справка</b><i></i><i></i><i></i><u>Dusty</u></span>'
     : '<img alt="" src="' + pic((p.kind === 'trail' ? 't_' : '') + p.look) + '">' + (p.kind === 'medal' && place ? '<em>' + place + '</em>' : ''));
   let picked = {}; // что рассматривают в каждом ряду шкафа
-  function showPrizes() {
-    const b = showMe === 'prizes' ? D.PRIZES.reduce((q, p) => { q.got[p.id] = [0, 1, 2, 3, 7, 41][p.tier]; return q; }, { got: {}, on: bag().on }) : bag(), p = prog(), moon = p.moon || showMe, all = D.PRIZES.filter((q) => q.race <= D.LEVEL_MAX || moon), have = all.filter((q) => b.got[q.id]).length;
-    $('prizeCount').textContent = have + ' из ' + all.length; $('prizeBtn').querySelector('img').src = pic((D.prize(b.on.head) || D.prize(b.on.back) || {}).look || 'ushanka'); $('prizeBtn').classList.toggle('none', !have);
-    const t = D.prize(b.on.title); $('myTitle').textContent = t ? D.say(t.name) : ''; $('myTitle').hidden = !t;
-    $('prizeList').innerHTML = D.STAGES.concat(moon ? [D.SECRET] : []).map((st, i) => {
-      const n = i + 1, row = D.PRIZES.filter((q) => q.race === n), cur = row.find((q) => q.id === picked[n]) || row.find((q) => b.got[q.id]) || row[0], got = b.got[cur.id], slot = D.prizeSlot(cur), on = slot && b.on[slot] === cur.id;
-      return '<li><h3>' + h(st.name) + '<span>' + h(trackName(n)) + '</span></h3><div class="pz-row">' + row.map((q) => '<button type="button" data-prize="' + q.id + '" class="' + (b.got[q.id] ? '' : 'no ') + (q === cur ? 'cur ' : '') + (D.prizeSlot(q) && b.on[D.prizeSlot(q)] === q.id ? 'on' : '') + '" aria-label="' + h(b.got[q.id] ? q.name : 'Не выиграно: ' + TIER[q.tier]) + '">' + prizePic(q, b.got[q.id]) + '</button>').join('') + '</div>' +
-        '<div class="pz-info"><p><b>' + (got ? h(cur.name) : TIER[cur.tier][0].toUpperCase() + TIER[cur.tier].slice(1)) + '</b><span>' + (got ? h(cur.note) + '.' : cur.tier === 1 ? h(cur.hint) + '. Первый забирает заодно шлейф и звание.' : cur.tier === 2 ? 'Шлейф. Останется за тобой в любом забеге.' : cur.tier === 3 ? 'Звание. Подпись под твоим именем.' : cur.tier === 4 ? 'Деревянная медаль. Первой тройке не дают, как ни проси.' : 'Просто добеги. Не очень быстро.') + '</span></p>' +
-        (got && slot ? '<button type="button" class="pz-on" data-wear="' + cur.id + '">' + (on ? 'Снять' : KIND[cur.kind][0].toUpperCase() + KIND[cur.kind].slice(1)) + '</button>' : '') + '</div></li>';
-    }).join('');
+  let tab = 'race'; // какая половина шкафа открыта: призы за места или ачивки
+  const book = () => { const b = load('dusty_ach', {}); if (!b.ok) { mem.dusty_ach = D.achBook(b); Object.defineProperty(mem.dusty_ach, 'ok', { value: true }); } return mem.dusty_ach; };
+  // полка: ряд вещей и строка про выбранную. tell(q, есть ли) → [заголовок, текст, полоска 0…1 или null]
+  function shelf(key, title, sub, row, b, tell) {
+    const cur = row.find((q) => q.id === picked[key]) || row.find((q) => b.got[q.id]) || row[0], got = b.got[cur.id], slot = D.prizeSlot(cur), on = slot && b.on[slot] === cur.id, [name, text, bar] = tell(cur, got);
+    return '<li><h3>' + h(title) + '<span>' + h(sub) + '</span></h3><div class="pz-row">' + row.map((q) => { const w = D.prizeSlot(q); return '<button type="button" data-prize="' + q.id + '" data-shelf="' + key + '" class="' + (b.got[q.id] ? '' : 'no ') + (q === cur ? 'cur ' : '') + (w && b.on[w] === q.id ? 'on' : '') + '" aria-label="' + h(b.got[q.id] ? q.name : 'Ещё нет: ' + tell(q)[0]) + '">' + prizePic(q, b.got[q.id]) + '</button>'; }).join('') + '</div>' +
+      '<div class="pz-info"><p><b>' + h(name) + '</b><span>' + h(text) + '</span>' + (bar == null ? '' : '<i class="pz-bar"><u style="width:' + Math.round(bar * 100) + '%"></u></i>') + '</p>' + (got && slot ? '<button type="button" class="pz-on" data-wear="' + cur.id + '">' + (on ? 'Снять' : KIND[cur.kind][0].toUpperCase() + KIND[cur.kind].slice(1)) + '</button>' : '') + '</div></li>';
   }
+  const LOCKED = ['', null, 'Шлейф. Останется за тобой в любом забеге.', 'Звание. Подпись под твоим именем.', 'Деревянная медаль. Первой тройке не дают, как ни проси.', 'Просто добеги. Не очень быстро.'];
+  function showPrizes() {
+    const p = prog(), moon = p.moon || showMe, all = D.PRIZES.filter((q) => q.race <= D.LEVEL_MAX || moon), full = all.concat(D.ACHS), b = showMe === 'prizes' ? full.reduce((q, r) => { q.got[r.id] = [1, 1, 2, 3, 7, 41][r.tier]; return q; }, { got: {}, on: bag().on }) : bag();
+    const n = (l) => l.filter((q) => b.got[q.id]).length, have = n(full), best = p.best, bk = book();
+    $('prizeCount').textContent = have + ' из ' + full.length; $('prizeBtn').querySelector('img').src = pic((D.prize(b.on.head) || D.prize(b.on.back) || D.prize(b.on.waist) || {}).look || 'ushanka'); $('prizeBtn').classList.toggle('none', !have);
+    const t = D.prize(b.on.title); $('myTitle').textContent = t ? D.say(t.name) : ''; $('myTitle').hidden = !t;
+    for (const [id, k, l, name] of [['tabRace', 'race', all, 'За места'], ['tabAch', 'ach', D.ACHS, 'Ачивки']]) { $(id).setAttribute('aria-pressed', tab === k); $(id).innerHTML = name + ' <small>' + n(l) + ' из ' + l.length + '</small>'; }
+    $('prizeGoal').textContent = tab === 'ach' ? 'Каждая ачивка даёт вещь. Некоторые секретные: сделай что-нибудь странное и узнаешь.' : 'Приз дают за любое место, даже за сороковое. Что надеваешь здесь, в том и бежишь.';
+    $('prizeList').innerHTML = tab === 'ach' ? D.ACH_SHELVES.map(([title, sub], i) => shelf('a' + i, title, sub, D.ACHS.filter((a) => a.shelf === i), b, (a, got) => {
+      if (got) return [a.name, a.title + '. ' + a.note + '.', null];
+      if (a.hint) return ['Секретная', a.hint + '.', null];
+      const k = D.achHave(a, bk, best); return [a.title, a.how + '.' + (a.sum || a.id === 'a-belt' ? ' Пока ' + k + ' из ' + a.need + '.' : ''), a.sum || a.id === 'a-belt' ? k / a.need : null];
+    })).join('') : D.STAGES.concat(moon ? [D.SECRET] : []).map((st, i) => shelf('r' + (i + 1), st.name, trackName(i + 1), D.PRIZES.filter((q) => q.race === i + 1), b, (q, got) => got ? [q.name, q.note + '.', null]
+      : [TIER[q.tier][0].toUpperCase() + TIER[q.tier].slice(1), q.tier === 1 ? q.hint + '. Первый забирает заодно шлейф и звание.' : LOCKED[q.tier], null])).join('');
+  }
+  for (const [id, k] of [['tabRace', 'race'], ['tabAch', 'ach']]) $(id).addEventListener('click', () => { tab = k; showPrizes(); A.play('click'); });
   /* Кто бежит: парень или девушка (решение заказчика, 28.12.2026). По умолчанию — как в профиле: приложение открывает игру
      с ?sex=F или ?sex=M (поле gender из /me). Своя кнопка на заставке важнее профиля и запоминается. */
   function setSex(v, keep) {
@@ -196,16 +211,22 @@
   const toggle = (id) => { const p = D.prize(id), s = p && D.prizeSlot(p), b = bag(); if (!s || (!b.got[id] && showMe !== 'prizes')) return; if (b.on[s] === id) delete b.on[s]; else b.on[s] = id; if (!trial) save('dusty_prizes'); dress(); showPrizes(); A.play('click'); };
   $('prizeList').addEventListener('click', (e) => {
     const w = e.target.closest('[data-wear]'), q = e.target.closest('[data-prize]');
-    if (w) toggle(w.dataset.wear); else if (q) { picked[D.prize(q.dataset.prize).race] = q.dataset.prize; showPrizes(); }
+    if (w) toggle(w.dataset.wear); else if (q) { picked[q.dataset.shelf] = q.dataset.prize; showPrizes(); }
   });
   $('fPrize').addEventListener('click', (e) => { const w = e.target.closest('[data-wear]'); if (w) { toggle(w.dataset.wear); w.textContent = bag().on[D.prizeSlot(D.prize(w.dataset.wear))] === w.dataset.wear ? 'Снять' : 'Надеть'; } });
+  const wearBtn = (p) => { const s = D.prizeSlot(p); return s && p.kind === 'wear' && !trial ? '<button type="button" class="pz-on" data-wear="' + p.id + '">' + (bag().on[s] === p.id ? 'Снять' : 'Надеть') + '</button>' : ''; };
+  const card = (p, over, more, cls) => '<div class="fin-prize ' + cls + '"><div class="pz-pic">' + prizePic(p, g.finalPos) + '</div><div><small>' + h(over) + '</small><b>' + h(p.name) + '</b><span>' + h(p.note) + '.</span>' + more + wearBtn(p) + '</div></div>';
   function finishPrize(run) {
-    const p = run.prize.main, s = D.prizeSlot(p), again = !run.prize.fresh.includes(p.id), on = s && bag().on[s] === p.id;
-    $('fPrize').className = 'fin-prize t' + p.tier;
-    $('fPrize').innerHTML = '<div class="pz-pic">' + prizePic(p, g.finalPos) + '</div><div><small>' + (again ? 'Такой приз у тебя уже есть' : 'Твой приз за ' + g.finalPos + ' место') + '</small><b>' + h(p.name) + '</b><span>' + h(p.note) + '.</span>' +
-      (run.prize.extra.length ? '<p>К нему ' + run.prize.extra.map((q) => (q.kind === 'trail' ? 'шлейф ' : 'звание ') + '«' + h(q.name) + '»').join(' и ') + '.</p>' : '') + (s && p.kind === 'wear' && !trial ? '<button type="button" class="pz-on" data-wear="' + p.id + '">' + (on ? 'Снять' : 'Надеть') + '</button>' : '') + '</div>';
+    const p = run.prize.main, again = !run.prize.fresh.includes(p.id);
+    $('fPrize').innerHTML = card(p, again ? 'Такой приз у тебя уже есть' : 'Твой приз за ' + g.finalPos + ' место', run.prize.extra.length ? '<p>К нему ' + run.prize.extra.map((q) => (q.kind === 'trail' ? 'шлейф ' : 'звание ') + '«' + h(q.name) + '»').join(' и ') + '.</p>' : '', 't' + p.tier) +
+      run.achs.map((a) => card(a, 'Ачивка «' + a.title + '»', '', 'ach')).join('');
   }
 
+  // ачивка выполнена прямо на бегу — говорим сразу, вещь выдаём на финише
+  function achTell() {
+    if (trial || !g) return; const told = g._ach || (g._ach = {});
+    for (const a of D.achLive(g, book(), bag().got)) if (!told[a.id]) { told[a.id] = 1; const n = D.say(a.name); D.Msg.toast(('Ачивка: ' + D.say(a.title)).toUpperCase(), 'добеги, и твоя вещь: ' + n[0].toLowerCase() + n.slice(1), 'star'); A.play('bonus'); }
+  }
   const showLevel = showMe === 'duck' ? D.LEVEL_MAX : showMe === 'moon' ? MOON : 0;
   function startRun() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -598,7 +619,7 @@
           stepSound(zk >= D.TRACK_KM[0] && zk <= D.TRACK_KM[1]);
           if (g.finished) { state = 'finishing'; finishDelay = 0; }
           const p3 = performance.now(); R.render(g, dt, { musicLevel: lvl }); part.draw = performance.now() - p3;
-          hudT -= dt; if (hudT <= 0) { updateHUD(); hudT = 0.2; }
+          hudT -= dt; if (hudT <= 0) { updateHUD(); hudT = 0.2; achTell(); }
         } else if (state === 'finishing') {
           // после финиша бегун плавно сбавляет; мир для результата уже зафиксирован
           finishDelay += dt;

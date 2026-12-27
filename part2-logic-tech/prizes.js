@@ -50,6 +50,7 @@
       { name: 'Командировка на Луну', note: 'Суточные не положены: сутки там длинные' }));
   const by = {}; for (const p of D.PRIZES) by[p.id] = p;
   D.prize = (id) => by[id] || null;
+  D.addPrize = (p) => { by[p.id] = p; }; // вещи за ачивки (achievements.js) живут в той же копилке
   D.prizeTier = (place) => (place <= 3 ? Math.max(1, place) : place <= 10 ? 4 : 5);
   // что даёт место: первый в списке — главный приз этого места
   D.prizesFor = function (race, place) {

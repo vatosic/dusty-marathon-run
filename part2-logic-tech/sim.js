@@ -851,7 +851,10 @@
         }
       } else {
         const def = D.OBST[o.type];
-        if (Math.abs(dz) < (o.type === 'dog' ? 0.6 : 0.5) && Math.abs(o.x - g.px) < D.obstW(o) / 2 + 0.3 && g.y < def.h) hit(g, o);
+        if (Math.abs(dz) < (o.type === 'dog' ? 0.6 : 0.5) && Math.abs(o.x - g.px) < D.obstW(o) / 2 + 0.3) {
+          if (g.y < def.h) hit(g, o);
+          else if (dz <= 0 && !o.over) { o.over = true; const j = g.stats.jumps || (g.stats.jumps = {}); j[o.type] = (j[o.type] || 0) + 1; } // перепрыгнул — для ачивок
+        }
       }
     }
 

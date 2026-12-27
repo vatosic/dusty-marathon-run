@@ -261,6 +261,7 @@ details.part[open] summary::after { content: " ▴"; }
 .fin-lead { margin: 0; font-size: 15px; line-height: 1.45; color: rgba(236,230,218,0.8); }
 /* метка с точкой */
 /* приз на финише и шкаф: вещи лежат на дощатой полке, медали деревянные, справка бумажная */
+#fPrize { display: grid; gap: 8px; }
 .fin-prize { position: relative; display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 14px; align-items: center; padding: 14px 16px 14px 10px; border-radius: 16px; background: #4a2c17; color: #fff4e2; overflow: hidden;
   background-image: repeating-linear-gradient(180deg, rgba(0,0,0,0.3) 0 2px, rgba(255,220,170,0.05) 2px 4px, transparent 4px 58px), repeating-linear-gradient(90deg, rgba(255,215,160,0.035) 0 3px, transparent 3px 11px); }
 .fin-prize .pz-pic { position: relative; width: 128px; height: 128px; display: grid; place-items: center; filter: drop-shadow(0 10px 7px rgba(0,0,0,0.45)); animation: pzDrop .7s .5s cubic-bezier(.2,1.5,.4,1) both; }
@@ -291,6 +292,11 @@ details.part[open] summary::after { content: " ▴"; }
 .pz-row em { font-size: 15px; padding: 1px 4px; border-radius: 5px; right: 4%; bottom: 8%; }
 .pz-row .pz-plate { width: 100%; padding: 4px 3px; font-size: 9.5px; font-weight: 700; border-width: 1px; box-shadow: none; border-radius: 4px; }
 .pz-row .pz-paper { width: 78%; gap: 4px; padding: 14% 9%; } .pz-row .pz-paper b { font-size: 8.5px; } .pz-row .pz-paper i { height: 2px; } .pz-row .pz-paper u { font-size: 6.5px; border-width: 2px; }
+.pz-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(0,0,0,0.35); }
+.pz-tabs button { min-height: 44px; border: 0; border-radius: 11px; background: none; color: rgba(255,247,251,0.85); font: 700 15px/1.2 var(--display); }
+.pz-tabs button[aria-pressed="true"] { background: var(--lime); color: #12081e; } .pz-tabs small { font-weight: 500; font-size: 13px; opacity: 0.85; white-space: nowrap; }
+.pz-bar { display: block; height: 6px; margin-top: 7px; border-radius: 3px; background: rgba(255,255,255,0.16); overflow: hidden; } .pz-bar u { display: block; height: 100%; border-radius: 3px; background: var(--lime); }
+.fin-prize.ach { background-color: #33205c; } .fin-prize.ach small { color: #d9c4ff; } .fin-prize.ach div > span:not(.pz-plate):not(.pz-paper) { color: #ece2ff; }
 .pz-info { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 9px 10px 10px; border-radius: 0 0 12px 12px; background: rgba(255,255,255,0.08); }
 .pz-info p { flex: 1; margin: 0; min-width: 0; } .pz-info b { display: block; font-weight: 800; font-size: 15px; line-height: 1.2; } .pz-info span { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: rgba(255,247,251,0.82); }
 .pz-info .pz-on { flex: none; padding: 8px 14px; font-size: 14px; }
@@ -436,10 +442,11 @@ body.cut #hud, body.cut #controls { display: none !important; }
   <div class="sheet" id="prizeSheet" role="dialog" aria-modal="true" aria-labelledby="prizeTitle" hidden>
     <div class="sheet-card">
       <h2 id="prizeTitle">Шкаф с призами</h2>
-      <p class="goal">Приз дают за любое место, даже за сороковое. Что надеваешь здесь, в том и бежишь.</p>
+      <div class="pz-tabs"><button type="button" id="tabRace" aria-pressed="true">За места</button><button type="button" id="tabAch" aria-pressed="false">Ачивки</button></div>
+      <p class="goal" id="prizeGoal">Приз дают за любое место, даже за сороковое. Что надеваешь здесь, в том и бежишь.</p>
       <p class="my-title" id="myTitle" hidden></p>
       <ol class="cabinet" id="prizeList"></ol>
-      <button class="btn-sec" type="button" data-close>Закрыть</button>
+      <button class="btn-sec sheet-close" type="button" data-close>Закрыть</button>
     </div>
   </div>
   <div class="sheet" id="stageSheet" role="dialog" aria-modal="true" aria-labelledby="stageTitle" hidden>
@@ -513,7 +520,7 @@ body.cut #hud, body.cut #controls { display: none !important; }
     <h2 class="fin-head" id="finTitle">Финиш у Кремля <span>( 42,195 км )</span></h2>
     <div class="fin-time"><b class="big-time" id="fTime">0:00:00</b><span>итоговое<br>время</span></div>
     <p class="fin-verdict"><b id="fPos" style="font-weight:inherit">—</b><span id="fWhy"></span></p>
-    <div class="fin-prize" id="fPrize"></div>
+    <div id="fPrize"></div>
     <div class="fin-next" id="fNext"><img id="fNextImg" alt=""><small id="fNextLbl"></small><b id="fNextName"></b><span id="fNextSub"></span><em id="fPts"></em></div>
     <p class="fin-lead" id="fFormula"></p>
     <h3 class="fin-lbl">Тройка лидеров</h3>
