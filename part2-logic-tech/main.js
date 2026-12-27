@@ -16,6 +16,9 @@
   let roster = clubRoster();
   // соперники бегут по своей дорожке слева; ?lane=3 в адресе — прежний режим, где они бегут по полосам игрока
   const rivalLane = !/[?&]lane=3(&|$)/.test(G.location.search);
+  // ?try=truck — проба поливальной машины: выезжает почти сразу и часто, уровни такие забеги не открывают
+  const trial = /[?&]try=truck(&|$)/.test(G.location.search);
+  if (trial) { D.UNLOCK.truck = 1.2; D.TRUCK.every = 2.5; D.TRUCK.w = 9; }
   const reduceMQ = G.matchMedia ? G.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   /* ---------- участники ---------- */
@@ -112,7 +115,7 @@
   }
   function showLevel() { const el = $('introLevel'); if (el) el.textContent = 'до Кремля, уровень ' + level() + ' из ' + D.LEVEL_MAX; }
   function levelUp() {
-    if (g.finalPos !== 1 || g.level < level()) return '';
+    if (trial || g.finalPos !== 1 || g.level < level()) return '';
     if (g.level >= D.LEVEL_MAX) return 'Пройдены все ' + D.LEVEL_MAX + ' уровней. Сложнее в этой игре уже не бывает. ';
     lvlNow = g.level + 1; showLevel();
     try { G.localStorage.setItem(LVL, String(lvlNow)); } catch (e) { /* до перезагрузки уровень помним и так */ }
@@ -310,6 +313,7 @@
         case 'run': updateHUD(true); toast(e.title, e.sub, 'good'); A.play('bonus'); A.cheer(0.8); break;
         case 'star': toast(e.title, e.sub, 'star'); A.play('bonus'); A.cheer(0.6); break;
         case 'jump': A.play('jump'); break;
+        case 'honk': A.play('honk'); break;
         case 'finish': A.play('finish'); break;
         case 'shout': A.shout(e.id); break;
       }
@@ -360,7 +364,7 @@
     $('fBonus').textContent = '−' + fmtMS(g.bonus);
     $('fPen').textContent = '+' + fmtMS(g.penalty);
     const names = { gel: 'гели', drink: 'питьё', food: 'еда', boost: 'бустеры', pacer: 'пейсер', highfive: '«дай пять»' };
-    const hn = { puddle: 'лужи', fanbarrier: 'фан-барьеры', photographer: 'фотографы', dog: 'собаки', scooter: 'самокатчики', rider: 'встречные самокаты', volunteer: 'волонтёры', runner: 'бегуны' };
+    const hn = { puddle: 'лужи', fanbarrier: 'фан-барьеры', photographer: 'фотографы', dog: 'собаки', scooter: 'самокатчики', rider: 'встречные самокаты', truck: 'поливалка', volunteer: 'волонтёры', runner: 'бегуны' };
     const it = Object.keys(g.stats.items).map((k) => names[k] + ' ×' + g.stats.items[k]).join(', ');
     const ht = Object.keys(g.stats.hits).map((k) => hn[k] + ' ×' + g.stats.hits[k]).join(', ');
     $('fItems').textContent = 'Подобрано: ' + (it || 'ничего') + '.';
@@ -533,7 +537,7 @@
      если забег оборвался без финиша, паузы и кнопки «Меню», при следующем запуске показываем на заставке, что было в последнюю
      секунду. `?gfx=2d` в адресе — запуск без 3D (проверить, не в графике ли дело); звук отключается кнопкой. */
   const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
-  const VER = '27.12-ж'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
+  const VER = '27.12-з'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
   const BB = 'dusty_blackbox', bbLog = [];
   let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
   // последнее касание: где началось (в долях экрана), куда и на сколько сдвинулось — жест от края экрана iPhone может увести страницу

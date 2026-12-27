@@ -1041,14 +1041,18 @@ details.part[open] summary::after { content: " ▴"; }
     photographer: { label: 'ФОТОГРАФ', pen: 7, h: 1.8, w: 0.7, jump: false },
     scooter:      { label: 'САМОКАТЧИК', pen: 9, h: 1.7, w: 0.8, jump: false },
     rider:        { label: 'ВСТРЕЧНЫЙ САМОКАТ', pen: 9, h: 1.7, w: 0.8, jump: false },
+    truck:        { label: 'ПОЛИВАЛКА', pen: 12, h: 2.9, w: 2.5, jump: false },
     volunteer:    { label: 'ВОЛОНТЁР', pen: 7, h: 1.75, w: 0.75, jump: false },
     runner:       { label: 'БЕГУН', pen: 4, h: 1.7, w: 0.6, jump: false }
   };
   // полоса, которую непрыгаемое препятствие перекрывает в своём ряду
   D.hardLane = (o) => (o.type === 'photographer' || o.type === 'scooter' ? o.target : o.lane);
 
+  // все полосы, которые непрыгаемое препятствие закрывает (поливальная машина — две соседние)
+  D.hardLanes = (o) => (o.type === 'truck' ? [o.lane, o.lane + 1] : [D.hardLane(o)]);
+
   // Когда механики становятся доступны (км)
-  D.UNLOCK = { volunteer: 2, magnesium: 5, photographer: 4, dog: 4, pacer: 6.5, scooter: 7, highfive: 10, double: 8, triple: 15, combo: 20, sidestep: 18, pack: 26, rider: 12, riders: 28, snake: 20 };
+  D.UNLOCK = { volunteer: 2, magnesium: 5, photographer: 4, dog: 4, pacer: 6.5, scooter: 7, highfive: 10, double: 8, triple: 15, combo: 20, sidestep: 18, pack: 26, rider: 12, riders: 28, snake: 20, truck: 15 };
 
   /* Усложнение (заказчик, 27.12.2026: «все смогли за две-три попытки прийти первыми»). Собака и самокатчик носятся через все
      три полосы туда и обратно; чем дальше, тем быстрее. Смотреть надо не где он сейчас, а где будет, когда добежишь.
@@ -1057,6 +1061,9 @@ details.part[open] summary::after { content: " ▴"; }
   // Встречный самокат едет по полосе навстречу, как поезд в Subway Surfers: v — доля скорости героя, far — откуда начинает.
   // Встреча всегда ровно в своём ряду (zr), поэтому свободная полоса в этом ряду есть при любом темпе
   D.RIDER = { v: 0.5, far: 100 };
+  /* Поливальная машина (27.12.2026, проба): едет навстречу по двум полосам, за ней на асфальте остаются лужи. len — длина кузова,
+     v и far — как у встречного самоката, every — не чаще раза в столько км, w — насколько часто выпадает. */
+  D.TRUCK = { v: 0.42, far: 120, len: 6.4, every: 5, w: 1.5 };
   // Промежуток между рядами, секунды бега на каденсе 200: на старте и у финиша (+ случайная добавка)
   D.ROW_T = { from: 1.15, to: 0.54, rnd: 0.16, snake: 0.56, min: 0.44 }; // min — чаще нельзя: не успеть приземлиться
   /* Уровни: выиграл забег — следующий сложнее (ряды плотнее, собаки и самокаты быстрее, трудное начинается раньше).
@@ -1145,7 +1152,7 @@ details.part[open] summary::after { content: " ▴"; }
     const sweep = (type, d) => { const w = D.SWEEP[type]; return { phase: r() * 4, omega: lerp(w.v[0], w.v[1], d) * (1 + 0.03 * hard) * (0.9 + 0.2 * r()) / w.a, dir: 1 }; };
 
     // 2) Ряды препятствий: реже и проще в начале, чаще и сложнее к финишу
-    let z = kz(0.6), reserve = null, snake = [];
+    let z = kz(0.6), reserve = null, snake = [], truck = null, truckKm = -99;
     while (z < L - kz(0.5)) {
       const k = km(z), lv = hard * clamp(k / 8, 0.15, 1), d = clamp(k / 42 + 0.06 * lv, 0, 1); // первые 8 км — разминка
       const held = reserve && z < reserve.until ? reserve.lane : -1; // по этой полосе едет встречный — неподвижное в неё не ставим
@@ -1155,7 +1162,7 @@ details.part[open] summary::after { content: " ▴"; }
         const o = Object.assign({ type, lane, x: LANES[lane], z, kind: isItem ? 'item' : 'obs', taken: false, hit: false }, extra || {});
         if (!isItem) {
           if (type === 'dog' || type === 'scooter') row.block.fill(true); // мечутся через всю дорогу — ништяк в такой ряд не ставим
-          else row.block[D.hardLane(o)] = true;
+          else for (const l of D.hardLanes(o)) row.block[l] = true;
         }
         row.objs.push(o); objs.push(o);
         return o;
@@ -1170,7 +1177,8 @@ details.part[open] summary::after { content: " ▴"; }
       };
       const djCalm = k >= 23.2 && k <= 24.9;
       const overdue = want.length && k - want[0].km > 0.8; // ништяк опаздывает — ряд без препятствий
-      const t = snake.length ? 'snake' : overdue ? 'empty' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.7]]) : weighted(r, [
+      const wet = truck && z < truck.until ? truck : null;
+      const t = wet ? 'wet' : snake.length ? 'snake' : overdue ? 'empty' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.7]]) : weighted(r, [
         ['empty', 0.1 + 1.1 * (1 - d) * (1 - d)],
         ['puddle', 2.2 - 0.6 * d],
         ['fanbarrier', 1.6],
@@ -1178,6 +1186,7 @@ details.part[open] summary::after { content: " ▴"; }
         ['dog', k >= D.UNLOCK.dog && held < 0 ? 0.9 + 1.2 * d : 0],
         ['pack', k >= D.UNLOCK.pack && held < 0 ? 0.9 : 0],
         ['rider', k >= D.UNLOCK.rider && held < 0 ? 1.1 + 2.2 * d : 0],
+        ['truck', k >= D.UNLOCK.truck && held < 0 && k - truckKm > D.TRUCK.every && k < 40 ? D.TRUCK.w : 0],
         ['snake', k >= D.UNLOCK.snake && held < 0 ? 0.5 + 0.9 * d : 0],
         ['photo', k >= D.UNLOCK.photographer ? 0.8 + 0.9 * d : 0],
         ['scooter', k >= D.UNLOCK.scooter && held < 0 ? 0.9 + 1.6 * d : 0],
@@ -1203,6 +1212,16 @@ details.part[open] summary::after { content: " ▴"; }
         if (k >= D.UNLOCK.riders && r() < 0.3 + 0.2 * d) ride(others[0]);
         else if (r() < 0.2 + 0.6 * d) add(r() < 0.5 ? 'volunteer' : 'fanbarrier', others[0]);
         row.held = lane; reserve = { lane, until: z + D.RIDER.v * D.RIDER.far * 0.8 };
+      } else if (t === 'truck') {
+        // свободна только крайняя полоса
+        const lane = r() < 0.5 ? 0 : 1;
+        const o = add('truck', lane, { x: (LANES[lane] + LANES[lane + 1]) / 2, zr: z });
+        truck = { o, lane, free: lane ? 0 : 2, n: 0, until: z + D.TRUCK.v * D.TRUCK.far + D.TRUCK.len }; truckKm = k;
+      } else if (t === 'wet') {
+        // мокрый след: лужи там, где проехала машина. В первом ряду свободная полоса занята — через лужу придётся прыгать
+        const n = truck.n++, one = Math.floor(r() * 2);
+        for (let i = 0; i < 2; i++) if (n % 2 === 0 || i === one) add('puddle', truck.lane + i, { by: truck.o });
+        if (n % 2 === 0) add(r() < 0.6 ? 'volunteer' : 'fanbarrier', truck.free);
       } else if (t === 'snake') {
         // «змейка»: три ряда подряд, свободная полоса каждый раз другая — перестроился, перестроился, перестроился
         if (!snake.length) { let p = Math.floor(r() * 3); for (let i = 0; i < 3; i++) { snake.push(p); p = r() < 0.35 + 0.4 * d && p !== 1 ? 2 - p : p === 1 ? (r() < 0.5 ? 0 : 2) : 1; } }
@@ -1285,6 +1304,8 @@ details.part[open] summary::after { content: " ▴"; }
     } else if (o.type === 'rider') {
       o.z = o.zr + D.RIDER.v * clamp(o.zr - pz, -60, D.RIDER.far); // едет навстречу и встречается с героем точно в своём ряду
       o.moving = o.zr - pz < D.RIDER.far;
+    } else if (o.type === 'truck') {
+      o.z = o.zr + D.TRUCK.v * clamp(o.zr - pz, -60, D.TRUCK.far); o.moving = o.zr - pz < D.TRUCK.far;
     }
   };
 
@@ -1718,8 +1739,15 @@ details.part[open] summary::after { content: " ▴"; }
     for (let i = g.objIdx; i < objs.length; i++) {
       const o = objs[i];
       if (o.z > g.pz + 280) break;
-      if (o.type === 'dog' || o.type === 'photographer' || o.type === 'scooter' || o.type === 'rider' || o.step) D.updateDynamic(o, g.t, g.pz);
+      if (o.type === 'dog' || o.type === 'photographer' || o.type === 'scooter' || o.type === 'rider' || o.type === 'truck' || o.step) D.updateDynamic(o, g.t, g.pz);
+      if (o.type === 'truck' && o.moving && !o.honk && o.zr - g.pz < D.TRUCK.far * 0.8) { o.honk = true; if (o.z > g.pz) g.events.push({ kind: 'honk' }); }
+      // лужа от поливалки появляется, когда машина её проехала
+      if (o.by) { o.off = o.by.z + D.TRUCK.len > o.z; if (o.off) continue; }
       if (o.taken || o.hit) continue;
+      if (o.type === 'truck') { // длинный кузов: можно задеть и боком, если сунуться в его полосу раньше времени
+        if (o.z - g.pz < 0.5 && o.z + D.TRUCK.len > g.pz && Math.abs(o.x - g.px) < D.OBST.truck.w / 2 + 0.25) hit(g, o);
+        continue;
+      }
       const dz = o.z - g.pz;
       if (dz < -1.2 || dz > 1.2) continue;
       if (o.kind === 'item') {
@@ -1807,6 +1835,7 @@ details.part[open] summary::after { content: " ▴"; }
       [5, 'u5', 'НОВОЕ НА ТРАССЕ', 'собаки носятся через всю дорогу'],
       [D.UNLOCK.scooter, 'u8', 'ОСТОРОЖНО', 'самокатчики петляют по всем полосам'],
       [D.UNLOCK.rider, 'u12', 'ВСТРЕЧНОЕ ДВИЖЕНИЕ', 'самокаты летят прямо на тебя'],
+      [D.UNLOCK.truck, 'u15', 'ДАСТИ ПОЛИВАЕТ', 'машина займёт две полосы и оставит лужи'],
       [D.UNLOCK.sidestep, 'u18', 'ВНИМАНИЕ', 'волонтёры шагают в соседнюю полосу'],
       [D.UNLOCK.pack + 0.6, 'u26', 'ОСТОРОЖНО', 'собаки теперь бегают парами'],
       [D.WALL.from, 'wall', 'СТЕНА · 30 КМ', 'до ' + D.WALL.to + '-го запасы тают в полтора раза быстрее'],
@@ -1992,6 +2021,7 @@ details.part[open] summary::after { content: " ▴"; }
       case 'shield': tone(520, t, 0.25, 'sine', 0.3, sfx, 1040); break;
       case 'boost': hiss(t, 0.5, 0.2, 1200, sfx, 'bandpass'); tone(300, t, 0.45, 'sawtooth', 0.12, sfx, 900); break;
       case 'clap': hiss(t, 0.08, 0.45, 1500); hiss(t + 0.03, 0.1, 0.35, 1500); break;
+      case 'honk': for (const d of [0, 0.34]) { tone(311, t + d, 0.24, 'sawtooth', 0.14); tone(392, t + d, 0.24, 'square', 0.07); } hiss(t + 0.2, 1.6, 0.14, 2600, sfx, 'bandpass'); break;
       case 'jump': tone(420, t, 0.12, 'sine', 0.15, sfx, 700); break;
       case 'flash': hiss(t, 0.06, 0.25, 4000); tone(2400, t, 0.05, 'square', 0.05); break;
       case 'click': tone(700, t, 0.05, 'square', 0.06); break;
@@ -2669,6 +2699,17 @@ details.part[open] summary::after { content: " ▴"; }
         c.fillStyle = '#6b7480'; c.fillRect(-0.72, -0.03, 0.22, 0.03); c.fillRect(0.5, -0.03, 0.22, 0.03);
         break;
       }
+      case 'truck': {
+        c.fillStyle = 'rgba(143,220,255,0.55)'; c.beginPath(); c.moveTo(-0.9, -0.5); c.lineTo(0.9, -0.5); c.lineTo(1.35, 0.1); c.lineTo(-1.35, 0.1); c.fill();
+        c.fillStyle = '#17131f'; c.fillRect(-1.2, -0.7, 0.36, 0.7); c.fillRect(0.84, -0.7, 0.36, 0.7);
+        c.fillStyle = '#2f9bff'; ell(c, 0, -1.9, 1.18, 0.98); c.fill();
+        c.fillStyle = '#ff7a1a'; rr(c, -1.18, -2.5, 2.36, 1.9, 0.16); c.fill();
+        c.fillStyle = '#22356e'; rr(c, -0.97, -2.4, 1.94, 0.66, 0.06); c.fill();
+        c.fillStyle = PINK; c.fillRect(-1.23, -0.8, 2.46, 0.36);
+        c.fillStyle = '#fff6c8'; for (const x of [-0.92, 0.92]) { ell(c, x, -1.2, 0.15, 0.15); c.fill(); }
+        c.fillStyle = INK; c.fillRect(-0.95, -3, 1.9, 0.46); c.fillStyle = LIME; c.font = '800 0.34px sans-serif'; c.textAlign = 'center'; c.fillText('НЕ ПЫЛИ!', 0, -2.65);
+        break;
+      }
       case 'rider':
         // встречный самокат: прямо на героя
         c.fillStyle = '#1d1f26'; rr(c, -0.05, -0.34, 0.1, 0.34, 0.04); c.fill();
@@ -3288,6 +3329,7 @@ details.part[open] summary::after { content: " ▴"; }
     for (let i = Math.max(0, g.objIdx - 2); i < objs.length; i++) {
       const o = objs[i]; if (o.z > zMax) break;
       if (!inR(o.z) || o.taken || o.z < g.pz - 1.2) continue;
+      if (o.off) continue;
       push(o.z, o.kind === 'item' ? (o.type === 'highfive' ? 'hf' : 'item') : 'obs', o);
     }
     const labels = [];
@@ -5772,6 +5814,45 @@ details.part[open] summary::after { content: " ▴"; }
       const bag = std(VIOLET, { roughness: 0.5 }), face = std('#ffffff', { map: D.Tex.text('DUSTY', { bg: VIOLET, fg: LIME, w: 256, h: 256 }), roughness: 0.5 });
       put(D.Fx3D.rbox(0.46, 0.5, 0.34, 0.06), bag, 0, 1.36, 0.36);
       for (const s of [-1, 1]) { const f = put(new THREE.PlaneGeometry(0.24, 0.36).rotateY(s * PI / 2), face, s * 0.232, 1.36, 0.36); f.userData.noShadow = true; }
+    } else if (type === 'truck') {
+      // поливальная машина: оранжевая кабина, цистерна с пояском, вывеска, маячки и веер воды. Нос — в z = 0, смотрит на героя
+      const put = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); grp.add(o); return o; };
+      const box = D.Fx3D.rbox, or = std('#ff7a1a', { roughness: 0.32 }), dark = std('#2b2442', { roughness: 0.4 }), tire = std('#17131f', { roughness: 0.75 }), glass = std('#22356e', { roughness: 0.05, metalness: 0.3 }), white = std('#ffffff', { roughness: 0.35 }), lime = std(LIME, { roughness: 0.35 });
+      put(box(2.36, 1.02, 1.75, 0.09, 3), or, 0, 1.12, -0.95); put(box(2.2, 1.0, 1.55, 0.1, 3), or, 0, 2.02, -1.02);
+      put(box(1.94, 0.66, 0.12, 0.05), glass, 0, 2.08, -0.25); for (const s of [-1, 1]) put(box(0.1, 0.55, 0.85, 0.04), glass, s * 1.07, 2.08, -0.98);
+      put(box(1.3, 0.34, 0.1, 0.05), dark, 0, 1.2, -0.06); for (const y of [1.12, 1.28]) put(box(1.14, 0.05, 0.06, 0.02), white, 0, y, 0);
+      put(box(2.46, 0.36, 0.32, 0.08), std('#ffffff', { map: D.Tex.stripes(PINK, '#ffffff', 8, true), roughness: 0.4 }), 0, 0.62, -0.1);
+      for (const s of [-1, 1]) {
+        put(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 20).rotateX(PI / 2), white, s * 0.92, 1.2, -0.05);
+        put(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 20).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: '#fff6c8' }), s * 0.92, 1.2, -0.03);
+        put(box(0.08, 0.46, 0.2, 0.03), dark, s * 1.27, 2.05, -0.3);
+        for (const z of [-0.95, -3.9, -5.15]) { put(new THREE.CylinderGeometry(0.5, 0.5, 0.36, 22).rotateZ(PI / 2), tire, s * 1.02, 0.5, z); put(new THREE.CylinderGeometry(0.24, 0.24, 0.38, 14).rotateZ(PI / 2), lime, s * 1.02, 0.5, z); }
+      }
+      put(box(1.3, 0.28, 5.9, 0.08), dark, 0, 0.78, -3.3);
+      put(new THREE.CylinderGeometry(1.02, 1.02, 4.1, 26).rotateX(PI / 2).scale(1.16, 0.95, 1), std('#2f9bff', { roughness: 0.2 }), 0, 1.86, -4.1);
+      for (const z of [-2.2, -4.1, -6.0]) put(new THREE.CylinderGeometry(1.05, 1.05, 0.16, 26).rotateX(PI / 2).scale(1.16, 0.95, 1), white, 0, 1.86, z);
+      const sideTx = std('#ffffff', { map: D.Tex.text('DUSTY', { bg: '#2f9bff', fg: '#ffffff', w: 512, h: 160 }), roughness: 0.4 });
+      for (const s of [-1, 1]) put(new THREE.PlaneGeometry(1.7, 0.62).rotateY(s * PI / 2), sideTx, s * 1.2, 1.88, -3.15).userData.noShadow = true;
+      put(box(1.9, 0.46, 0.16, 0.05), dark, 0, 2.76, -0.62);
+      put(new THREE.PlaneGeometry(1.8, 0.38), new THREE.MeshBasicMaterial({ map: D.Tex.text('НЕ ПЫЛИ!', { bg: INK, fg: LIME, w: 512, h: 108, size: 84 }) }), 0, 2.76, -0.53).userData.noShadow = true;
+      grp.userData.lamps = [-1, 1].map((s) => put(new THREE.SphereGeometry(0.13, 14, 10), new THREE.MeshBasicMaterial({ color: '#ff8a00' }), s * 0.98, 2.62, -0.75));
+      // веер воды: две плоские струи от бампера вперёд и вниз; по краю — пена
+      put(new THREE.CylinderGeometry(0.06, 0.06, 1.9, 10).rotateZ(PI / 2), white, 0, 0.36, 0.1);
+      const fan = (len, y0, spread) => {
+        const N = 14, M = 5, pos = [], idx = [];
+        for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const q = j / M, a = (i / N - 0.5) * spread, rr = 0.1 + len * q; pos.push(Math.sin(a) * rr, y0 * (1 - q * q) + 0.02 + 0.03 * Math.sin(i * 2.1) * q, Math.cos(a) * rr); }
+        for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; idx.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+      };
+      const jet = (c, op) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide });
+      grp.userData.fans = [];
+      for (const s of [-1, 1]) for (const [l, y, sp, c, op] of [[1.9, 0.5, 1.15, '#8fdcff', 0.5], [1.35, 0.42, 0.9, '#ffffff', 0.55]]) { const f = put(fan(l, y, sp), jet(c, op), s * 0.62, 0, 0.12); f.userData.noShadow = true; grp.userData.fans.push(f); }
+    } else if (type === 'wettrack') {
+      // мокрый асфальт за машиной: длинная глянцевая полоса, нарезана по длине — изгибается вместе с дорогой
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 4; const cx = cv.getContext('2d'), gr = cx.createLinearGradient(0, 0, 64, 0);
+      gr.addColorStop(0, '#000'); gr.addColorStop(0.14, '#fff'); gr.addColorStop(0.86, '#fff'); gr.addColorStop(1, '#000'); cx.fillStyle = gr; cx.fillRect(0, 0, 64, 4); // мягкие края
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 1, 1, 12).rotateX(-PI / 2).translate(0, 0, -0.5), std('#23243a', { roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.55, depthWrite: false, alphaMap: new THREE.CanvasTexture(cv) }));
+      p.userData.noShadow = true; grp.add(p);
     } else if (type === 'cup') {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.06, 0.2, 18), std('#ffffff', { map: D.Tex.stripes('#ffffff', PINK, 2, false), roughness: 0.35 })); grp.add(c);
       const w = new THREE.Mesh(new THREE.CircleGeometry(0.076, 18).rotateX(-PI / 2), std('#35b8ff', { roughness: 0.05 })); w.position.y = 0.09; grp.add(w);
@@ -5796,7 +5877,7 @@ details.part[open] summary::after { content: " ▴"; }
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.4).translate(0.35, 0, 0), new THREE.MeshLambertMaterial({ map: D.Tex.text('ПЕЙС', { bg: VIOLET, fg: '#ffffff', w: 256, h: 128 }), side: THREE.DoubleSide }));
       fl.position.y = 1.3; grp.add(fl);
     }
-    for (const k of ['lamps', 'flash', 'ripple', 'plane', 'cloth']) if (grp.userData[k]) [].concat(grp.userData[k]).forEach((o) => { o.userData.keep = true; });
+    for (const k of ['lamps', 'flash', 'ripple', 'plane', 'cloth', 'fans']) if (grp.userData[k]) [].concat(grp.userData[k]).forEach((o) => { o.userData.keep = true; });
     if (type !== 'dog') { D.Fx3D.fuse(grp); if (grp.userData.body) D.Fx3D.fuse(grp.userData.body); }
     grp.traverse((c) => { if (c.isMesh && type !== 'puddle' && !c.userData.noShadow) c.castShadow = true; });
     return grp;
@@ -5836,7 +5917,7 @@ details.part[open] summary::after { content: " ▴"; }
     warm = false;
     for (const type in D.ITEMS) for (const v of D.ITEMS[type].variants || [{ id: '' }]) take('item_' + type + v.id, () => makeItem(type, v.id || undefined));
     for (const k of ['fanbarrier0', 'fanbarrier1', 'fanbarrier2', 'puddle']) take('obs_' + k, () => makeObstacle(k));
-    for (const k of ['scooter', 'dog', 'camera', 'cup', 'sign', 'flag', 'pflag']) take(k, () => makeObstacle(k));
+    for (const k of ['truck', 'wettrack', 'scooter', 'dog', 'camera', 'cup', 'sign', 'flag', 'pflag']) take(k, () => makeObstacle(k));
     const was = [], look = { skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#111111', shoes: '#ffffff' };
     crowd.begin(0); for (const z of [0, -50]) for (const female of [false, true]) crowd.add({ x: 0, z }, Object.assign({ female }, look), (J) => D.Chars.poseRun(J, 0, 1)); crowd.end(renderer);
     blobs.begin(); blobs.add(0, 0, 0, 1, 1); blobs.end();
@@ -6035,9 +6116,15 @@ details.part[open] summary::after { content: " ▴"; }
 
     // предметы и препятствия
     const objs = g.plan.objs;
+    // мокрый след поливалки виден, и когда сама машина уже позади
+    for (const o of g._trucks || (g._trucks = objs.filter((q) => q.type === 'truck'))) {
+      const end = o.zr + D.TRUCK.v * D.TRUCK.far, from = Math.max(o.z + 2, g.pz - 14), len = end - from;
+      if (!o.moving || len < 1 || from > g.pz + 200) continue;
+      const w = take('wettrack', () => makeObstacle('wettrack')); w.position.set(o.x, 0.013, Z(from)); w.scale.set(1, 1, len);
+    }
     for (let i = Math.max(0, g.objIdx - 2); i < objs.length; i++) {
       const o = objs[i]; if (o.z > g.pz + 260) break;
-      if (o.taken || o.z < g.pz - (o.hit ? 6 : 1.2)) continue;
+      if (o.taken || o.off || o.z < g.pz - (o.type === 'truck' ? 16 : o.hit ? 6 : 1.2)) continue;
       if (o.kind === 'item') {
         if (o.type === 'highfive') {
           crowd.add({ x: o.x, z: Z(o.z), ry: PI * 0.92 }, { skin: '#f1c9a5', hair: '#5a3a22', shirt: PINK, shorts: '#1e1e28', shoes: '#fff', cap: LIME }, (J) => D.Chars.posePerson(J, 'highfive', time, o.z));
@@ -6050,7 +6137,7 @@ details.part[open] summary::after { content: " ▴"; }
       } else {
         if (o.hit && !o._k) { o._k = { t: 0, s: g.px > o.x ? -1 : 1 }; if (o.z > g.pz - 2) { if (o.type === 'puddle') bits.splash(o.x, Z(o.z), -g.speed * 0.3); else bits.crash(o.x, 0.7, Z(o.z), -g.speed * 0.4); } }
         if (o._k) o._k.t += dt;
-        if (o.type !== 'puddle' && o.z < g.pz + 70) blobs.add(o.x, 0.022, Z(o.z), o.type === 'fanbarrier' ? 1.7 : o.type === 'scooter' || o.type === 'rider' ? 1.5 : 0.95, 0.85);
+        if (o.type !== 'puddle' && o.type !== 'truck' && o.z < g.pz + 70) blobs.add(o.x, 0.022, Z(o.z), o.type === 'fanbarrier' ? 1.7 : o.type === 'scooter' || o.type === 'rider' ? 1.5 : 0.95, 0.85);
         if (o.type === 'photographer') {
           const ry = o.walking ? PI / 2 + 0.3 : PI * 0.92;
           crowd.add({ x: o.x, z: Z(o.z), ry }, { skin: '#e0ac85', hair: '#2b1d16', shirt: '#ffd23f', shorts: '#2f3a55', shoes: '#222', cap: '#1e1e28' },
@@ -6072,6 +6159,14 @@ details.part[open] summary::after { content: " ▴"; }
           crowd.add({ x: o.x, z: Z(o.z), ry: o.walking ? PI + o.step * 0.9 : PI }, { skin: '#e3b18c', hair: '#5a3a22', longHair: (o.z | 0) % 2 === 0, female: (o.z | 0) % 2 === 0, shirt: '#ff7a1a', shorts: '#2f3a55', shoes: '#222', cap: '#ffffff' },
             (J) => D.Chars.posePerson(J, o.walking ? 'walk' : 'offer', time * (o.walking ? 2.4 : 1), o.z));
           const cup = take('cup', () => makeObstacle('cup')); cup.position.set(o.x - 0.2, 1.27, Z(o.z) + 0.52);
+        } else if (o.type === 'truck') {
+          const q = o._k ? o._k.t : 0, dir = o.lane ? 1 : -1; // задел — машина шарахается от героя к краю дороги
+          const tr = take('truck', () => makeObstacle('truck')); tr.position.set(o.x + dir * 24 * q, reduced ? 0 : Math.abs(Math.sin(time * 9)) * 0.025, Z(o.z)); tr.rotation.y = 0;
+          if (q > 0.4) tr.visible = false;
+          const on = Math.floor(time * 6) % 2; tr.userData.lamps.forEach((l, k) => l.material.color.set(k === on ? '#fff1a0' : '#ff6a00'));
+          tr.userData.fans.forEach((f, k) => { const w = reduced ? 1 : 0.92 + 0.1 * Math.sin(time * 21 + k * 1.9); f.scale.set(1, w, w); });
+          if (!o._k) for (const dz of [1.2, 4.2]) blobs.add(o.x, 0.022, Z(o.z + dz), 2.6, 0.85);
+          if (!reduced && o.moving && o.z > g.pz - 1 && o.z < g.pz + 45) for (let i = 0; i < 2; i++) bits.one(o.x + (Math.random() - 0.5) * 2.4, 0.12, Z(o.z) + 0.8 + Math.random() * 1.1, (Math.random() - 0.5) * 2.2, 1.2 + Math.random() * 1.6, 3, 0.05 + Math.random() * 0.06, 0.4, i ? '#ffffff' : '#7fd6ff', 9);
         } else if (o.type === 'dog') {
           const d = take('dog', () => makeObstacle('dog'));
           d.position.set(o.x, 0, Z(o.z)); d.rotation.y = PI + (o.turn == null ? o.dir : o.turn) * PI / 2; // разворот у края — мордой к герою
@@ -6080,6 +6175,7 @@ details.part[open] summary::after { content: " ▴"; }
           const kind = o.type === 'fanbarrier' ? 'fanbarrier' + (Math.abs(Math.round(o.z * 7)) % 3) : o.type;
           const ob = take('obs_' + kind, () => makeObstacle(kind));
           ob.position.set(o.x, 0, Z(o.z)); ob.rotation.set(0, 0, 0);
+          ob.scale.setScalar(o.by ? clamp((o.z - o.by.z - D.TRUCK.len) / 3, 0.05, 1) : 1); // лужа от поливалки растекается
           if (o.type === 'fanbarrier') {
             const near = o.z - g.pz, bd = ob.userData.body;
             // подпрыгивает, когда герой близко, — заметно, что пора прыгать
@@ -6812,6 +6908,9 @@ details.part[open] summary::after { content: " ▴"; }
   let roster = clubRoster();
   // соперники бегут по своей дорожке слева; ?lane=3 в адресе — прежний режим, где они бегут по полосам игрока
   const rivalLane = !/[?&]lane=3(&|$)/.test(G.location.search);
+  // ?try=truck — проба поливальной машины: выезжает почти сразу и часто, уровни такие забеги не открывают
+  const trial = /[?&]try=truck(&|$)/.test(G.location.search);
+  if (trial) { D.UNLOCK.truck = 1.2; D.TRUCK.every = 2.5; D.TRUCK.w = 9; }
   const reduceMQ = G.matchMedia ? G.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   /* ---------- участники ---------- */
@@ -6908,7 +7007,7 @@ details.part[open] summary::after { content: " ▴"; }
   }
   function showLevel() { const el = $('introLevel'); if (el) el.textContent = 'до Кремля, уровень ' + level() + ' из ' + D.LEVEL_MAX; }
   function levelUp() {
-    if (g.finalPos !== 1 || g.level < level()) return '';
+    if (trial || g.finalPos !== 1 || g.level < level()) return '';
     if (g.level >= D.LEVEL_MAX) return 'Пройдены все ' + D.LEVEL_MAX + ' уровней. Сложнее в этой игре уже не бывает. ';
     lvlNow = g.level + 1; showLevel();
     try { G.localStorage.setItem(LVL, String(lvlNow)); } catch (e) { /* до перезагрузки уровень помним и так */ }
@@ -7106,6 +7205,7 @@ details.part[open] summary::after { content: " ▴"; }
         case 'run': updateHUD(true); toast(e.title, e.sub, 'good'); A.play('bonus'); A.cheer(0.8); break;
         case 'star': toast(e.title, e.sub, 'star'); A.play('bonus'); A.cheer(0.6); break;
         case 'jump': A.play('jump'); break;
+        case 'honk': A.play('honk'); break;
         case 'finish': A.play('finish'); break;
         case 'shout': A.shout(e.id); break;
       }
@@ -7156,7 +7256,7 @@ details.part[open] summary::after { content: " ▴"; }
     $('fBonus').textContent = '−' + fmtMS(g.bonus);
     $('fPen').textContent = '+' + fmtMS(g.penalty);
     const names = { gel: 'гели', drink: 'питьё', food: 'еда', boost: 'бустеры', pacer: 'пейсер', highfive: '«дай пять»' };
-    const hn = { puddle: 'лужи', fanbarrier: 'фан-барьеры', photographer: 'фотографы', dog: 'собаки', scooter: 'самокатчики', rider: 'встречные самокаты', volunteer: 'волонтёры', runner: 'бегуны' };
+    const hn = { puddle: 'лужи', fanbarrier: 'фан-барьеры', photographer: 'фотографы', dog: 'собаки', scooter: 'самокатчики', rider: 'встречные самокаты', truck: 'поливалка', volunteer: 'волонтёры', runner: 'бегуны' };
     const it = Object.keys(g.stats.items).map((k) => names[k] + ' ×' + g.stats.items[k]).join(', ');
     const ht = Object.keys(g.stats.hits).map((k) => hn[k] + ' ×' + g.stats.hits[k]).join(', ');
     $('fItems').textContent = 'Подобрано: ' + (it || 'ничего') + '.';
@@ -7329,7 +7429,7 @@ details.part[open] summary::after { content: " ▴"; }
      если забег оборвался без финиша, паузы и кнопки «Меню», при следующем запуске показываем на заставке, что было в последнюю
      секунду. `?gfx=2d` в адресе — запуск без 3D (проверить, не в графике ли дело); звук отключается кнопкой. */
   const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
-  const VER = '27.12-ж'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
+  const VER = '27.12-з'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
   const BB = 'dusty_blackbox', bbLog = [];
   let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
   // последнее касание: где началось (в долях экрана), куда и на сколько сдвинулось — жест от края экрана iPhone может увести страницу

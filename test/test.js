@@ -14,7 +14,7 @@ for (let seed = 1; seed <= 40; seed++) {
   let prevItemLane = -1;
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
-    const blockedHard = new Set(row.objs.filter((o) => o.kind === 'obs' && !D.OBST[o.type].jump).map(D.hardLane));
+    const blockedHard = new Set(row.objs.filter((o) => o.kind === 'obs' && !D.OBST[o.type].jump).flatMap(D.hardLanes));
     ok(blockedHard.size <= 2, `seed ${seed} row ${i}: все три полосы закрыты непрыгаемыми`);
     if (i > 0) ok((row.z - rows[i - 1].z) / D.V200(rows[i - 1].z) >= D.ROW_T.min - 1e-6, `seed ${seed} row ${i}: ряды слишком близко`);
     const items = row.objs.filter((o) => o.kind === 'item');
@@ -307,6 +307,27 @@ const cadOf = (g) => D.speedFactors(g).cad;
     ok((q.stats.hits.rider || 0) === (lane === 1 ? 1 : 0), `встречный самокат: полоса ${lane}, каденс ${cad}, ${fps} к/с, ${km0} км — ${lane === 1 ? 'столкновение' : 'мимо'}`);
     ok(far > 15, 'встречный самокат едет издалека');
   }
+  // поливальная машина: закрывает две полосы, третья свободна при любом темпе; лужи — только после её проезда
+  {
+    let trucks = 0, wetRows = 0;
+    for (let sd = 1; sd <= 40; sd++) {
+      const p = D.buildPlan(sd * 211, 1);
+      p.rows.forEach((w, i) => {
+        const o = w.objs.find((q) => q.type === 'truck'); if (!o) return; trucks++;
+        ok(D.zToKm(w.z) >= D.UNLOCK.truck && w.objs.filter((q) => q.kind === 'obs').length === 1, 'поливалка: с 15 км и одна в своём ряду');
+        const next = p.rows.slice(i + 1).filter((q) => q.z < w.z + D.TRUCK.v * D.TRUCK.far); wetRows += next.length;
+        ok(next.every((q) => q.objs.every((u) => u.kind !== 'obs' || u.by === o || !D.hardLanes(o).includes(u.lane))), 'поливалка не едет сквозь людей и барьеры');
+      });
+    }
+    ok(trucks > 60 && wetRows > trucks, `поливалка встречается (${(trucks / 40).toFixed(1)} за забег), за ней — мокрые ряды`);
+    for (const fps of [60, 30]) for (const cad of [160, 200]) for (const lane of [0, 1, 2]) {
+      const z = D.kmToZ(30) + 70, o = mk('truck', z, 0, { x: (LANES[0] + LANES[1]) / 2, zr: z }), pd = mk('puddle', z + 12, 2, { by: o }), q = rigged([o, pd]);
+      q.pz = D.kmToZ(30); q.pace = D.paceAt(q.pz); q.speed = D.V200(q.pz); q.cad = cad; q.gel = q.drink = q.food = 99; q.lane = lane; q.px = LANES[lane];
+      let early = false, n = 0; while (q.pz < z + 8 && n++ < 600) { D.update(q, 1 / fps); if (!pd.off && o.z + D.TRUCK.len > pd.z) early = true; }
+      ok((q.stats.hits.truck || 0) === (lane === 2 ? 0 : 1), `поливалка: полоса ${lane}, каденс ${cad}, ${fps} к/с`);
+      ok(!early && !pd.off, 'лужа появляется после проезда машины');
+    }
+  }
   // мир ускоряется к финишу, а время забега от этого не меняется
   {
     const q = rigged([]); q.cad = 200; let v1 = 0, v2 = 0;
@@ -322,7 +343,7 @@ const cadOf = (g) => D.speedFactors(g).cad;
       const p = D.buildPlan(sd * 613, l);
       ok(D.supplySlack(p.objs) >= 1.5, `уровень ${l}: запасов хватает на чистый забег`);
       ok(p.rows.every((w, i) => !i || (w.z - p.rows[i - 1].z) / D.V200(p.rows[i - 1].z) >= D.ROW_T.min - 1e-6), `уровень ${l}: между рядами успеваешь приземлиться`);
-      ok(p.rows.every((w) => new Set(w.objs.filter((o) => o.kind === 'obs' && !D.OBST[o.type].jump).map(D.hardLane)).size <= 2), `уровень ${l}: в каждом ряду есть проход`);
+      ok(p.rows.every((w) => new Set(w.objs.filter((o) => o.kind === 'obs' && !D.OBST[o.type].jump).flatMap(D.hardLanes)).size <= 2), `уровень ${l}: в каждом ряду есть проход`);
       ok(p.rows.every((w) => w.objs.filter((o) => o.type === 'volunteer').length <= 1), `уровень ${l}: два волонтёра рядом не стоят`);
       for (const w of p.rows) { const rd = w.objs.find((o) => o.type === 'rider'); if (rd) ok(!p.rows.some((q) => q.z > w.z && q.z < w.z + 38 && q.objs.some((o) => o.lane === w.held && o.kind === 'obs' && ['volunteer', 'fanbarrier'].includes(o.type))), 'встречный не едет сквозь людей и барьеры'); }
     }
@@ -426,7 +447,7 @@ function bot(g, mode) {
   for (let l = 0; l < 3; l++) {
     let s = -Math.abs(l - g.lane) * 2 - (runnerBlock[l] ? 30 : 0);
     if (row) {
-      if (row.objs.some((o) => o.kind === 'obs' && !D.OBST[o.type].jump && !D.SWEEP[o.type] && D.hardLane(o) === l)) continue;
+      if (row.objs.some((o) => o.kind === 'obs' && !D.OBST[o.type].jump && !D.SWEEP[o.type] && D.hardLanes(o).includes(l))) continue;
       // собака и самокатчик: где они будут, когда добегу до ряда (средний бот смотрит, где они сейчас)
       const at = (o) => (D.SWEEP[o.type] ? (perfect ? D.sweepAt(o, g.t + (row.z - g.pz) / Math.max(8, g.speed)).x : o.x) : null);
       const mov = row.objs.filter((o) => D.SWEEP[o.type]);

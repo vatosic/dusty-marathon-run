@@ -134,6 +134,7 @@
       case 'shield': tone(520, t, 0.25, 'sine', 0.3, sfx, 1040); break;
       case 'boost': hiss(t, 0.5, 0.2, 1200, sfx, 'bandpass'); tone(300, t, 0.45, 'sawtooth', 0.12, sfx, 900); break;
       case 'clap': hiss(t, 0.08, 0.45, 1500); hiss(t + 0.03, 0.1, 0.35, 1500); break;
+      case 'honk': for (const d of [0, 0.34]) { tone(311, t + d, 0.24, 'sawtooth', 0.14); tone(392, t + d, 0.24, 'square', 0.07); } hiss(t + 0.2, 1.6, 0.14, 2600, sfx, 'bandpass'); break;
       case 'jump': tone(420, t, 0.12, 'sine', 0.15, sfx, 700); break;
       case 'flash': hiss(t, 0.06, 0.25, 4000); tone(2400, t, 0.05, 'square', 0.05); break;
       case 'click': tone(700, t, 0.05, 'square', 0.06); break;

@@ -57,14 +57,18 @@
     photographer: { label: 'ФОТОГРАФ', pen: 7, h: 1.8, w: 0.7, jump: false },
     scooter:      { label: 'САМОКАТЧИК', pen: 9, h: 1.7, w: 0.8, jump: false },
     rider:        { label: 'ВСТРЕЧНЫЙ САМОКАТ', pen: 9, h: 1.7, w: 0.8, jump: false },
+    truck:        { label: 'ПОЛИВАЛКА', pen: 12, h: 2.9, w: 2.5, jump: false },
     volunteer:    { label: 'ВОЛОНТЁР', pen: 7, h: 1.75, w: 0.75, jump: false },
     runner:       { label: 'БЕГУН', pen: 4, h: 1.7, w: 0.6, jump: false }
   };
   // полоса, которую непрыгаемое препятствие перекрывает в своём ряду
   D.hardLane = (o) => (o.type === 'photographer' || o.type === 'scooter' ? o.target : o.lane);
 
+  // все полосы, которые непрыгаемое препятствие закрывает (поливальная машина — две соседние)
+  D.hardLanes = (o) => (o.type === 'truck' ? [o.lane, o.lane + 1] : [D.hardLane(o)]);
+
   // Когда механики становятся доступны (км)
-  D.UNLOCK = { volunteer: 2, magnesium: 5, photographer: 4, dog: 4, pacer: 6.5, scooter: 7, highfive: 10, double: 8, triple: 15, combo: 20, sidestep: 18, pack: 26, rider: 12, riders: 28, snake: 20 };
+  D.UNLOCK = { volunteer: 2, magnesium: 5, photographer: 4, dog: 4, pacer: 6.5, scooter: 7, highfive: 10, double: 8, triple: 15, combo: 20, sidestep: 18, pack: 26, rider: 12, riders: 28, snake: 20, truck: 15 };
 
   /* Усложнение (заказчик, 27.12.2026: «все смогли за две-три попытки прийти первыми»). Собака и самокатчик носятся через все
      три полосы туда и обратно; чем дальше, тем быстрее. Смотреть надо не где он сейчас, а где будет, когда добежишь.
@@ -73,6 +77,9 @@
   // Встречный самокат едет по полосе навстречу, как поезд в Subway Surfers: v — доля скорости героя, far — откуда начинает.
   // Встреча всегда ровно в своём ряду (zr), поэтому свободная полоса в этом ряду есть при любом темпе
   D.RIDER = { v: 0.5, far: 100 };
+  /* Поливальная машина (27.12.2026, проба): едет навстречу по двум полосам, за ней на асфальте остаются лужи. len — длина кузова,
+     v и far — как у встречного самоката, every — не чаще раза в столько км, w — насколько часто выпадает. */
+  D.TRUCK = { v: 0.42, far: 120, len: 6.4, every: 5, w: 1.5 };
   // Промежуток между рядами, секунды бега на каденсе 200: на старте и у финиша (+ случайная добавка)
   D.ROW_T = { from: 1.15, to: 0.54, rnd: 0.16, snake: 0.56, min: 0.44 }; // min — чаще нельзя: не успеть приземлиться
   /* Уровни: выиграл забег — следующий сложнее (ряды плотнее, собаки и самокаты быстрее, трудное начинается раньше).
@@ -161,7 +168,7 @@
     const sweep = (type, d) => { const w = D.SWEEP[type]; return { phase: r() * 4, omega: lerp(w.v[0], w.v[1], d) * (1 + 0.03 * hard) * (0.9 + 0.2 * r()) / w.a, dir: 1 }; };
 
     // 2) Ряды препятствий: реже и проще в начале, чаще и сложнее к финишу
-    let z = kz(0.6), reserve = null, snake = [];
+    let z = kz(0.6), reserve = null, snake = [], truck = null, truckKm = -99;
     while (z < L - kz(0.5)) {
       const k = km(z), lv = hard * clamp(k / 8, 0.15, 1), d = clamp(k / 42 + 0.06 * lv, 0, 1); // первые 8 км — разминка
       const held = reserve && z < reserve.until ? reserve.lane : -1; // по этой полосе едет встречный — неподвижное в неё не ставим
@@ -171,7 +178,7 @@
         const o = Object.assign({ type, lane, x: LANES[lane], z, kind: isItem ? 'item' : 'obs', taken: false, hit: false }, extra || {});
         if (!isItem) {
           if (type === 'dog' || type === 'scooter') row.block.fill(true); // мечутся через всю дорогу — ништяк в такой ряд не ставим
-          else row.block[D.hardLane(o)] = true;
+          else for (const l of D.hardLanes(o)) row.block[l] = true;
         }
         row.objs.push(o); objs.push(o);
         return o;
@@ -186,7 +193,8 @@
       };
       const djCalm = k >= 23.2 && k <= 24.9;
       const overdue = want.length && k - want[0].km > 0.8; // ништяк опаздывает — ряд без препятствий
-      const t = snake.length ? 'snake' : overdue ? 'empty' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.7]]) : weighted(r, [
+      const wet = truck && z < truck.until ? truck : null;
+      const t = wet ? 'wet' : snake.length ? 'snake' : overdue ? 'empty' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.7]]) : weighted(r, [
         ['empty', 0.1 + 1.1 * (1 - d) * (1 - d)],
         ['puddle', 2.2 - 0.6 * d],
         ['fanbarrier', 1.6],
@@ -194,6 +202,7 @@
         ['dog', k >= D.UNLOCK.dog && held < 0 ? 0.9 + 1.2 * d : 0],
         ['pack', k >= D.UNLOCK.pack && held < 0 ? 0.9 : 0],
         ['rider', k >= D.UNLOCK.rider && held < 0 ? 1.1 + 2.2 * d : 0],
+        ['truck', k >= D.UNLOCK.truck && held < 0 && k - truckKm > D.TRUCK.every && k < 40 ? D.TRUCK.w : 0],
         ['snake', k >= D.UNLOCK.snake && held < 0 ? 0.5 + 0.9 * d : 0],
         ['photo', k >= D.UNLOCK.photographer ? 0.8 + 0.9 * d : 0],
         ['scooter', k >= D.UNLOCK.scooter && held < 0 ? 0.9 + 1.6 * d : 0],
@@ -219,6 +228,16 @@
         if (k >= D.UNLOCK.riders && r() < 0.3 + 0.2 * d) ride(others[0]);
         else if (r() < 0.2 + 0.6 * d) add(r() < 0.5 ? 'volunteer' : 'fanbarrier', others[0]);
         row.held = lane; reserve = { lane, until: z + D.RIDER.v * D.RIDER.far * 0.8 };
+      } else if (t === 'truck') {
+        // свободна только крайняя полоса
+        const lane = r() < 0.5 ? 0 : 1;
+        const o = add('truck', lane, { x: (LANES[lane] + LANES[lane + 1]) / 2, zr: z });
+        truck = { o, lane, free: lane ? 0 : 2, n: 0, until: z + D.TRUCK.v * D.TRUCK.far + D.TRUCK.len }; truckKm = k;
+      } else if (t === 'wet') {
+        // мокрый след: лужи там, где проехала машина. В первом ряду свободная полоса занята — через лужу придётся прыгать
+        const n = truck.n++, one = Math.floor(r() * 2);
+        for (let i = 0; i < 2; i++) if (n % 2 === 0 || i === one) add('puddle', truck.lane + i, { by: truck.o });
+        if (n % 2 === 0) add(r() < 0.6 ? 'volunteer' : 'fanbarrier', truck.free);
       } else if (t === 'snake') {
         // «змейка»: три ряда подряд, свободная полоса каждый раз другая — перестроился, перестроился, перестроился
         if (!snake.length) { let p = Math.floor(r() * 3); for (let i = 0; i < 3; i++) { snake.push(p); p = r() < 0.35 + 0.4 * d && p !== 1 ? 2 - p : p === 1 ? (r() < 0.5 ? 0 : 2) : 1; } }
@@ -301,6 +320,8 @@
     } else if (o.type === 'rider') {
       o.z = o.zr + D.RIDER.v * clamp(o.zr - pz, -60, D.RIDER.far); // едет навстречу и встречается с героем точно в своём ряду
       o.moving = o.zr - pz < D.RIDER.far;
+    } else if (o.type === 'truck') {
+      o.z = o.zr + D.TRUCK.v * clamp(o.zr - pz, -60, D.TRUCK.far); o.moving = o.zr - pz < D.TRUCK.far;
     }
   };
 
@@ -734,8 +755,15 @@
     for (let i = g.objIdx; i < objs.length; i++) {
       const o = objs[i];
       if (o.z > g.pz + 280) break;
-      if (o.type === 'dog' || o.type === 'photographer' || o.type === 'scooter' || o.type === 'rider' || o.step) D.updateDynamic(o, g.t, g.pz);
+      if (o.type === 'dog' || o.type === 'photographer' || o.type === 'scooter' || o.type === 'rider' || o.type === 'truck' || o.step) D.updateDynamic(o, g.t, g.pz);
+      if (o.type === 'truck' && o.moving && !o.honk && o.zr - g.pz < D.TRUCK.far * 0.8) { o.honk = true; if (o.z > g.pz) g.events.push({ kind: 'honk' }); }
+      // лужа от поливалки появляется, когда машина её проехала
+      if (o.by) { o.off = o.by.z + D.TRUCK.len > o.z; if (o.off) continue; }
       if (o.taken || o.hit) continue;
+      if (o.type === 'truck') { // длинный кузов: можно задеть и боком, если сунуться в его полосу раньше времени
+        if (o.z - g.pz < 0.5 && o.z + D.TRUCK.len > g.pz && Math.abs(o.x - g.px) < D.OBST.truck.w / 2 + 0.25) hit(g, o);
+        continue;
+      }
       const dz = o.z - g.pz;
       if (dz < -1.2 || dz > 1.2) continue;
       if (o.kind === 'item') {
@@ -823,6 +851,7 @@
       [5, 'u5', 'НОВОЕ НА ТРАССЕ', 'собаки носятся через всю дорогу'],
       [D.UNLOCK.scooter, 'u8', 'ОСТОРОЖНО', 'самокатчики петляют по всем полосам'],
       [D.UNLOCK.rider, 'u12', 'ВСТРЕЧНОЕ ДВИЖЕНИЕ', 'самокаты летят прямо на тебя'],
+      [D.UNLOCK.truck, 'u15', 'ДАСТИ ПОЛИВАЕТ', 'машина займёт две полосы и оставит лужи'],
       [D.UNLOCK.sidestep, 'u18', 'ВНИМАНИЕ', 'волонтёры шагают в соседнюю полосу'],
       [D.UNLOCK.pack + 0.6, 'u26', 'ОСТОРОЖНО', 'собаки теперь бегают парами'],
       [D.WALL.from, 'wall', 'СТЕНА · 30 КМ', 'до ' + D.WALL.to + '-го запасы тают в полтора раза быстрее'],

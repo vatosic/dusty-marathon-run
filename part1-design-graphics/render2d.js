@@ -363,6 +363,17 @@
         c.fillStyle = '#6b7480'; c.fillRect(-0.72, -0.03, 0.22, 0.03); c.fillRect(0.5, -0.03, 0.22, 0.03);
         break;
       }
+      case 'truck': {
+        c.fillStyle = 'rgba(143,220,255,0.55)'; c.beginPath(); c.moveTo(-0.9, -0.5); c.lineTo(0.9, -0.5); c.lineTo(1.35, 0.1); c.lineTo(-1.35, 0.1); c.fill();
+        c.fillStyle = '#17131f'; c.fillRect(-1.2, -0.7, 0.36, 0.7); c.fillRect(0.84, -0.7, 0.36, 0.7);
+        c.fillStyle = '#2f9bff'; ell(c, 0, -1.9, 1.18, 0.98); c.fill();
+        c.fillStyle = '#ff7a1a'; rr(c, -1.18, -2.5, 2.36, 1.9, 0.16); c.fill();
+        c.fillStyle = '#22356e'; rr(c, -0.97, -2.4, 1.94, 0.66, 0.06); c.fill();
+        c.fillStyle = PINK; c.fillRect(-1.23, -0.8, 2.46, 0.36);
+        c.fillStyle = '#fff6c8'; for (const x of [-0.92, 0.92]) { ell(c, x, -1.2, 0.15, 0.15); c.fill(); }
+        c.fillStyle = INK; c.fillRect(-0.95, -3, 1.9, 0.46); c.fillStyle = LIME; c.font = '800 0.34px sans-serif'; c.textAlign = 'center'; c.fillText('НЕ ПЫЛИ!', 0, -2.65);
+        break;
+      }
       case 'rider':
         // встречный самокат: прямо на героя
         c.fillStyle = '#1d1f26'; rr(c, -0.05, -0.34, 0.1, 0.34, 0.04); c.fill();
@@ -982,6 +993,7 @@
     for (let i = Math.max(0, g.objIdx - 2); i < objs.length; i++) {
       const o = objs[i]; if (o.z > zMax) break;
       if (!inR(o.z) || o.taken || o.z < g.pz - 1.2) continue;
+      if (o.off) continue;
       push(o.z, o.kind === 'item' ? (o.type === 'highfive' ? 'hf' : 'item') : 'obs', o);
     }
     const labels = [];
