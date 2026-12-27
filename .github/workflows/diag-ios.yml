@@ -15,11 +15,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: 3d-play, q: "play=1" }
-          - { name: 2d-play, q: "gfx=2d&play=1" }
-          - { name: 2d-idle, q: "gfx=2d&play=idle" }
-          - { name: 2d-nohud, q: "gfx=2d&play=1&hud=0" }
-          - { name: 2d-noblur, q: "gfx=2d&play=1&blur=0" }
+          - { name: 3d-snd, q: "play=1" }
+          - { name: 3d-mute, q: "play=1&snd=0" }
+          - { name: 2d-mute, q: "gfx=2d&play=1&snd=0" }
+          - { name: 2d-mute-idle, q: "gfx=2d&play=idle&snd=0" }
+          - { name: 2d-mute-noblur, q: "gfx=2d&play=1&snd=0&blur=0" }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v7

@@ -18,5 +18,6 @@ while [ $(($(date +%s)-T0)) -lt $2 ]; do
   sleep 25
 done
 echo "--- разбивка в конце"; footprint -p $(wc) 2>/dev/null | head -32
+echo "--- объекты"; heap -s $(wc) 2>&1 | grep -vE "^$" | head -45 | cut -c1-170
 echo "== загрузки страницы и ошибки"; grep -vE '"ev":"tick"' out/page.log | cut -c1-300
 kill $SRV; exit 0
