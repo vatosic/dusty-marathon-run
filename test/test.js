@@ -366,12 +366,10 @@ const cadOf = (g) => D.speedFactors(g).cad;
     const spent = (k) => { const q = rigged([]); q.pz = D.kmToZ(k); q.gel = 15; run(q, 1); return 15 - q.gel; };
     ok(Math.abs(spent(20) - 1) < 0.05 && Math.abs(spent(32) - D.WALL.drain) < 0.05 && Math.abs(spent(38) - 1) < 0.05, 'стена: с 30 до 36 км запасы тают быстрее');
   }
-  // дорожка соперников: обгон — бесплатно, засиделся — штраф каждую секунду
+  // дорожка соперников: сколько ни беги, штрафа нет (решение заказчика, 27.12.2026)
   {
-    const q = rigged([]); q.rivalLane = true; D.act(q, 'left'); D.act(q, 'left'); run(q, 2.5);
-    ok(q.lane === -1 && q.penalty === 0, 'обгон по чужой дорожке — без штрафа');
-    run(q, 3.2); ok(q.penalty >= D.LANE_CUT.pen * 2 && q.stats.cuts >= 2, 'засиделся на чужой дорожке — штраф (' + q.penalty + ')');
-    const p0 = q.penalty; D.act(q, 'right'); run(q, 2); ok(q.penalty <= p0 + D.LANE_CUT.pen && q.cutT === 0, 'вернулся на трассу — штраф не идёт');
+    const q = rigged([]); q.rivalLane = true; D.act(q, 'left'); D.act(q, 'left'); let cut = 0; run(q, 12, (w) => { w.gel = w.drink = 15; w.rivals.length = 0; cut += w.events.filter((e) => /^cut/.test(e.kind)).length; w.events.length = 0; });
+    ok(q.lane === -1 && q.penalty === 0 && !cut, 'двенадцать секунд по чужой дорожке — без штрафа и предупреждений');
   }
   // прыжки
   // широкая лужа: закрывает две полосы, третья свободна, прыжком берётся

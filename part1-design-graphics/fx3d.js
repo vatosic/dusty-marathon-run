@@ -152,7 +152,7 @@
     const R = (a) => (Math.random() - 0.5) * 2 * a;
     this.dust = (x, z, n, vz, col) => { for (let i = 0; i < n; i++) this.one(x + R(0.12), 0.06, z + R(0.1), R(0.8), 0.5 + Math.random() * 0.9, vz + R(0.6), 0.05 + Math.random() * 0.05, 0.34, col || '#d9cfe0', 1.5); };
     this.burst = (x, y, z, vz, cols) => { for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, s = 2.2 + Math.random() * 2; this.one(x, y, z, Math.cos(a) * s, Math.sin(a) * s + 1.6, vz + R(1.6), 0.09 + Math.random() * 0.07, 0.65, cols[i % cols.length], 9, 0.35); } };
-    this.splash = (x, z, vz) => { for (let i = 0; i < 20; i++) this.one(x + R(0.4), 0.08, z + R(0.2), R(2.4), 2 + Math.random() * 2.6, vz + R(1.5), 0.06 + Math.random() * 0.08, 0.6, i % 3 ? '#6fd0ff' : '#ffffff', 12); };
+    this.splash = (x, z, vz, snow) => { for (let i = 0; i < 20; i++) this.one(x + R(0.4), 0.08, z + R(0.2), R(2.4), 2 + Math.random() * 2.6, vz + R(1.5), 0.06 + Math.random() * 0.08, 0.6, i % 3 ? (snow ? '#f4f9ff' : '#6fd0ff') : snow ? '#cfe0f6' : '#ffffff', 12); };
     this.crash = (x, y, z, vz) => { for (let i = 0; i < 12; i++) this.one(x + R(0.3), y + R(0.2), z, R(3), 1.5 + Math.random() * 3, vz + R(2), 0.09 + Math.random() * 0.08, 0.7, ['#ffd23f', '#ff7a1a', '#ffffff'][i % 3], 11, 0.4); };
     this.update = function (dt) {
       for (let i = 0; i < N; i++) {

@@ -1,6 +1,6 @@
 /* Баланс: модель живого игрока — видит ряд за ~2 с, решает с задержкой, ошибается в глазомере и в моменте прыжка, иногда
    зевает. Меряем, как часто приходят первыми: node test/balance.js [забегов] [новичок|обычный|хороший|лучший|мастер]
-   LEVEL=5 — уровень игры; RULES=/путь/ — другая версия правил, чтобы сравнить.
+   LEVEL=5 — уровень игры; HIDE=1 — игрок прячется от препятствий на дорожке соперников; RULES=/путь/ — другая версия правил, чтобы сравнить.
    Это модель, а не люди: сравнивать версии игры между собой, живых игроков она не заменяет. */
 const DIR = process.env.RULES || '../part2-logic-tech/'; require(DIR + 'data.js');
 for (const f of ['club','shouts','sim']) require(DIR+f+'.js');
@@ -25,8 +25,9 @@ function play(seed, P) {
         const tt = (row.z - g.pz) / Math.max(8, g.speed); // время до ряда
         const val = (k) => 6 + 45 * Math.max(0, 1 - g[k] / D.SUPPLY[k] - 0.1);
         let best = g.lane, bs = -1e9;
-        for (let l = 0; l < 3; l++) {
+        for (let l = process.env.HIDE ? -1 : 0; l < 3; l++) { // HIDE=1 — хитрит: пересиживает препятствия на дорожке соперников
           let s = -Math.abs(l - g.lane) * 3;
+          if (l < 0) { if (g.rivals.some((rv) => rv.z > g.pz && rv.z - g.pz < 16 && Math.abs(rv.x - D.RIVAL_LANE.x) < 0.62 && rv.vw < g.speed)) s -= 90; if (s > bs) { bs = s; best = l; } continue; }
           for (const o of row.objs) {
             if (o.kind === 'item') { if (!o.taken && o.lane === l) s += { gel: val('gel'), drink: val('drink'), food: val('food'), boost: !D.SHOT ? 14 : g.pocket.length < D.SHOT.pocket ? 30 : 0, pacer: 12 }[o.type] || 0; continue; }
             const def = D.OBST[o.type]; let x = o.x;
@@ -39,7 +40,7 @@ function play(seed, P) {
         }
         if (best !== g.lane) { D.act(g, best < g.lane ? 'left' : 'right'); next = g.t + P.tap; }
         for (const o of row.objs) if (o.kind === 'obs' && D.OBST[o.type].jump) {
-          const x = see(o, g, tt, row, P); if (Math.abs(x - LANES[mine]) > (D.obstW ? D.obstW(o) : D.OBST[o.type].w) / 2 + 0.42) continue;
+          if (g.lane < 0) continue; const x = see(o, g, tt, row, P); if (Math.abs(x - LANES[mine]) > (D.obstW ? D.obstW(o) : D.OBST[o.type].w) / 2 + 0.42) continue;
           if (tt < 0.3 + jumpErr && tt > 0.02) D.act(g, 'jump');
         }
       }

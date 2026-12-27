@@ -334,8 +334,6 @@
           if (G.navigator && navigator.vibrate && !reduced()) try { navigator.vibrate(30); } catch (x) { /* нет вибрации */ }
           break;
         case 'shotNo': toast(e.title, e.sub, 'info'); A.play('tick'); break;
-        case 'cutWarn': toast(e.title, e.sub, 'bad'); A.play('tick'); break;
-        case 'cut': toast(e.title, e.sub, 'bad'); A.play('hit'); break;
         case 'shield': toast(e.title, e.sub, 'good'); A.play('shield'); break;
         case 'district': toast(e.title, '', 'info'); break;
         case 'info': toast(e.title, e.sub, 'info'); break;

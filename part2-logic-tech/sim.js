@@ -96,8 +96,6 @@
   const levelOf = (l) => clamp(Math.round(l) || D.LEVEL_MAX, 1, D.LEVEL_MAX);
   // «Стена» — как в настоящем марафоне после 30 км: запасы тают быстрее
   D.WALL = { from: 30, to: 36, drain: 1.5 };
-  // Дорожка соперников — для обгона, а не чтобы прятаться от препятствий: дольше free секунд подряд — штраф pen каждую секунду
-  D.LANE_CUT = { free: 3, pen: 5 };
 
   // Ништяков на трассе вдвое больше, чем нужно на идеальный забег 2:00:00 (120 с игры): гель 6, питьё 5, еда 4
   const IDEAL_T = D.RECORD_SEC / TS;
@@ -610,11 +608,11 @@
       t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0, pace: D.paceAt(0),
       cad: D.CAD.start, cadEff: D.CAD.start, gel: D.SUPPLY.gel, drink: D.SUPPLY.drink, food: D.SUPPLY.food, hr: 92,
       walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, knock: false,
-      flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff', cutT: 0, pocket: D.SHOT.start.slice(), shotT: 0, oopsT: 0, forgiven: '',
+      flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff', pocket: D.SHOT.start.slice(), shotT: 0, oopsT: 0, forgiven: '',
       objIdx: 0, overtakes: 0, position: 1 + rivals.filter((rv) => rv.z0 > 0).length, total: rivals.length + 1,
       district: 0, unlocked: {}, warn: { gel: false, drink: false, food: false }, splits: [],
       finished: false, finishT: 0, result: 0, finalPos: 0, phase: 0,
-      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0, walkSec: 0, walks: 0, empties: 0, cuts: 0, shots: 0 },
+      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0, walkSec: 0, walks: 0, empties: 0, shots: 0 },
       events: []
     };
   };
@@ -816,16 +814,6 @@
     g.walkFrac = D.clamp(g.walking ? (g.walkFrac + dt / 1.2) : (g.walkFrac - dt / 0.6), 0, 1);
     g.pz += g.speed * dt;
     g.phase += dt * (f.cad / 60) * Math.PI; // один цикл = два шага
-
-    // засиделся на дорожке соперников — штраф каждую секунду, пока не вернёшься
-    if (g.rivalLane && g.lane < 0 && g.px < LANES[0] - 0.8) {
-      const was = g.cutT; g.cutT += dt;
-      if (was < D.LANE_CUT.free - 1.5 && g.cutT >= D.LANE_CUT.free - 1.5) g.events.push({ kind: 'cutWarn', title: 'ЧУЖАЯ ДОРОЖКА', sub: 'вернись на трассу, сейчас пойдёт штраф' });
-      if (g.cutT >= D.LANE_CUT.free && Math.floor(g.cutT) > Math.floor(Math.max(was, D.LANE_CUT.free - 0.001))) {
-        g.penalty += D.LANE_CUT.pen; g.stats.penaltySec += D.LANE_CUT.pen; g.stats.cuts++;
-        g.events.push({ kind: 'cut', title: 'СРЕЗАЕШЬ +' + D.LANE_CUT.pen + ' сек', sub: 'дорожка соперников — только для обгона' });
-      }
-    } else g.cutT = 0;
 
     // перестроение
     const tx = g.lane < 0 ? D.RIVAL_LANE.x : LANES[g.lane];

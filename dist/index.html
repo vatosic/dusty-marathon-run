@@ -400,7 +400,7 @@ details.part[open] summary::after { content: " ▴"; }
       <h2 id="howTitle">Как играть</h2>
       <p class="goal" data-r="goal">Пробеги марафон по московским набережным — от Краснопресненской до Кремля. Обгоняй своих, вовремя ешь гели и пей воду, и финишируй с лучшим временем.</p>
       <dl class="how">
-        <dt>Полосы</dt><dd>свайп влево или вправо. Соперники бегут по своей дорожке слева: туда можно заскочить для обгона, но дольше трёх секунд — штраф. Клуб растянут по всей трассе, от новичков до сильнейших, впереди всех — звёзды бега</dd>
+        <dt>Полосы</dt><dd>свайп влево или вправо. Соперники бегут по своей дорожке слева: туда можно заскакивать без штрафа, только ништяков там нет, а врезался в бегуна — плюс четыре секунды. Клуб растянут по всей трассе, от новичков до сильнейших, впереди всех — звёзды бега</dd>
         <dt>Прыжок</dt><dd data-r="jump">тап в любом месте экрана — через лужи, фан-барьеры и собак. Волонтёра, фотографа и самокатчика — только обежать</dd>
         <dt data-r="runT">Собаки и самокатчики</dt><dd data-r="run">носятся через все три полосы туда и обратно. Смотри, куда бегут: уходи туда, откуда они уже ушли. С 12 км самокаты летят и навстречу. После 18 км волонтёр может шагнуть в соседнюю полосу</dd>
         <dt>Стена</dt><dd>с 30 до 36 км запасы тают в полтора раза быстрее — не пропускай еду и питьё</dd>
@@ -591,7 +591,7 @@ details.part[open] summary::after { content: " ▴"; }
   D.ROUTES = {
     moscow: { name: 'Набережные', finish: 'Финиш у Кремля', world: 'river', to: 'до Кремля', truckLen: 6.4 },
     forest: {
-      name: 'Зимний лес', place: 'Мещерский парк', finish: 'Финиш у самовара', world: 'forest', to: 'до самовара', truckLen: 3.4, honk: 'moose', sway: 1.35, fog: ['#dfebf8', 45, 235], late: '#ffd9d2', sky: ['#4f8fd8', '#a6cdf0', '#f3e9ee'], dusk: ['#6f7fdc', '#f6b9cf', '#ffe2d2'], light: [0.62, 0.7, '#d6e4ff', '#b2bcdc'],
+      name: 'Зимний лес', place: 'Мещерский парк', finish: 'Финиш у самовара', world: 'forest', to: 'до самовара', truckLen: 3.4, honk: 'moose', snow: true, sway: 1.35, fog: ['#dfebf8', 45, 235], late: '#ffd9d2', sky: ['#4f8fd8', '#a6cdf0', '#f3e9ee'], dusk: ['#6f7fdc', '#f6b9cf', '#ffe2d2'], light: [0.62, 0.7, '#d6e4ff', '#b2bcdc'],
       // доли пород: pine — сосна, birch — берёза, spruce — ель; near — насколько тесно подступает лес
       DISTRICTS: [
         wood('gate', 'Аллея с фонарями', 0, 5, { pine: 0.5, birch: 0.35, spruce: 0.15, near: 0.45, lamps: true }),
@@ -604,8 +604,8 @@ details.part[open] summary::after { content: " ▴"; }
         wood('glade', 'Поляна с самоваром', 38, 42.195, { pine: 0.35, birch: 0.6, spruce: 0.05, near: 0.4, ground: '#fbf7f8', picnic: true })
       ],
       LANDMARKS: [], LANDMARKS_FAR: [], BRIDGES: [9, 19.4, 29.5], RAVE_KM: [11, 24.5, 36], DJ_KM: 24.5, TRACK_KM: NOWHERE,
-      label: { puddle: 'НАЛЕДЬ', fanbarrier: 'БРЁВНА', dog: 'ЛИСА', photographer: 'СКАНДИНАВСКАЯ ХОДЬБА', scooter: 'ЛЫЖНИК', rider: 'ВСТРЕЧНЫЙ ЛЫЖНИК', truck: 'ЛОСЬ', volunteer: 'РЫБАК' },
-      many: { puddle: 'наледь', fanbarrier: 'брёвна', dog: 'лисы', photographer: 'ходоки с палками', scooter: 'лыжники', rider: 'встречные лыжники', truck: 'лось', volunteer: 'рыбаки' },
+      label: { puddle: 'СУГРОБ', fanbarrier: 'БРЁВНА', dog: 'ЛИСА', photographer: 'СКАНДИНАВСКАЯ ХОДЬБА', scooter: 'ЛЫЖНИК', rider: 'ВСТРЕЧНЫЙ ЛЫЖНИК', truck: 'ЛОСЬ', volunteer: 'РЫБАК' },
+      many: { puddle: 'сугробы', fanbarrier: 'брёвна', dog: 'лисы', photographer: 'ходоки с палками', scooter: 'лыжники', rider: 'встречные лыжники', truck: 'лось', volunteer: 'рыбаки' },
       unlock: {
         u2: ['НОВОЕ НА ТРОПЕ', 'рыбаки с бурами — их не перепрыгнуть'], u5: ['НОВОЕ НА ТРОПЕ', 'лисы носятся через всю тропу'], u8: ['ЛЫЖНЮ!', 'лыжники петляют по всем полосам'],
         u12: ['ВСТРЕЧНАЯ ЛЫЖНЯ', 'лыжники летят прямо на тебя'], u15: ['ТИХО, ЛОСЬ', 'он с лосёнком и займёт две полосы'], u18: ['ВНИМАНИЕ', 'рыбаки шагают вбок — ищут, где клюёт'],
@@ -616,7 +616,7 @@ details.part[open] summary::after { content: " ▴"; }
       text: {
         orbit: 'Мещерский → Каток → Еловый овраг → Самовар → 42,195 км →',
         goal: 'Марафон по зимнему лесу Мещерского парка. Все на лыжах, ты в шортах. Обгоняй своих, вовремя ешь гели и пей, и финишируй у самовара с лучшим временем.',
-        jump: 'тап в любом месте экрана — через наледь, брёвна и лис. Рыбака, лыжника и ходока с палками — только обежать',
+        jump: 'тап в любом месте экрана — через сугробы, брёвна и лис. Рыбака, лыжника и ходока с палками — только обежать',
         runT: 'Лисы и лыжники', run: 'носятся через всю тропу туда и обратно. Уходи туда, откуда они уже ушли. С 12 км лыжники летят и навстречу. Лось с лосёнком занимает две полосы. После 18 км рыбак может шагнуть вбок',
         speed: 'чем ближе к самовару, тем быстрее всё летит навстречу и тем чаще препятствия'
       }
@@ -1177,8 +1177,6 @@ details.part[open] summary::after { content: " ▴"; }
   const levelOf = (l) => clamp(Math.round(l) || D.LEVEL_MAX, 1, D.LEVEL_MAX);
   // «Стена» — как в настоящем марафоне после 30 км: запасы тают быстрее
   D.WALL = { from: 30, to: 36, drain: 1.5 };
-  // Дорожка соперников — для обгона, а не чтобы прятаться от препятствий: дольше free секунд подряд — штраф pen каждую секунду
-  D.LANE_CUT = { free: 3, pen: 5 };
 
   // Ништяков на трассе вдвое больше, чем нужно на идеальный забег 2:00:00 (120 с игры): гель 6, питьё 5, еда 4
   const IDEAL_T = D.RECORD_SEC / TS;
@@ -1691,11 +1689,11 @@ details.part[open] summary::after { content: " ▴"; }
       t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0, pace: D.paceAt(0),
       cad: D.CAD.start, cadEff: D.CAD.start, gel: D.SUPPLY.gel, drink: D.SUPPLY.drink, food: D.SUPPLY.food, hr: 92,
       walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, knock: false,
-      flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff', cutT: 0, pocket: D.SHOT.start.slice(), shotT: 0, oopsT: 0, forgiven: '',
+      flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff', pocket: D.SHOT.start.slice(), shotT: 0, oopsT: 0, forgiven: '',
       objIdx: 0, overtakes: 0, position: 1 + rivals.filter((rv) => rv.z0 > 0).length, total: rivals.length + 1,
       district: 0, unlocked: {}, warn: { gel: false, drink: false, food: false }, splits: [],
       finished: false, finishT: 0, result: 0, finalPos: 0, phase: 0,
-      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0, walkSec: 0, walks: 0, empties: 0, cuts: 0, shots: 0 },
+      starsOn: D.STARS.length > 0, stats: { items: {}, hits: {}, shield: 0, bonusSec: 0, penaltySec: 0, stars: 0, walkSec: 0, walks: 0, empties: 0, shots: 0 },
       events: []
     };
   };
@@ -1897,16 +1895,6 @@ details.part[open] summary::after { content: " ▴"; }
     g.walkFrac = D.clamp(g.walking ? (g.walkFrac + dt / 1.2) : (g.walkFrac - dt / 0.6), 0, 1);
     g.pz += g.speed * dt;
     g.phase += dt * (f.cad / 60) * Math.PI; // один цикл = два шага
-
-    // засиделся на дорожке соперников — штраф каждую секунду, пока не вернёшься
-    if (g.rivalLane && g.lane < 0 && g.px < LANES[0] - 0.8) {
-      const was = g.cutT; g.cutT += dt;
-      if (was < D.LANE_CUT.free - 1.5 && g.cutT >= D.LANE_CUT.free - 1.5) g.events.push({ kind: 'cutWarn', title: 'ЧУЖАЯ ДОРОЖКА', sub: 'вернись на трассу, сейчас пойдёт штраф' });
-      if (g.cutT >= D.LANE_CUT.free && Math.floor(g.cutT) > Math.floor(Math.max(was, D.LANE_CUT.free - 0.001))) {
-        g.penalty += D.LANE_CUT.pen; g.stats.penaltySec += D.LANE_CUT.pen; g.stats.cuts++;
-        g.events.push({ kind: 'cut', title: 'СРЕЗАЕШЬ +' + D.LANE_CUT.pen + ' сек', sub: 'дорожка соперников — только для обгона' });
-      }
-    } else g.cutT = 0;
 
     // перестроение
     const tx = g.lane < 0 ? D.RIVAL_LANE.x : LANES[g.lane];
@@ -4227,7 +4215,7 @@ details.part[open] summary::after { content: " ▴"; }
     const R = (a) => (Math.random() - 0.5) * 2 * a;
     this.dust = (x, z, n, vz, col) => { for (let i = 0; i < n; i++) this.one(x + R(0.12), 0.06, z + R(0.1), R(0.8), 0.5 + Math.random() * 0.9, vz + R(0.6), 0.05 + Math.random() * 0.05, 0.34, col || '#d9cfe0', 1.5); };
     this.burst = (x, y, z, vz, cols) => { for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, s = 2.2 + Math.random() * 2; this.one(x, y, z, Math.cos(a) * s, Math.sin(a) * s + 1.6, vz + R(1.6), 0.09 + Math.random() * 0.07, 0.65, cols[i % cols.length], 9, 0.35); } };
-    this.splash = (x, z, vz) => { for (let i = 0; i < 20; i++) this.one(x + R(0.4), 0.08, z + R(0.2), R(2.4), 2 + Math.random() * 2.6, vz + R(1.5), 0.06 + Math.random() * 0.08, 0.6, i % 3 ? '#6fd0ff' : '#ffffff', 12); };
+    this.splash = (x, z, vz, snow) => { for (let i = 0; i < 20; i++) this.one(x + R(0.4), 0.08, z + R(0.2), R(2.4), 2 + Math.random() * 2.6, vz + R(1.5), 0.06 + Math.random() * 0.08, 0.6, i % 3 ? (snow ? '#f4f9ff' : '#6fd0ff') : snow ? '#cfe0f6' : '#ffffff', 12); };
     this.crash = (x, y, z, vz) => { for (let i = 0; i < 12; i++) this.one(x + R(0.3), y + R(0.2), z, R(3), 1.5 + Math.random() * 3, vz + R(2), 0.09 + Math.random() * 0.08, 0.7, ['#ffd23f', '#ff7a1a', '#ffffff'][i % 3], 11, 0.4); };
     this.update = function (dt) {
       for (let i = 0; i < N; i++) {
@@ -6226,13 +6214,27 @@ details.part[open] summary::after { content: " ▴"; }
       for (const x of [-0.42, 0.42]) l.push(at(cyl(0.2, 0.2, 0.11, 16, k === 1 ? '#ff7a1a' : PINK), x, 0.19, 0.2, 0, 0, PI / 2), at(cyl(0.19, 0.19, 0.11, 16, k === 1 ? '#ff7a1a' : PINK), x, 0.5, 0, 0, 0, PI / 2));
       body.add(new THREE.Mesh(merge(l), M())); g.add(body); g.userData.body = body; return cast(g);
     },
-    ice(wide) {
-      const g = new THREE.Group(), pts = (k) => { const sh = new THREE.Shape(); for (let i = 0; i <= 56; i++) { const a = i / 56 * PI * 2, q = 1 + 0.08 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 5) + 0.03 * Math.sin(a * 11), x = Math.cos(a) * ((wide ? 1.3 : 0.62) * q + k), y = Math.sin(a) * (0.42 * q + k * 0.7); i ? sh.lineTo(x, y) : sh.moveTo(x, y); } return new THREE.ShapeGeometry(sh).rotateX(-PI / 2); };
-      const ly = (k, y, m) => { const o = new THREE.Mesh(pts(k), m); o.position.y = y; g.add(o); };
-      // наледь: снежная кромка, голубой лёд, трещины и блики
-      ly(0.14, 0.012, new THREE.MeshLambertMaterial({ color: '#ffffff' })); ly(0.05, 0.018, new THREE.MeshBasicMaterial({ color: '#2f86b8' })); ly(0, 0.026, new THREE.MeshStandardMaterial({ color: '#35b2ee', roughness: 0.03, metalness: 0.35, envMap: D.Fx3D.env || null, envMapIntensity: 1.5 }));
-      const cr = [], ri = D.rng(wide ? 5 : 6), W = wide ? 1.1 : 0.5; for (let i = 0; i < (wide ? 8 : 5); i++) { const x = (ri() - 0.5) * 2 * W, z = (ri() - 0.5) * 0.5, l2 = 0.16 + ri() * 0.22; cr.push(at(box(l2, 0.004, 0.014, '#ffffff'), x, 0.032, z, 0, ri() * 3), at(box(l2 * 0.6, 0.004, 0.011, '#eaf7ff'), x + 0.06, 0.032, z + 0.03, 0, ri() * 3)); } g.add(new THREE.Mesh(merge(cr), new THREE.MeshBasicMaterial({ vertexColors: true })));
-      const r = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, depthWrite: false })); r.position.set(wide ? 0.3 : 0, 0.036, 0); g.add(r); g.userData.ripple = r; return g;
+    // сугробик: надутый ветром снег с гребнем; из него торчит то, что потеряли до тебя. k: 0 — веточки, 1 — варежка, 2 — кончик лыжи; wide — на две полосы
+    drift(k, wide) {
+      const g = new THREE.Group(), rr = D.rng(60 + k * 7 + (wide ? 3 : 0)), W = wide ? 1.36 : 0.66, Dp = 0.46, NA = wide ? 40 : 28, NR = 9, ph = rr() * 6;
+      const top = wide ? [[-0.66, 0.4, 0.46], [0.08, 0.24, 0.5], [0.72, 0.46, 0.42]] : [[-0.1, 0.46, 0.42], [0.3, 0.26, 0.3]]; // вершины: x, высота, ширина
+      const H = (x, z, q) => { let h = 0; for (const t of top) h = Math.max(h, t[1] * Math.exp(-(((x - t[0]) / t[2]) ** 2) - (((z + 0.07) / 0.3) ** 2))); return (h + 0.05 + 0.018 * Math.sin(x * 9 + ph) * Math.sin(z * 11)) * clamp((1 - q) * 3.2, 0, 1) ** 0.6; };
+      const pos = [], col = [], idx = [], lo = new THREE.Color('#5f86c8'), hi = new THREE.Color('#ffffff'), c = new THREE.Color();
+      for (let i = 0; i <= NR; i++) for (let n = 0; n < NA; n++) { const q = i / NR, a = n / NA * PI * 2, e = 1 + 0.07 * Math.sin(a * 3 + ph) + 0.05 * Math.sin(a * 5 + ph * 2), x = Math.cos(a) * W * q * e, z = Math.sin(a) * Dp * q * e, y = H(x, z, q); pos.push(x, y, z); }
+      for (let i = 0; i < NR; i++) for (let n = 0; n < NA; n++) { const a = i * NA + n, b = i * NA + (n + 1) % NA, d = a + NA, e = b + NA; idx.push(a, e, d, a, b, e); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+      // склон, обращённый к бегуну, — в синей тени, гребень белый: на снегу сугроб читается издалека
+      const nr = geo.attributes.normal; for (let i = 0; i < nr.count; i++) { const y = pos[i * 3 + 1]; c.copy(lo).lerp(hi, clamp(0.12 + y / 0.42 * 0.75 + clamp(nr.getY(i) - 0.62, 0, 1) * 0.9 - clamp(nr.getZ(i), 0, 1) * 0.35, 0, 1)); col.push(c.r, c.g, c.b); } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      const snow = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#8fa6c8', emissiveIntensity: 0.06 })); g.add(snow);
+      const l = [], px = wide ? 0.7 : -0.1, py = wide ? 0.42 : 0.44; // снежные комья у подножия
+      for (let i = 0; i < (wide ? 7 : 4); i++) { const a = rr() * 6.28, s = 0.035 + rr() * 0.04; l.push(at(ball(s, s * 0.8, s, '#a9c0e4', '#ffffff', 8), Math.cos(a) * W * 1.04, s * 0.5, Math.sin(a) * Dp * 1.06)); }
+      if (k === 0 || wide) for (const [x, a, h] of [[px - 0.2, 0.35, 0.42], [px - 0.13, -0.25, 0.34], [px - 0.26, 0.7, 0.28]]) l.push(at(cyl(0.01, 0.018, h, 6, '#7a4f33', '#a8764a'), x, 0.3 + h * 0.4, -0.04, 0.12, 0, -a));
+      if (k === 1) l.push(at(ball(0.075, 0.1, 0.05, PINK, null, 14), px, py + 0.07, -0.04, 0.2, 0, -0.25), at(ball(0.03, 0.055, 0.03, PINK, null, 10), px + 0.075, py + 0.04, -0.04, 0, 0, -0.8), at(cyl(0.062, 0.062, 0.05, 14, LIME), px - 0.02, py - 0.03, -0.04, 0.2, 0, -0.25));
+      if (k === 2) l.push(at(box(0.075, 0.5, 0.022, LIME), px, py + 0.12, -0.05, -0.32, 0, 0.16), at(ball(0.0375, 0.07, 0.013, LIME, null, 12), px - 0.04, py + 0.37, -0.13, -0.6, 0, 0.16), at(box(0.077, 0.06, 0.024, PINK), px - 0.02, py + 0.24, -0.09, -0.32, 0, 0.16));
+      // флажок, каким метят препятствия на лыжне
+      const flag = (x, y, z, col2, s) => { l.push(at(cyl(0.013, 0.013, 0.62, 8, '#f4f4f4'), x, y + 0.24, z)); for (let i = 0; i < 5; i++) l.push(at(box(0.075, 0.2 - i * 0.034, 0.014, col2), x + s * (0.045 + i * 0.066), y + 0.44, z + 0.018 * Math.sin(i * 1.4))); };
+      flag(wide ? -0.7 : 0.3, wide ? 0.34 : 0.2, 0.02, k === 1 ? '#ff7a1a' : PINK, k === 2 ? -1 : 1); if (wide) flag(1.02, 0.2, 0.02, k === 1 ? '#ff7a1a' : PINK, 1);
+      g.add(new THREE.Mesh(merge(l), M())); return cast(g);
     },
     // лиса: рыжая, в паре — чернобурка. Смотрит в −z, как собака
     fox(alt) {
@@ -6294,8 +6296,11 @@ details.part[open] summary::after { content: " ▴"; }
   };
   D.Skins = D.Skins || {};
   D.Skins.forest = {
-    warm(a) { for (const k of [0, 1, 2]) a.take('f_log' + k, () => make.log(k)); a.take('f_ice', () => make.ice(false)); a.take('f_icew', () => make.ice(true)); for (const k of [false, true]) { a.take('f_fox' + k, () => make.fox(k)); a.take('f_ski' + k, () => make.skis(k)); a.take('f_moose' + k, () => make.moose(k)); } a.take('f_angler', () => make.angler(false)); a.take('f_poles', make.poles); },
-    puddle(o, a) { const m = a.take(o.wide ? 'f_icew' : 'f_ice', () => make.ice(!!o.wide)); m.position.set(o.x, 0, a.Z(o.z)); m.rotation.y = Math.round(o.z) % 2 ? PI : 0; m.scale.setScalar(o.by ? clamp((o.z - o.by.z - D.TRUCK.len) / 3, 0.05, 1) : 1); const q = a.reduced ? 0.4 : (a.time * 0.5 + o.z) % 1; m.userData.ripple.scale.set(0.05 + q * 0.2, 1, 0.03 + q * 0.12); m.userData.ripple.material.opacity = 0.5 * (1 - q); },
+    warm(a) { for (const k of [0, 1, 2]) a.take('f_log' + k, () => make.log(k)); for (const k of [0, 1, 2]) { a.take('f_dr' + k, () => make.drift(k)); a.take('f_drw' + k, () => make.drift(k, true)); } for (const k of [false, true]) { a.take('f_fox' + k, () => make.fox(k)); a.take('f_ski' + k, () => make.skis(k)); a.take('f_moose' + k, () => make.moose(k)); } a.take('f_angler', () => make.angler(false)); a.take('f_poles', make.poles); },
+    puddle(o, a) { // за лосем сугробы вырастают на глазах — он их и нагрёб; задел — сугроб разлетается
+      const k = Math.abs(Math.round(o.z * 5)) % 3, m = a.take((o.wide ? 'f_drw' : 'f_dr') + k, () => make.drift(k, !!o.wide)), up = o.by ? clamp((o.z - o.by.z - D.TRUCK.len) / 3, 0.02, 1) : 1, hit = o._k ? Math.max(0.25, 1 - o._k.t * 5) : 1;
+      m.position.set(o.x, 0, a.Z(o.z)); m.rotation.y = Math.round(o.z) % 2 ? 0.12 : -0.12; m.scale.set(up * (2 - hit) ** 0.3, up * hit, up); if (o.z < a.g.pz + 70) a.blobs.add(o.x, 0.022, a.Z(o.z), (o.wide ? 3.3 : 1.75) * up, 1.5 * up);
+    },
     fanbarrier(o, a) { const k = Math.abs(Math.round(o.z * 7)) % 3, m = a.take('f_log' + k, () => make.log(k)), b = m.userData.body; m.position.set(o.x, 0, a.Z(o.z)); b.position.set(0, 0, 0); b.rotation.set(0, 0, 0); m.visible = true; if (o._k) { const q = o._k.t; b.position.set(o._k.s * 3 * q, 0.3 + 4.4 * q - 9 * q * q, -a.g.speed * 0.5 * q); b.rotation.set(-5 * q, 2 * q, o._k.s * 5 * q); m.visible = q < 1; } },
     dog(o, a) { const m = a.take('f_fox' + !!o.alt, () => make.fox(!!o.alt)); m.position.set(o.x, 0, a.Z(o.z)); m.rotation.y = PI + (o.turn == null ? o.dir : o.turn) * PI / 2; m.userData.animate(a.time + (o.alt ? 0.17 : 0)); },
     scooter(o, a) {
@@ -6878,7 +6883,7 @@ details.part[open] summary::after { content: " ▴"; }
         if (m) { m.position.y = (o.high ? 1.72 : 0.95) + (reduced ? 0 : Math.sin(time * 3 + o.z) * 0.09); m.scale.setScalar(1.38); m.rotation.y = reduced ? 0.4 : time * 1.6 + o.z; }
         it.userData.ring.material.opacity = 0.4 + 0.3 * Math.sin(time * 4 + o.z);
       } else {
-        if (o.hit && !o._k) { o._k = { t: 0, s: g.px > o.x ? -1 : 1 }; if (o.z > g.pz - 2) { if (o.type === 'puddle') bits.splash(o.wide ? g.px : o.x, Z(o.z), -g.speed * 0.3); else bits.crash(o.x, 0.7, Z(o.z), -g.speed * 0.4); } }
+        if (o.hit && !o._k) { o._k = { t: 0, s: g.px > o.x ? -1 : 1 }; if (o.z > g.pz - 2) { if (o.type === 'puddle') bits.splash(o.wide ? g.px : o.x, Z(o.z), -g.speed * 0.3, D.R.snow); else bits.crash(o.x, 0.7, Z(o.z), -g.speed * 0.4); } }
         if (o._k) o._k.t += dt;
         if (skin && skin[o.type]) { // у трассы свои препятствия (D.Skins)
           if (o.type !== 'puddle' && o.type !== 'truck' && o.z < g.pz + 70) blobs.add(o.x, 0.022, Z(o.z), o.type === 'fanbarrier' ? 1.7 : o.type === 'scooter' || o.type === 'rider' ? 1.5 : 0.95, 0.85);
@@ -7973,8 +7978,6 @@ details.part[open] summary::after { content: " ▴"; }
           if (G.navigator && navigator.vibrate && !reduced()) try { navigator.vibrate(30); } catch (x) { /* нет вибрации */ }
           break;
         case 'shotNo': toast(e.title, e.sub, 'info'); A.play('tick'); break;
-        case 'cutWarn': toast(e.title, e.sub, 'bad'); A.play('tick'); break;
-        case 'cut': toast(e.title, e.sub, 'bad'); A.play('hit'); break;
         case 'shield': toast(e.title, e.sub, 'good'); A.play('shield'); break;
         case 'district': toast(e.title, '', 'info'); break;
         case 'info': toast(e.title, e.sub, 'info'); break;

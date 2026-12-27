@@ -553,7 +553,7 @@
         if (m) { m.position.y = (o.high ? 1.72 : 0.95) + (reduced ? 0 : Math.sin(time * 3 + o.z) * 0.09); m.scale.setScalar(1.38); m.rotation.y = reduced ? 0.4 : time * 1.6 + o.z; }
         it.userData.ring.material.opacity = 0.4 + 0.3 * Math.sin(time * 4 + o.z);
       } else {
-        if (o.hit && !o._k) { o._k = { t: 0, s: g.px > o.x ? -1 : 1 }; if (o.z > g.pz - 2) { if (o.type === 'puddle') bits.splash(o.wide ? g.px : o.x, Z(o.z), -g.speed * 0.3); else bits.crash(o.x, 0.7, Z(o.z), -g.speed * 0.4); } }
+        if (o.hit && !o._k) { o._k = { t: 0, s: g.px > o.x ? -1 : 1 }; if (o.z > g.pz - 2) { if (o.type === 'puddle') bits.splash(o.wide ? g.px : o.x, Z(o.z), -g.speed * 0.3, D.R.snow); else bits.crash(o.x, 0.7, Z(o.z), -g.speed * 0.4); } }
         if (o._k) o._k.t += dt;
         if (skin && skin[o.type]) { // у трассы свои препятствия (D.Skins)
           if (o.type !== 'puddle' && o.type !== 'truck' && o.z < g.pz + 70) blobs.add(o.x, 0.022, Z(o.z), o.type === 'fanbarrier' ? 1.7 : o.type === 'scooter' || o.type === 'rider' ? 1.5 : 0.95, 0.85);
