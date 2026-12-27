@@ -16,7 +16,7 @@ for (let seed = 1; seed <= 40; seed++) {
     const row = rows[i];
     const blockedHard = new Set(row.objs.filter((o) => o.kind === 'obs' && !D.OBST[o.type].jump).map(D.hardLane));
     ok(blockedHard.size <= 2, `seed ${seed} row ${i}: все три полосы закрыты непрыгаемыми`);
-    if (i > 0) ok(row.z - rows[i - 1].z >= 15.9, `seed ${seed} row ${i}: ряды слишком близко`);
+    if (i > 0) ok((row.z - rows[i - 1].z) / D.V200(rows[i - 1].z) >= D.ROW_T.min - 1e-6, `seed ${seed} row ${i}: ряды слишком близко`);
     const items = row.objs.filter((o) => o.kind === 'item');
     ok(items.length <= 1, `seed ${seed} row ${i}: ништяки поперёк трассы`);
     const it = items.find((o) => o.type !== 'highfive');
@@ -138,8 +138,8 @@ ok(D.findDistrict(6.9) === 0 && D.findDistrict(7) === 1 && D.findDistrict(24) ==
     const rv = D.initRivals(club, seed, lane), cl = rv.filter((x) => !x.star), st = rv.filter((x) => x.star);
     const L = D.WORLD_LEN, tag = `(сид ${seed}${lane ? ', своя дорожка' : ''})`, vRef = L / D.CLUB_REF_T;
     ok(cl.length === D.CLUB_FIELD && st.length === D.STARS.length, 'на трассе 120 участников и все звёзды ' + tag);
-    ok(st.every((x) => x.z0 < D.START_Z && x.z0 > 0 && !x.run), 'звёзды — в стартовом коридоре перед игроком ' + tag);
-    ok(cl.every((x) => x.run && x.z0 > D.START_Z && x.z0 < L * 0.3), 'клуб уже на трассе: у каждого своя фора ' + tag);
+    ok(st.every((x) => x.z < D.START_Z && x.z > 0 && !x.run), 'звёзды — в стартовом коридоре перед игроком ' + tag);
+    ok(cl.every((x) => x.run && x.z > D.START_Z && x.z0 < L * 0.3), 'клуб уже на трассе: у каждого своя фора ' + tag);
     ok(cl.every((x) => x.v / vRef >= D.CLUB_PACE[0] - 1e-9 && x.v / vRef <= D.CLUB_PACE[1] + 1e-9), 'темп клуба — в коридоре CLUB_PACE ' + tag);
     ok(st.every((x) => x.T >= D.STARS_T[0] && x.T <= D.STARS_T[1]) && cl.every((x) => x.T > D.STARS_T[1] && x.T < 310), 'звёзды финишируют раньше клуба; клуб — 2:19…~4:50 ' + tag);
     // опорный игрок (2:19 на трассе) догоняет участников по одному через всю дистанцию
@@ -298,6 +298,37 @@ const cadOf = (g) => D.speedFactors(g).cad;
     }
     ok(hit === 12, 'самокатчик сбивает того, кто стоит на его пути (' + hit + '/12)');
     ok(clear === 12, 'в дальней от самокатчика полосе — чисто (' + clear + '/12)');
+  }
+  // встречный самокат: при любом темпе встречается с героем ровно в своём ряду; сбивает только в своей полосе — и на 30 кадрах/с
+  for (const cad of [160, 200]) for (const fps of [60, 30]) for (const km0 of [13, 41]) for (const lane of [1, 2]) {
+    const z = D.kmToZ(km0) + 60, o = mk('rider', z, 1, { zr: z }), q = rigged([o]); q.pz = D.kmToZ(km0); q.pace = D.paceAt(q.pz); q.speed = D.V200(q.pz); q.cad = cad; q.gel = q.drink = q.food = 99;
+    if (lane === 2) D.act(q, 'right');
+    let far = 0, n = 0; while (q.pz < z + 4 && n++ < 600) { far = Math.max(far, o.z - z); D.update(q, 1 / fps); }
+    ok((q.stats.hits.rider || 0) === (lane === 1 ? 1 : 0), `встречный самокат: полоса ${lane}, каденс ${cad}, ${fps} к/с, ${km0} км — ${lane === 1 ? 'столкновение' : 'мимо'}`);
+    ok(far > 15, 'встречный самокат едет издалека');
+  }
+  // мир ускоряется к финишу, а время забега от этого не меняется
+  {
+    const q = rigged([]); q.cad = 200; let v1 = 0, v2 = 0;
+    while (!q.finished && q.t < 300) { q.gel = q.drink = q.food = 30; D.update(q, 1 / 60); q.events.length = 0; if (q.t < 6) v1 = q.speed; else v2 = q.speed; }
+    ok(v2 > v1 * 1.6, `к Кремлю всё летит заметно быстрее (${v1.toFixed(0)} → ${v2.toFixed(0)})`);
+    ok(Math.abs(q.finishT - 133) < 2, `чистые 200 без бустеров — те же ~2:13 (${q.finishT.toFixed(1)})`);
+  }
+  // уровни: выше — плотнее; план честный на любом; на полосе встречного нет неподвижных препятствий
+  {
+    const rowsAt = (l) => [1, 2, 3, 4, 5, 6].reduce((s, x) => s + D.buildPlan(x * 31, l).rows.length, 0);
+    ok(rowsAt(10) > rowsAt(5) && rowsAt(5) > rowsAt(1), `уровень выше — рядов больше (${rowsAt(1)} → ${rowsAt(5)} → ${rowsAt(10)})`);
+    for (const l of [1, 5, 10]) for (let sd = 1; sd <= 25; sd++) {
+      const p = D.buildPlan(sd * 613, l);
+      ok(D.supplySlack(p.objs) >= 1.5, `уровень ${l}: запасов хватает на чистый забег`);
+      ok(p.rows.every((w, i) => !i || (w.z - p.rows[i - 1].z) / D.V200(p.rows[i - 1].z) >= D.ROW_T.min - 1e-6), `уровень ${l}: между рядами успеваешь приземлиться`);
+      ok(p.rows.every((w) => new Set(w.objs.filter((o) => o.kind === 'obs' && !D.OBST[o.type].jump).map(D.hardLane)).size <= 2), `уровень ${l}: в каждом ряду есть проход`);
+      for (const w of p.rows) { const rd = w.objs.find((o) => o.type === 'rider'); if (rd) ok(!p.rows.some((q) => q.z > w.z && q.z < w.z + 38 && q.objs.some((o) => o.lane === w.held && o.kind === 'obs' && ['volunteer', 'fanbarrier'].includes(o.type))), 'встречный не едет сквозь людей и барьеры'); }
+    }
+    const a = D.newGame(D.clubParticipants(), 5, { level: 7 }); D.update(a, 0.5);
+    const b = D.loadGame(D.clubParticipants(), D.saveGame(a));
+    ok(b && b.level === 7 && b.plan.rows.length === a.plan.rows.length, 'сохранённый забег продолжается на своём уровне');
+    ok(D.newGame([], 1).level === 1 && D.newGame([], 1, { level: 99 }).level === D.LEVEL_MAX, 'уровень — от 1 до 10');
   }
   // «коварный» волонтёр шагает в соседнюю полосу: там, где стоял, — свободно
   g = rigged([mk('volunteer', 60, 1, { step: 1 })]); until(g, (gg) => gg.pz > 64, 12);

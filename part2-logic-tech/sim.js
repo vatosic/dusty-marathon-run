@@ -21,8 +21,9 @@
   // Столкновение с препятствием сбивает выбранный каденс до 120 (hit) — сам он не возвращается, поднимать обратно
   // кнопкой «+» (решение заказчика, 09.12.2026). Скорость растёт со степенью каденса: шаг чаще и длиннее.
   D.CAD = { min: 160, max: 200, start: 160, step: 4, hit: 120, ref: 180, exp: 1.8, empty: 10, boost: 210, floor: 60 };
-  D.BASE_SPEED = 16.2;
-  D.JUMP_V = 8.4; D.GRAVITY = 24;
+  D.BASE_SPEED = 16.2 * L / 2600; // средняя скорость мира на каденсе 180; по ходу забега × D.paceAt(z)
+  D.V200 = (z) => L / 133 * D.paceAt(z); // скорость мира на каденсе 200 в этом месте трассы, ед./с
+  D.JUMP_V = 9.2; D.GRAVITY = 30; // в воздухе 0,61 с: ряды к финишу идут чаще, прыжок должен успевать
 
   // Запасы: сколько игровых секунд действует порция (секунда игры = минута марафона: гель — 20 минут бега)
   D.SUPPLY = { gel: 20, drink: 25, food: 30 };
@@ -55,6 +56,7 @@
     dog:          { label: 'СОБАКА', pen: 6, h: 0.55, w: 0.95, jump: true },
     photographer: { label: 'ФОТОГРАФ', pen: 7, h: 1.8, w: 0.7, jump: false },
     scooter:      { label: 'САМОКАТЧИК', pen: 9, h: 1.7, w: 0.8, jump: false },
+    rider:        { label: 'ВСТРЕЧНЫЙ САМОКАТ', pen: 9, h: 1.7, w: 0.8, jump: false },
     volunteer:    { label: 'ВОЛОНТЁР', pen: 7, h: 1.75, w: 0.75, jump: false },
     runner:       { label: 'БЕГУН', pen: 4, h: 1.7, w: 0.6, jump: false }
   };
@@ -62,12 +64,23 @@
   D.hardLane = (o) => (o.type === 'photographer' || o.type === 'scooter' ? o.target : o.lane);
 
   // Когда механики становятся доступны (км)
-  D.UNLOCK = { volunteer: 2, magnesium: 5, photographer: 4, dog: 4, pacer: 6.5, scooter: 7, highfive: 10, double: 8, triple: 15, combo: 20, sidestep: 18, pack: 26 };
+  D.UNLOCK = { volunteer: 2, magnesium: 5, photographer: 4, dog: 4, pacer: 6.5, scooter: 7, highfive: 10, double: 8, triple: 15, combo: 20, sidestep: 18, pack: 26, rider: 12, riders: 28, snake: 20 };
 
   /* Усложнение (заказчик, 27.12.2026: «все смогли за две-три попытки прийти первыми»). Собака и самокатчик носятся через все
      три полосы туда и обратно; чем дальше, тем быстрее. Смотреть надо не где он сейчас, а где будет, когда добежишь.
      sweep — половина размаха, v — скорость поперёк (ед./с) на старте механики и у финиша. */
   D.SWEEP = { dog: { a: 1.62, v: [2.6, 4.6] }, scooter: { a: 1.75, v: [2.1, 4.2] } };
+  // Встречный самокат едет по полосе навстречу, как поезд в Subway Surfers: v — доля скорости героя, far — откуда начинает.
+  // Встреча всегда ровно в своём ряду (zr), поэтому свободная полоса в этом ряду есть при любом темпе
+  D.RIDER = { v: 0.5, far: 100 };
+  // Промежуток между рядами, секунды бега на каденсе 200: на старте и у финиша (+ случайная добавка)
+  D.ROW_T = { from: 1.15, to: 0.54, rnd: 0.16, snake: 0.56, min: 0.44 }; // min — чаще нельзя: не успеть приземлиться
+  /* Уровни: выиграл забег — следующий сложнее (ряды плотнее, собаки и самокаты быстрее, трудное начинается раньше).
+     Так попотеть придётся любому: сложность догоняет игрока. */
+  D.LEVEL_MAX = 10;
+  D.starBonus = (g) => D.STAR_BONUS + 1.5 * (g.level - 1); // звёзды с уровнем тоже прибавляют
+  const levelOf = (l) => clamp(Math.round(l) || 1, 1, D.LEVEL_MAX);
+  const HARD = (l) => 3.6 + 0.33 * (l - 1); // «градус» сложности: первый уровень уже не прогулка, дальше растёт ровно
   // «Стена» — как в настоящем марафоне после 30 км: запасы тают быстрее
   D.WALL = { from: 30, to: 36, drain: 1.5 };
   // Дорожка соперников — для обгона, а не чтобы прятаться от препятствий: дольше free секунд подряд — штраф pen каждую секунду
@@ -97,23 +110,27 @@
       let from = 0;
       for (const o of objs.concat([{ type, z: L }])) {
         if (o.type !== type) continue;
-        const a = D.zToKm(from), b = D.zToKm(o.z), wall = Math.max(0, Math.min(b, D.WALL.to) - Math.max(a, D.WALL.from));
-        min = Math.min(min, D.SUPPLY[type] - (b - a + wall * (D.WALL.drain - 1)) * 133 / 42.195);
+        min = Math.min(min, D.SUPPLY[type] - (spent(o.z) - spent(from)));
         from = o.z;
       }
     }
     return min;
   };
-  D.buildPlan = function (seed) {
+  D.buildPlan = function (seed, level) {
     let best = null, bs = -1e9;
     for (let i = 0; i < 40; i++) {
-      const p = makePlan(seed + i * 104729), s = D.supplySlack(p.objs);
+      const p = makePlan(seed + i * 104729, HARD(levelOf(level))), s = D.supplySlack(p.objs);
       if (s > bs) { best = p; bs = s; }
       if (s >= 2) break;
     }
     return best;
   };
-  function makePlan(seed) {
+  // сколько секунд запаса уходит от старта до места z на каденсе 200 (в «стене» — быстрее)
+  const spent = (z) => {
+    const W = D.WALL, a = D.unwarp(D.kmToZ(W.from)), b = D.unwarp(D.kmToZ(W.to)), s = D.unwarp(z);
+    return (s + (W.drain - 1) * clamp(s - a, 0, b - a)) * 133 / L;
+  };
+  function makePlan(seed, hard) {
     const r = mulberry32(seed);
     const objs = [], rows = [];
     const km = D.zToKm, kz = D.kmToZ;
@@ -122,11 +139,12 @@
     // 1) Где нужны ништяки: каждая категория равномерно по дистанции со случайным сдвигом
     const want = [];
     const spread = (type, n, from, to, jitter) => {
-      // еда и питьё в «стене» стоят чаще — ровно во столько, во сколько быстрее тают запасы
-      const W = D.WALL, x = D.SUPPLY[type] ? W.drain - 1 : 0, len = to - from + (W.to - W.from) * x, step = len / n;
+      // ровно по времени бега, а не по километрам: мир ускоряется, а в «стене» запасы тают быстрее — там ставим чаще
+      const c = D.SUPPLY[type] ? (k) => spent(kz(k)) : (k) => D.unwarp(kz(k)), a = c(from), step = (c(to) - a) / n;
       for (let i = 0; i < n; i++) {
-        const e = from + step * (i + 0.5) + (r() - 0.5) * step * jitter, inWall = (e - W.from) / (1 + x);
-        want.push({ type, km: e < W.from ? e : inWall < W.to - W.from ? W.from + inWall : e - (W.to - W.from) * x });
+        const need = a + step * (i + 0.5) + (r() - 0.5) * step * jitter;
+        let lo = from, hi = to; for (let j = 0; j < 24; j++) { const m = (lo + hi) / 2; if (c(m) < need) lo = m; else hi = m; }
+        want.push({ type, km: lo });
       }
     };
     spread('gel', C.gel, 1, 40.8, 0.6); spread('drink', C.drink, 1, 40.8, 0.6); spread('food', C.food, 1, 40.8, 0.6);
@@ -140,12 +158,13 @@
     };
 
     // путь поперёк трассы: phase — 0…4 (4 — полный проход туда и обратно), omega — фаз в секунду
-    const sweep = (type, d) => { const w = D.SWEEP[type]; return { phase: r() * 4, omega: lerp(w.v[0], w.v[1], d) * (0.9 + 0.2 * r()) / w.a, dir: 1 }; };
+    const sweep = (type, d) => { const w = D.SWEEP[type]; return { phase: r() * 4, omega: lerp(w.v[0], w.v[1], d) * (1 + 0.03 * hard) * (0.9 + 0.2 * r()) / w.a, dir: 1 }; };
 
     // 2) Ряды препятствий: реже и проще в начале, чаще и сложнее к финишу
-    let z = kz(0.6);
+    let z = kz(0.6), reserve = null, snake = [];
     while (z < L - kz(0.5)) {
-      const k = km(z), d = clamp(k / 42, 0, 1);
+      const k = km(z), lv = hard * clamp(k / 8, 0.15, 1), d = clamp(k / 42 + 0.06 * lv, 0, 1); // первые 8 км — разминка
+      const held = reserve && z < reserve.until ? reserve.lane : -1; // по этой полосе едет встречный — неподвижное в неё не ставим
       const row = { z, objs: [], block: [false, false, false] };
       const add = (type, lane, extra) => {
         const isItem = !!D.ITEMS[type];
@@ -157,39 +176,55 @@
         row.objs.push(o); objs.push(o);
         return o;
       };
+      const pickLane = () => { const ls = [0, 1, 2].filter((l) => l !== held); return ls[Math.floor(r() * ls.length)]; };
       const djCalm = k >= 23.2 && k <= 24.9;
       const overdue = want.length && k - want[0].km > 0.8; // ништяк опаздывает — ряд без препятствий
-      const t = overdue ? 'empty' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.7]]) : weighted(r, [
+      const t = snake.length ? 'snake' : overdue ? 'empty' : djCalm ? weighted(r, [['empty', 2], ['puddle', 0.7]]) : weighted(r, [
         ['empty', 0.1 + 1.1 * (1 - d) * (1 - d)],
         ['puddle', 2.2 - 0.6 * d],
         ['fanbarrier', 1.6],
         ['volunteer', k >= D.UNLOCK.volunteer ? 1.2 : 0],
-        ['dog', k >= D.UNLOCK.dog ? 0.9 + 1.2 * d : 0],
-        ['pack', k >= D.UNLOCK.pack ? 0.9 : 0],
+        ['dog', k >= D.UNLOCK.dog && held < 0 ? 0.9 + 1.2 * d : 0],
+        ['pack', k >= D.UNLOCK.pack && held < 0 ? 0.9 : 0],
+        ['rider', k >= D.UNLOCK.rider && held < 0 ? 1.1 + 2.2 * d : 0],
+        ['snake', k >= D.UNLOCK.snake && held < 0 ? 0.5 + 0.9 * d : 0],
         ['photo', k >= D.UNLOCK.photographer ? 0.8 + 0.9 * d : 0],
-        ['scooter', k >= D.UNLOCK.scooter ? 0.9 + 1.6 * d : 0],
+        ['scooter', k >= D.UNLOCK.scooter && held < 0 ? 0.9 + 1.6 * d : 0],
         ['double', k >= D.UNLOCK.double ? 0.6 + 1.8 * d : 0],
-        ['triple', k >= D.UNLOCK.triple ? 0.3 + 1.0 * d : 0],
+        ['triple', k >= D.UNLOCK.triple && held < 0 ? 0.3 + 1.0 * d : 0],
         ['combo', k >= D.UNLOCK.combo ? 0.4 + 1.2 * d : 0]
       ]);
       if (t === 'volunteer') {
         // «коварный» волонтёр: в последний момент шагает со стаканом в соседнюю полосу
-        const lane = Math.floor(r() * 3), side = lane === 1 ? (r() < 0.5 ? -1 : 1) : 1 - lane;
+        const lane = pickLane(), side = lane === 1 ? (r() < 0.5 ? -1 : 1) : 1 - lane;
         const o = add('volunteer', lane);
-        if (k >= D.UNLOCK.sidestep && r() < 0.35 + 0.4 * d) { o.step = side; row.block[lane + side] = true; }
-      } else if (t === 'puddle' || t === 'fanbarrier') add(t, Math.floor(r() * 3));
+        if (k >= D.UNLOCK.sidestep && lane + side !== held && r() < 0.35 + 0.4 * d) { o.step = side; row.block[lane + side] = true; }
+      } else if (t === 'puddle' || t === 'fanbarrier') add(t, t === 'puddle' ? Math.floor(r() * 3) : pickLane());
       else if (t === 'dog') add('dog', 1, sweep('dog', d));
       else if (t === 'pack') { const s = sweep('dog', d); add('dog', 1, s); add('dog', 1, Object.assign({}, s, { phase: s.phase + 2 })); } // две собаки навстречу друг другу
-      else if (t === 'photo') { const target = 1 + Math.floor(r() * 2); add('photographer', target, { target, x: 3.3 }); }
+      else if (t === 'photo') { const target = held === 1 ? 2 : held === 2 ? 1 : 1 + Math.floor(r() * 2); add('photographer', target, { target, x: 3.3 }); }
       else if (t === 'scooter') { const target = Math.floor(r() * 3); add('scooter', target, Object.assign({ target }, sweep('scooter', d), { x: 5.2, dir: -1 })); }
-      else if (t === 'double') {
-        const free = Math.floor(r() * 3);
+      else if (t === 'rider') {
+        // встречный самокат; дальше — вторая полоса занята барьером или волонтёром, с 28 км бывают двое сразу
+        const lane = Math.floor(r() * 3), others = shuffle(r, [0, 1, 2].filter((i) => i !== lane));
+        const ride = (l) => add('rider', l, { zr: z, dir: -1, turn: 0 });
+        ride(lane);
+        if (k >= D.UNLOCK.riders && r() < 0.3 + 0.2 * d) ride(others[0]);
+        else if (r() < 0.2 + 0.6 * d) add(r() < 0.5 ? 'volunteer' : 'fanbarrier', others[0]);
+        row.held = lane; reserve = { lane, until: z + D.RIDER.v * D.RIDER.far * 0.8 };
+      } else if (t === 'snake') {
+        // «змейка»: три ряда подряд, свободная полоса каждый раз другая — перестроился, перестроился, перестроился
+        if (!snake.length) { let p = Math.floor(r() * 3); for (let i = 0; i < 3; i++) { snake.push(p); p = r() < 0.35 + 0.4 * d && p !== 1 ? 2 - p : p === 1 ? (r() < 0.5 ? 0 : 2) : 1; } }
+        const free = snake.shift(), soft = r() < 0.45 ? Math.floor(r() * 2) : -1;
+        [0, 1, 2].filter((i) => i !== free).forEach((l, i) => add(i === soft ? 'fanbarrier' : 'volunteer', l));
+      } else if (t === 'double') {
+        const free = held >= 0 ? held : Math.floor(r() * 3);
         for (let i = 0; i < 3; i++) if (i !== free) add(weighted(r, [['volunteer', 1.2], ['fanbarrier', 1], ['puddle', 0.6]]), i);
       } else if (t === 'triple') {
         for (let i = 0; i < 3; i++) add(r() < 0.5 ? 'fanbarrier' : 'puddle', i);
       } else if (t === 'combo') {
         // свободна одна полоса; в соседней — прыгаемое (лужа или фан-барьер), в третьей — непрыгаемое
-        const free = Math.floor(r() * 3), others = [0, 1, 2].filter((i) => i !== free);
+        const free = held >= 0 ? held : Math.floor(r() * 3), others = [0, 1, 2].filter((i) => i !== free);
         if (r() < 0.5) others.reverse();
         add(r() < 0.5 ? 'fanbarrier' : 'puddle', others[0]);
         add(r() < 0.6 ? 'volunteer' : 'fanbarrier', others[1]);
@@ -209,7 +244,8 @@
         break;
       }
       rows.push(row);
-      z += lerp(30, 16, d) + r() * 7 + (djCalm ? 6 : 0);
+      const T = D.ROW_T;
+      z += D.V200(z) * (Math.max(T.min, (snake.length ? T.snake : lerp(T.from, T.to, Math.pow(d, 0.85)) + r() * T.rnd) * (1 - 0.03 * lv)) + (djCalm ? 0.3 : 0));
     }
     // не успевшие встать ништяки (редко, у финиша) — в ряды без ништяков с конца, по тем же правилам
     for (const w of want) {
@@ -237,22 +273,26 @@
     return { x: A * Math.sign(v) * k, dir, turn: dir * Math.min(1, fromEdge / 0.16) };
   };
 
-  // Позиция подвижных препятствий — единый источник для отрисовки и столкновений
+  // Позиция подвижных препятствий (расстояния растут вместе со скоростью мира: на реакцию — одинаковое время) — единый источник для отрисовки и столкновений
   D.updateDynamic = function (o, t, pz) {
+    const q = D.V200(o.zr || o.z) / 19.55, dz = (o.z - pz) / q;
     if (o.type === 'dog') {
       const w = D.sweepAt(o, t); o.x = w.x; o.dir = w.dir; o.turn = w.turn;
     } else if (o.type === 'photographer') {
-      const p = clamp((40 - (o.z - pz)) / 16, 0, 1);
+      const p = clamp((40 - dz) / 16, 0, 1);
       const e = p * p * (3 - 2 * p);
       o.x = lerp(3.3, LANES[o.target], e);
       o.walking = p > 0 && p < 1;
     } else if (o.type === 'scooter') {
       // выезжает с набережной справа и дальше петляет через все три полосы туда и обратно
-      const w = D.sweepAt(o, t), p = clamp((52 - (o.z - pz)) / 14, 0, 1), e = p * p * (3 - 2 * p);
+      const w = D.sweepAt(o, t), p = clamp((52 - dz) / 14, 0, 1), e = p * p * (3 - 2 * p);
       o.x = lerp(5.2, w.x, e); o.dir = e < 0.9 ? -1 : w.dir; o.turn = e < 0.9 ? -1 : w.turn; o.moving = p > 0;
     } else if (o.type === 'volunteer' && o.step) {
-      const p = clamp((21 - (o.z - pz)) / 9, 0, 1), e = p * p * (3 - 2 * p); // шагает, когда герой в ~секунде от него
+      const p = clamp((21 - dz) / 9, 0, 1), e = p * p * (3 - 2 * p); // шагает, когда герой в ~секунде от него
       o.x = lerp(LANES[o.lane], LANES[o.lane + o.step], e); o.walking = p > 0 && p < 1;
+    } else if (o.type === 'rider') {
+      o.z = o.zr + D.RIDER.v * clamp(o.zr - pz, -60, D.RIDER.far); // едет навстречу и встречается с героем точно в своём ряду
+      o.moving = o.zr - pz < D.RIDER.far;
     }
   };
 
@@ -407,7 +447,7 @@
     }
     shuffle(r, slots);
     stars.forEach((rv, i) => {
-      const sl = slots[i], z0 = sl.z + (r() - 0.5) * 0.3, lx = rivalLane ? sl.x + (r() - 0.5) * 0.2 : laneX(r);
+      const sl = slots[i], z0 = D.unwarp(sl.z + (r() - 0.5) * 0.3), lx = rivalLane ? sl.x + (r() - 0.5) * 0.2 : laneX(r);
       Object.assign(rv, { z0, v: (L - z0) / (rv.T - TAU), lane: rivalLane ? Math.floor(r() * 3) : sl.lane, laneX: lx, x0: sl.x, fd: 0.1 + r() * 0.6, fdur: 0.6 + Math.abs(lx - sl.x) * 0.35 });
     });
     // клуб: каждый старт — заново. Кто на каком месте — случайно; и сами промежутки случайные: где-то бегут парой или
@@ -416,7 +456,7 @@
     // финиша, но соседи по темпу перемешаны
     // если в списке людей больше, чем мест на трассе, — на этот старт выходят случайные D.CLUB_FIELD из всего списка
     const club = shuffle(r, participants.slice()).slice(0, D.CLUB_FIELD).map((p) => ({ id: p.id, name: p.name, label: p.label || p.name, look: D.randomLook(r, false) }));
-    const n = club.length, vRef = L / D.CLUB_REF_T, zMin = D.START_Z + 3;
+    const n = club.length, vRef = L / D.CLUB_REF_T, zMin = D.unwarp(D.START_Z + 3);
     const gaps = club.map(() => 0.3 - 0.7 * Math.log(1 - r() * 0.985)), fs = []; let acc = 0;
     for (const gp of gaps) { acc += gp; fs.push(acc); }
     club.forEach((rv, k) => {
@@ -425,11 +465,11 @@
         lx = rivalLane ? clamp(laneX(r), RL_MIN, RL_MAX) : LANES[Math.floor(r() * 3)];
       Object.assign(rv, { z0, v, T: (L - z0) / v, run: true, lane: rivalLane ? Math.floor(r() * 3) : LANES.indexOf(lx), laneX: lx, x0: lx, fd: 0, fdur: 0.01 });
     });
-    return stars.concat(club.sort((a, b) => a.T - b.T)).map((rv) => Object.assign(rv, { y: 0, x: rv.x0, z: rv.z0, ahead: rv.z0 > 0, passed: false, phase: r() * 6.28, dodge: 0 }));
+    return stars.concat(club.sort((a, b) => a.T - b.T)).map((rv) => Object.assign(rv, { y: 0, x: rv.x0, z: D.rivalZ(rv, 0), ahead: rv.z0 > 0, passed: false, phase: r() * 6.28, dodge: 0 }));
   };
   // звёзды разгоняются со старта, как игрок (за ~1/3 с); клуб уже на трассе и бежит ровно (run). Каждый финиширует ровно через T
   const TAU = 1 / 3;
-  D.rivalZ = (rv, t) => Math.min(L, rv.z0 + rv.v * (rv.run ? t : t - TAU + TAU * Math.exp(-t / TAU)));
+  D.rivalZ = (rv, t) => Math.min(L, D.warp(rv.z0 + rv.v * (rv.run ? t : t - TAU + TAU * Math.exp(-t / TAU))));
 
   /* ---------------- Выкрики болельщиков ---------------- */
   // Заказчик, 11.12.2026: настоящие выкрики, когда герой пробегает мимо болельщиков, — на забег случайные 15–25 фраз
@@ -485,10 +525,11 @@
   D.newGame = function (participants, seed, opts) {
     const rivalLane = !(opts && opts.rivalLane === false);
     seed = seed >>> 0;
-    const plan = D.buildPlan(seed), rivals = D.initRivals(participants, seed, rivalLane), scenery = D.buildScenery(seed, { rivalLane });
+    const level = levelOf(opts && opts.level);
+    const plan = D.buildPlan(seed, level), rivals = D.initRivals(participants, seed, rivalLane), scenery = D.buildScenery(seed, { rivalLane });
     return {
-      seed, plan, scenery, rivals, rivalLane, shouts: D.planShouts(scenery, seed), shoutIdx: 0,
-      t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0,
+      seed, level, plan, scenery, rivals, rivalLane, shouts: D.planShouts(scenery, seed), shoutIdx: 0,
+      t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0, pace: D.paceAt(0),
       cad: D.CAD.start, cadEff: D.CAD.start, gel: D.SUPPLY.gel, drink: D.SUPPLY.drink, food: D.SUPPLY.food, hr: 92,
       walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, knock: false,
       flashT: 0, hitT: 0, pickT: 0, pickColor: '#fff', cutT: 0,
@@ -508,7 +549,7 @@
     'boostT', 'pacerT', 'objIdx', 'shoutIdx', 'district', 'phase', 'position', 'overtakes'];
   D.saveGame = function (g) {
     if (!g || g.finished) return null;
-    const s = { v: 2, seed: g.seed, rivalLane: g.rivalLane, objs: g.plan.objs.length, riv: g.rivals.length };
+    const s = { v: 3, seed: g.seed, level: g.level, rivalLane: g.rivalLane, objs: g.plan.objs.length, riv: g.rivals.length };
     for (const k of SAVE_NUM) s[k] = Math.round(g[k] * 1e4) / 1e4;
     s.walking = g.walking; s.knock = g.knock; s.boostKind = g.boostKind; s.unlocked = Object.keys(g.unlocked); s.splits = g.splits; s.stats = g.stats;
     s.taken = []; s.hit = [];
@@ -517,12 +558,12 @@
   };
   // null — снимок не подходит (другая версия трассы или другой список соперников): тогда просто меню
   D.loadGame = function (participants, s) {
-    if (!s || s.v !== 2 || !(s.pz >= 0 && s.pz < L)) return null;
+    if (!s || s.v !== 3 || !(s.pz >= 0 && s.pz < L)) return null;
     for (const k of SAVE_NUM) if (typeof s[k] !== 'number' || !isFinite(s[k])) return null;
-    const g = D.newGame(participants, s.seed, { rivalLane: s.rivalLane });
+    const g = D.newGame(participants, s.seed, { rivalLane: s.rivalLane, level: s.level });
     if (g.plan.objs.length !== s.objs || g.rivals.length !== s.riv) return null;
     for (const k of SAVE_NUM) g[k] = s[k];
-    g.walking = !!s.walking; g.knock = !!s.knock; g.boostKind = s.boostKind || '';
+    g.pace = D.paceAt(g.pz); g.walking = !!s.walking; g.knock = !!s.knock; g.boostKind = s.boostKind || '';
     (s.unlocked || []).forEach((k) => { g.unlocked[k] = true; });
     g.splits = s.splits || []; g.stats = Object.assign(g.stats, s.stats);
     (s.taken || []).forEach((i) => { g.plan.objs[i].taken = true; }); (s.hit || []).forEach((i) => { g.plan.objs[i].hit = true; });
@@ -601,7 +642,7 @@
   // (итоговое время; при замедлениях все звёзды выше игрока). Время отдаём только игрока: за реальных людей — звёзд и
   // участников клуба — результатов не показываем, только кто на каком месте.
   D.podium = function (g) {
-    const list = g.rivals.map((rv) => ({ name: rv.name, star: !!rv.star, r: rv.T * TS - (rv.star ? D.STAR_BONUS : 0) })).sort((a, b) => a.r - b.r);
+    const list = g.rivals.map((rv) => ({ name: rv.name, star: !!rv.star, r: rv.T * TS - (rv.star ? D.starBonus(g) : 0) })).sort((a, b) => a.r - b.r);
     list.splice(Math.min(list.length, Math.max(0, g.finalPos - 1)), 0, { me: true, r: g.result });
     return { top: list.slice(0, 3).map((e, i) => ({ pos: i + 1, name: e.name, star: !!e.star, me: !!e.me })), me: { pos: g.finalPos, time: g.result }, total: g.total };
   };
@@ -609,8 +650,12 @@
   // Чистый забег: ни одного столкновения, ни шага, ни разу не кончался запас (гель, питьё, еда)
   D.isClean = (g) => !Object.keys(g.stats.hits).length && !g.stats.walks && !g.stats.empties;
 
+  // длинный кадр делим: на полном разгоне за 1/30 с герой пролетает метр и мог бы проскочить препятствие насквозь
   D.update = function (g, dt) {
-    if (g.finished) return;
+    const n = Math.max(1, Math.ceil(dt / 0.0175));
+    for (let i = 0; i < n && !g.finished; i++) step(g, dt / n);
+  };
+  function step(g, dt) {
     g.t += dt;
     const km = D.zToKm(g.pz);
 
@@ -644,7 +689,8 @@
     g.cadEff = f.cad;
     // пульс следует за фактическим каденсом (индикатор нагрузки)
     g.hr += clamp(95 + (f.cad - 150) * 1.6 - g.hr, -4.5 * dt, 6 * dt);
-    const sp = f.walk ? D.WALK.speed : D.BASE_SPEED * f.cadF;
+    const pace = D.paceAt(g.pz), sp = (f.walk ? D.WALK.speed * L / 2600 : D.BASE_SPEED * f.cadF) * pace;
+    g.speed *= pace / g.pace; g.pace = pace; // мир ускоряется вместе с героем, без отставания
     // на шаг переходит постепенно (выдыхается), обратно на бег разгоняется как обычно
     g.speed += (sp - g.speed) * Math.min(1, dt * (f.walk ? D.WALK.accel : 3));
     // доля «шага» для анимации и звука: 0 — бег, 1 — шаг
@@ -680,7 +726,7 @@
     for (let i = g.objIdx; i < objs.length; i++) {
       const o = objs[i];
       if (o.z > g.pz + 280) break;
-      if (o.type === 'dog' || o.type === 'photographer' || o.type === 'scooter' || o.step) D.updateDynamic(o, g.t, g.pz);
+      if (o.type === 'dog' || o.type === 'photographer' || o.type === 'scooter' || o.type === 'rider' || o.step) D.updateDynamic(o, g.t, g.pz);
       if (o.taken || o.hit) continue;
       const dz = o.z - g.pz;
       if (dz < -1.2 || dz > 1.2) continue;
@@ -699,7 +745,7 @@
     let ahead = 0;
     const rows = g.plan.rows;
     for (const rv of g.rivals) {
-      rv.z = D.rivalZ(rv, g.t);
+      rv.z = D.rivalZ(rv, g.t); rv.vw = rv.v * pace; // vw — его скорость в мире здесь и сейчас
       const isAhead = rv.z > g.pz;
       rv.ahead = isAhead;
       if (rv.star) {
@@ -716,7 +762,7 @@
         if (k < 1) rv.x = rv.x0 + (rv.laneX - rv.x0) * k * k * (3 - 2 * k);
         else {
           let tx = rv.laneX;
-          if (dz < 1.5 && dz > -2.6 && rv.v > g.speed && Math.abs(tx - g.px) < 0.6) tx = g.px - 0.6 >= RL_MIN ? g.px - 0.6 : g.px + 0.6;
+          if (dz < 1.5 && dz > -2.6 && rv.vw > g.speed && Math.abs(tx - g.px) < 0.6) tx = g.px - 0.6 >= RL_MIN ? g.px - 0.6 : g.px + 0.6;
           rv.x += clamp(clamp(tx, RL_MIN, RL_MAX) - rv.x, -3 * dt, 3 * dt);
         }
         if (dz > -12 && dz < 160) rv.phase += dt * (2.4 + rv.v * 0.06) * Math.PI;
@@ -736,7 +782,7 @@
           else if (ob && ob.type !== 'puddle' && row.z - rv.z > -0.8) off = rv.lane === 0 ? -0.5 : rv.lane === 2 ? 0.5 : (rv.laneX > D.RIVAL_LANE.x ? 0.5 : -0.5);
         }
         // догоняющий сзади обходит игрока у края своей полосы
-        if (dz < 1.5 && dz > -2.6 && rv.v > g.speed && Math.abs(base - g.px) < 0.9) off = base >= g.px ? 0.5 : -0.5;
+        if (dz < 1.5 && dz > -2.6 && rv.vw > g.speed && Math.abs(base - g.px) < 0.9) off = base >= g.px ? 0.5 : -0.5;
         rv.y = y;
         rv.x += clamp(base + off - rv.x, -3 * dt, 3 * dt);
       }
@@ -746,7 +792,7 @@
       for (const rv of g.rivals) {
         const dz = rv.z - g.pz;
         if (g.rivalLane && g.t < rv.fd + rv.fdur) continue; // на старте, пока сбегают на свою дорожку, не сталкиваемся
-        if (dz > 0 && dz < 0.55 && Math.abs(rv.x - g.px) < 0.6 && g.y < 0.6 && g.speed > rv.v) {
+        if (dz > 0 && dz < 0.55 && Math.abs(rv.x - g.px) < 0.6 && g.y < 0.6 && g.speed > rv.vw) {
           hit(g, { type: 'runner', hit: false });
           break;
         }
@@ -768,6 +814,7 @@
       [D.UNLOCK.volunteer, 'u2', 'НОВОЕ НА ТРАССЕ', 'волонтёры — их не перепрыгнуть'],
       [5, 'u5', 'НОВОЕ НА ТРАССЕ', 'собаки носятся через всю дорогу'],
       [D.UNLOCK.scooter, 'u8', 'ОСТОРОЖНО', 'самокатчики петляют по всем полосам'],
+      [D.UNLOCK.rider, 'u12', 'ВСТРЕЧНОЕ ДВИЖЕНИЕ', 'самокаты летят прямо на тебя'],
       [D.UNLOCK.sidestep, 'u18', 'ВНИМАНИЕ', 'волонтёры шагают в соседнюю полосу'],
       [D.UNLOCK.pack + 0.6, 'u26', 'ОСТОРОЖНО', 'собаки теперь бегают парами'],
       [D.WALL.from, 'wall', 'СТЕНА · 30 КМ', 'до ' + D.WALL.to + '-го запасы тают в полтора раза быстрее'],
@@ -797,13 +844,13 @@
       // Место — по итоговому времени. Звёзды бегут без ошибок, поэтому обойти их в итоге можно только чистым забегом:
       // было хоть одно замедление (столкновение, шаг, кончился запас) — все звёзды выше (решение заказчика, 09.12.2026)
       g.clean = D.isClean(g);
-      g.starsAhead = g.rivals.filter((rv) => rv.star && (!g.clean || rv.T * TS - D.STAR_BONUS < g.result)).length;
+      g.starsAhead = g.rivals.filter((rv) => rv.star && (!g.clean || rv.T * TS - D.starBonus(g) < g.result)).length;
       g.finalPos = 1 + g.starsAhead + g.rivals.filter((rv) => !rv.star && rv.T * TS < g.result).length;
       g.overtakes = g.total - g.finalPos;
       g.finished = true;
       g.events.push({ kind: 'finish' });
     }
-  };
+  }
 
   // ближайший ряд по курсу (z+from … z+to)
   D.rowNear = function (rows, z, from, to) {

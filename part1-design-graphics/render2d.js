@@ -363,6 +363,15 @@
         c.fillStyle = '#6b7480'; c.fillRect(-0.72, -0.03, 0.22, 0.03); c.fillRect(0.5, -0.03, 0.22, 0.03);
         break;
       }
+      case 'rider':
+        // встречный самокат: прямо на героя
+        c.fillStyle = '#1d1f26'; rr(c, -0.05, -0.34, 0.1, 0.34, 0.04); c.fill();
+        c.save(); c.translate(0, -0.18); c.scale(0.92, 0.92);
+        personFront(c, { skin: '#d9a07a', hair: '#1c1c1c', shirt: '#ff3a2e', shorts: '#2f3a55', shoes: '#fff', cap: '#fff' }, 'stand', 0, o.zr);
+        c.restore();
+        c.fillStyle = '#1d1f26'; c.fillRect(-0.03, -1.2, 0.06, 0.95); c.fillRect(-0.32, -1.24, 0.64, 0.06);
+        c.fillStyle = '#fff3b0'; ell(c, 0, -1.08, 0.09, 0.09); c.fill();
+        break;
       case 'scooter': {
         // самокат в профиль, едет влево (вправо — зеркально); ездок стоит на деке
         if (o.dir > 0) c.scale(-1, 1);

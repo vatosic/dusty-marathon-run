@@ -490,7 +490,7 @@
       } else {
         if (o.hit && !o._k) { o._k = { t: 0, s: g.px > o.x ? -1 : 1 }; if (o.z > g.pz - 2) { if (o.type === 'puddle') bits.splash(o.x, Z(o.z), -g.speed * 0.3); else bits.crash(o.x, 0.7, Z(o.z), -g.speed * 0.4); } }
         if (o._k) o._k.t += dt;
-        if (o.type !== 'puddle' && o.z < g.pz + 70) blobs.add(o.x, 0.022, Z(o.z), o.type === 'fanbarrier' ? 1.7 : o.type === 'scooter' ? 1.5 : 0.95, 0.85);
+        if (o.type !== 'puddle' && o.z < g.pz + 70) blobs.add(o.x, 0.022, Z(o.z), o.type === 'fanbarrier' ? 1.7 : o.type === 'scooter' || o.type === 'rider' ? 1.5 : 0.95, 0.85);
         if (o.type === 'photographer') {
           const ry = o.walking ? PI / 2 + 0.3 : PI * 0.92;
           crowd.add({ x: o.x, z: Z(o.z), ry }, { skin: '#e0ac85', hair: '#2b1d16', shirt: '#ffd23f', shorts: '#2f3a55', shoes: '#222', cap: '#1e1e28' },
@@ -499,12 +499,13 @@
           if (o.walking) { cam.position.set(o.x + 0.3, 1.0, Z(o.z)); cam.rotation.set(0, ry, 0); }
           else { cam.position.set(o.x - 0.02, 1.62, Z(o.z) + 0.26); cam.rotation.set(0, ry, 0); }
           cam.userData.flash.visible = o.walking ? false : (time * 1.7 + o.z) % 1 < 0.16;
-        } else if (o.type === 'scooter') {
+        } else if (o.type === 'scooter' || o.type === 'rider') {
+          // встречный (rider) — в красной майке, едет прямо на героя; обычный —
           // едет поперёк трассы справа налево; ездок стоит на деке
           // разворачивается плавно, лицом к герою; на ходу смотрит туда, куда едет
           const tn = o.turn == null ? -1 : o.turn, ry = PI + tn * PI / 2;
-          crowd.add({ x: o.x, y: 0.15, z: Z(o.z), ry }, { skin: '#d9a07a', hair: '#1c1c1c', shirt: '#3a7bff', shorts: '#2f3a55', shoes: '#ffffff', cap: '#1e1e28' },
-            (J) => D.Chars.posePerson(J, 'scooter', time, o.z));
+          crowd.add({ x: o.x, y: 0.15, z: Z(o.z), ry }, { skin: '#d9a07a', hair: '#1c1c1c', shirt: o.type === 'rider' ? '#ff3a2e' : '#3a7bff', shorts: '#2f3a55', shoes: '#ffffff', cap: o.type === 'rider' ? '#ffffff' : '#1e1e28' },
+            (J) => D.Chars.posePerson(J, 'scooter', time, o.zr || o.z));
           const sc2 = take('scooter', () => makeObstacle('scooter')); sc2.position.set(o.x, 0, Z(o.z)); sc2.rotation.y = ry;
         } else if (o.type === 'volunteer') {
           // волонтёр в оранжевом жилете протягивает стакан; «коварный» шагает в соседнюю полосу
