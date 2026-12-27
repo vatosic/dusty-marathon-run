@@ -1,0 +1,23 @@
+name: Проверка лёгкой сборки (симулятор iPhone)
+on:
+  push:
+    branches: [diag/light-build]
+permissions:
+  contents: read
+concurrency:
+  group: diag-light
+  cancel-in-progress: true
+jobs:
+  sim:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: new-3d, q: "play=1" }
+          - { name: new-2d, q: "gfx=2d&play=1" }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash diag/run.sh "${{ matrix.q }}" 300
