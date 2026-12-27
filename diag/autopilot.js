@@ -8,6 +8,9 @@
   document.getElementById('game').addEventListener('webglcontextlost', () => post({ ev: 'ctxlost' }));
   addEventListener('pagehide', () => post({ ev: 'pagehide' }));
   if (Q.get('blur') === '0') { const s = document.createElement('style'); s.textContent = '*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}'; document.head.appendChild(s); }
+  if (Q.get('hud') === '0') { const s = document.createElement('style'); s.textContent = '#hud,#controls,#toasts,.bigwarn{display:none!important}'; document.head.appendChild(s); }
+  if (Q.get('ls') === '0') Storage.prototype.setItem = function () {};
+  if (Q.get('menu') === '1') { return; }
   const cv = document.getElementById('game');
   let touches = 0, id = 1, started = 0, runs = 0, last = 0, frames = 0;
   function touch(dx, dy) {

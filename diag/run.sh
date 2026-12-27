@@ -7,18 +7,16 @@ d=json.load(sys.stdin)['devices']; c=[(k,x) for k,v in d.items() if 'iOS' in k f
 c.sort(key=lambda t:t[0]); k,x=c[-1]; sys.stderr.write(k+' '+x['name']+'\n'); print(x['udid'])")
 xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b >/dev/null; sleep 20
 xcrun simctl openurl $UDID "http://localhost:8099/game?$1"
-for n in $(seq 1 $(($2/15))); do
-  sleep 15
-  # процессы страницы внутри симулятора: номер процесса и занятая память
-  ps axo pid,rss,%cpu,command | grep -E 'WebKit\.(WebContent|GPU)' | grep -v grep | while read p r c cmd; do
-    fp=$(footprint -p $p 2>/dev/null | grep -m1 -oE 'Footprint: [0-9.]+ [KMG]B'); echo "$((n*15))s pid=$p rss=$((r/1024))MB cpu=$c $fp $(basename "${cmd%% *}")"; done >> out/mem.log
-  [ $n = 6 ] && xcrun simctl io $UDID screenshot out/shot1.png >/dev/null 2>&1
+for i in $(seq 60); do grep -q '"ev":"load"' out/page.log 2>/dev/null && break; sleep 5; done
+sleep 20
+wc() { ps axo pid,rss,command | grep 'WebKit\.WebContent' | grep -v grep | sort -k2 -n | tail -1 | awk '{print $1}'; }
+T0=$(date +%s)
+while [ $(($(date +%s)-T0)) -lt $2 ]; do
+  P=$(wc); F=$(footprint -p $P 2>/dev/null | grep -m1 -oE 'Footprint: [0-9.]+ [KMG]B')
+  echo "$(($(date +%s)-T0))s pid=$P $F | $(tail -1 out/page.log | cut -c1-110)"
+  [ -z "$DONE" ] && { DONE=1; echo "--- разбивка в начале"; footprint -p $P 2>/dev/null | head -30; }
+  sleep 25
 done
-xcrun simctl io $UDID screenshot out/shot2.png >/dev/null 2>&1
-kill $SRV; cp -R ~/Library/Logs/DiagnosticReports out/crash 2>/dev/null
-echo "== загрузки страницы и ошибки"; grep -vE '"ev":"tick"' out/page.log
-echo "== ход"; grep '"ev":"tick"' out/page.log | awk 'NR%4==1'
-echo "== память"; awk 'NR%6<3' out/mem.log
-echo "== отчёты о падениях"; ls -la out/crash 2>/dev/null
-for f in $(ls out/crash/*WebKit* 2>/dev/null | head -2); do head -c 6000 "$f"; done
-exit 0
+echo "--- разбивка в конце"; footprint -p $(wc) 2>/dev/null | head -32
+echo "== загрузки страницы и ошибки"; grep -vE '"ev":"tick"' out/page.log | cut -c1-300
+kill $SRV; exit 0

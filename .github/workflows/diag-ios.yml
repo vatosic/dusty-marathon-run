@@ -18,11 +18,9 @@ jobs:
           - { name: 3d-play, q: "play=1" }
           - { name: 2d-play, q: "gfx=2d&play=1" }
           - { name: 2d-idle, q: "gfx=2d&play=idle" }
-          - { name: 2d-play-noblur, q: "gfx=2d&play=1&blur=0" }
+          - { name: 2d-nohud, q: "gfx=2d&play=1&hud=0" }
+          - { name: 2d-noblur, q: "gfx=2d&play=1&blur=0" }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v7
-      - run: bash diag/run.sh "${{ matrix.q }}" 900
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "${{ matrix.name }}", path: out }
+      - run: bash diag/run.sh "${{ matrix.q }}" 240
