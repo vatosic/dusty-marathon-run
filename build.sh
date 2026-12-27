@@ -23,5 +23,15 @@ fonts = '<style>\n/* Rubik и Rubik Dirt — SIL Open Font License; Rubik Dirt �
 html = t.replace('<!--FONTS-->', fonts).replace('<!--THREE-->', three).replace('<!--SCRIPTS-->', js)
 assert 'https://' not in html.split('<body')[0].replace('https://vatosic', ''), 'в шапке остались внешние ссылки'
 open('dist/index.html', 'w').write(html)
+# Набор «Dusty Игры»: меню (games.html) и отдельные игры — каждая одним файлом, тоже без сети. Марафон остаётся в index.html
+import os, re
+js = lambda *f: ''.join('<script>\n' + open('games/' + n).read() + '\n</script>\n' for n in f)
+def img(m):
+    f = 'games/img/' + m.group(1) + '.jpg'
+    return 'data:image/jpeg;base64,' + base64.b64encode(open(f, 'rb').read()).decode() if os.path.exists(f) else ''
+for name, src, code in [('merge', 'merge.html', js('merge-core.js', 'merge-art.js', 'merge-ui.js')), ('games', 'hub.html', '')]:
+    page = re.sub(r'<!--IMG:(\w+)-->', img, open('games/' + src).read()).replace('<!--FONTS-->', fonts).replace('<!--SCRIPTS-->', code)
+    assert 'https://' not in page.replace('http://www.w3.org', ''), name + ': внешние ссылки'
+    open('dist/' + name + '.html', 'w').write(page)
 PY
-echo built dist/index.html
+echo built dist/index.html dist/games.html dist/merge.html

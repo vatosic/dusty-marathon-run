@@ -135,6 +135,7 @@ body.playing:not(.touch) #keys { display: flex; }
 .intro-top b, .intro-top span { display: block; animation: rise 1s var(--ease) both; }
 .intro-top b { font-weight: 700; font-size: 15px; color: var(--fg); letter-spacing: 0.01em; animation-delay: 1.15s; }
 .intro-top span { animation-delay: 1.25s; }
+.to-hub { pointer-events: auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 14px; background: var(--fg); color: var(--ink); font-weight: 800; font-size: 15px; text-decoration: none; }
 .intro-top .km { text-align: right; }
 .intro-top .km b { font-variant-numeric: tabular-nums; color: var(--lime); }
 @keyframes rise { from { transform: translateY(110%); } to { transform: translateY(0); } }
@@ -491,6 +492,8 @@ details.part[open] summary::after { content: " ▴"; }
     const go = () => { if (done) return; done = true; pass = true; btn.click(); start.classList.remove('leaving'); };
     R3.introExit(go); setTimeout(go, 1600); // страховка: если кадры заставки не идут, забег всё равно начнётся
   }, true);
+  /* открыли из меню «Dusty Игры» (games.html ведёт сюда с ?hub=1) — в левом верхнем углу ссылка обратно */
+  if (/[?&]hub=1(&|$)/.test(location.search)) document.querySelector('.who').innerHTML = '<a class="to-hub" href="games.html">‹ Все игры</a>';
   /* счётчик дистанции: при появлении заставки набегает до 42,195 км */
   const km = document.getElementById('introKm'), still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let raf = 0;

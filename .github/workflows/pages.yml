@@ -25,7 +25,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - name: Проверка игровых правил
-        run: node test/test.js
+        run: node test/test.js && node test/merge.js
       - name: Сборка
         run: sh build.sh
       - uses: actions/upload-pages-artifact@v5
