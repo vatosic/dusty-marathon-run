@@ -1110,25 +1110,28 @@
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
     labels.sort((a, b) => b.s - a.s); // ближние важнее
     const boxes = [];
+    const FS = 17; // шрифт один, размер — масштабом: дробный размер в ctx.font каждый кадр съедает память Safari (см. render3d.js)
+    ctx.font = '700 ' + FS + 'px "Rubik", system-ui, sans-serif';
     for (const lb of labels) {
-      const size = clamp(lb.s * 0.3, 10, 17);
-      ctx.font = '700 ' + size + 'px "Rubik", system-ui, sans-serif';
-      const w = ctx.measureText(lb.name).width;
+      const size = clamp(lb.s * 0.3, 10, 17), k = size / FS;
+      const w = ctx.measureText(lb.name).width * k;
       const box = { x0: lb.x - w / 2 - 2, x1: lb.x + w / 2 + 2, y0: lb.y - size - 2, y1: lb.y + 4 };
       if (boxes.some((b) => b.x0 < box.x1 && b.x1 > box.x0 && b.y0 < box.y1 && b.y1 > box.y0)) continue;
       boxes.push(box);
-      let x = lb.x - w / 2;
-      const amp = reduced ? 0 : size * 0.12;
+      ctx.save(); ctx.translate(lb.x - w / 2, lb.y); ctx.scale(k, k);
+      let x = 0;
+      const amp = reduced ? 0 : FS * 0.12;
       ctx.globalAlpha = lb.a;
-      ctx.lineWidth = Math.max(2.5, size * 0.24);
+      ctx.lineWidth = Math.max(2.5, size * 0.24) / k;
       ctx.strokeStyle = 'rgba(30,11,46,0.85)'; ctx.fillStyle = lb.star ? '#ffd23f' : '#ffffff'; // звёзды бега — золотом
       let i = 0;
       for (const ch of lb.name) {
         const cw = ctx.measureText(ch).width;
-        const y = lb.y + Math.sin(time * 4 + i * 0.55) * amp;
+        const y = Math.sin(time * 4 + i * 0.55) * amp;
         ctx.strokeText(ch, x, y); ctx.fillText(ch, x, y);
         x += cw; i++;
       }
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
   }

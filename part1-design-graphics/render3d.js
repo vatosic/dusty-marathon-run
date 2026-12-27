@@ -473,25 +473,31 @@
     c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round';
     labels.sort((a, b) => a.dz - b.dz);
     const boxes = [];
+    // Шрифт — один на все имена, размер меняем масштабом. Нельзя ставить в c.font дробный размер, который меняется каждый
+    // кадр: Safari на каждое новое значение заводит экземпляр шрифта и не освобождает — за забег сотни мегабайт, и iPhone
+    // закрывает страницу («вылет в меню», 27.12.2026).
+    const FS = 17;
+    c.font = '600 ' + FS + 'px \"Rubik\", system-ui, -apple-system, \"Segoe UI\", sans-serif';
     for (const lb of labels) {
       const p = project(lb.x, lb.y, lb.z); if (!p) continue;
       const dist = lb.z - (g.pz - camState.back);
       const size = clamp(H * 0.62 / dist * 0.55, 10, 17);
-      c.font = '600 ' + size + 'px \"Rubik\", system-ui, -apple-system, \"Segoe UI\", sans-serif';
-      const w = c.measureText(lb.name).width;
+      const k = size / FS, w = c.measureText(lb.name).width * k;
       if (p.x < -30 || p.x > W + 30) continue; // за краем экрана — не рисуем
       p.x = clamp(p.x, w / 2 + 6, W - w / 2 - 6); // у края (дорожка соперников слева) имя целиком остаётся на экране
       const box = { x0: p.x - w / 2 - 2, x1: p.x + w / 2 + 2, y0: p.y - size - 2, y1: p.y + 4 };
       if (boxes.some((b) => b.x0 < box.x1 && b.x1 > box.x0 && b.y0 < box.y1 && b.y1 > box.y0)) continue;
       boxes.push(box);
       c.globalAlpha = clamp((70 - lb.dz) / 20, 0, 1);
-      c.lineWidth = Math.max(2.5, size * 0.24); c.strokeStyle = 'rgba(30,11,46,0.85)'; c.fillStyle = lb.star ? '#ffd23f' : '#ffffff'; // звёзды бега — золотом
-      let x = p.x - w / 2, i = 0;
-      const amp = reduced ? 0 : size * 0.12;
+      c.lineWidth = Math.max(2.5, size * 0.24) / k; c.strokeStyle = 'rgba(30,11,46,0.85)'; c.fillStyle = lb.star ? '#ffd23f' : '#ffffff'; // звёзды бега — золотом
+      c.save(); c.translate(p.x - w / 2, p.y); c.scale(k, k);
+      let x = 0, i = 0;
+      const amp = reduced ? 0 : FS * 0.12;
       for (const ch of lb.name) {
-        const cw = c.measureText(ch).width, y = p.y + Math.sin(time * 4 + i * 0.55) * amp;
+        const cw = c.measureText(ch).width, y = Math.sin(time * 4 + i * 0.55) * amp;
         c.strokeText(ch, x, y); c.fillText(ch, x, y); x += cw; i++;
       }
+      c.restore();
     }
     c.globalAlpha = 1;
     const ps = project(g.px, g.y + 1.2, g.pz);
