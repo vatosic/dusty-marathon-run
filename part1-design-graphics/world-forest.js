@@ -163,7 +163,7 @@
     const st = { root, forest: true, landmarks: [], boats: [], dynamic: [], raves: [], windows: [] };
     const own = st.own = []; const keep = (t) => { own.push(t); return t; };
     const dist = (z) => D.DISTRICTS[D.findDistrict(clamp(D.zToKm(z), 0, 42.19))];
-    const lam = (o) => new THREE.MeshLambertMaterial(o), VC = lam({ vertexColors: true }), VC2 = lam({ vertexColors: true, side: THREE.DoubleSide });
+    const lam = (o) => new THREE.MeshLambertMaterial(o), VC = lam({ vertexColors: true }), VCI = lam({ vertexColors: true }), VC2 = lam({ vertexColors: true, side: THREE.DoubleSide });
     VC2.shadowSide = THREE.FrontSide;
     const std = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.7, envMap: D.Fx3D.env || null, envMapIntensity: 0.4 }, o || {}));
     const pond = D.DISTRICTS.find((d) => d.pond), pz0 = kz(pond.from) + 6, pz1 = kz(pond.to) - 6;
@@ -189,7 +189,7 @@
     /* общий расстановщик: список {x, z, y, ry, s:[…] | число, c} → InstancedMesh */
     const put = (geo, mat, list, o) => {
       if (!list.length) return null; o = o || {};
-      const im = new THREE.InstancedMesh(geo, mat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
+      if (mat === VC && list[0].c && !o.plain) mat = VCI; const im = new THREE.InstancedMesh(geo, mat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
       list.forEach((t, i) => { e.set(t.rx || 0, t.ry || 0, t.rz || 0); q.setFromEuler(e); Array.isArray(t.s) ? s.set(t.s[0], t.s[1], t.s[2]) : s.setScalar(t.s || 1); im.setMatrixAt(i, m4.compose(v.set(t.x, t.y || 0, Z(t.z)), q, s)); if (t.c) im.setColorAt(i, c.set(t.c)); });
       im.frustumCulled = false; im.castShadow = !!o.cast; im.receiveShadow = !!o.recv; if (o.win) im.userData.win = o.win; root.add(im); return im;
     };

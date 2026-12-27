@@ -324,6 +324,8 @@
   /* Прогрев: до старта один раз рисуем вообще всё, что встретится на трассе, — шейдеры собираются и текстуры уходят в
      видеопамять здесь, а не рывками посреди забега. Проверка: test/stall.py (сборок в забеге — 0). */
   let warm = false, frameN = 0;
+  // тень россыпей (InstancedMesh) — своим материалом: на общем three.js пересобирает шейдер всякий раз, когда россыпь сменяет обычный предмет
+  const depthI = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   function warmUp(g) {
     warm = false;
     for (const type in D.ITEMS) for (const v of D.ITEMS[type].variants || [{ id: '' }]) take('item_' + type + v.id, () => makeItem(type, v.id || undefined));
@@ -334,10 +336,12 @@
     crowd.begin(0); for (const z of [0, -50]) for (const female of [false, true]) crowd.add({ x: 0, z }, Object.assign({ female }, look), (J) => D.Chars.poseRun(J, 0, 1)); crowd.end(renderer);
     blobs.begin(); blobs.add(0, 0, 0, 1, 1); blobs.end();
     scene.traverse((o) => {
+      if (o.isInstancedMesh && o.castShadow && !o.customDepthMaterial) o.customDepthMaterial = depthI;
       was.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; // предметы дальних районов тоже собираем заранее
       onePass(o);
     });
-    renderer.render(scene, camera);
+    const au = renderer.shadowMap.autoUpdate, sc = sun.castShadow; renderer.shadowMap.autoUpdate = true; sun.castShadow = true; // и тени тоже: их шейдеры иначе собираются на бегу
+    renderer.render(scene, camera); renderer.shadowMap.autoUpdate = au; sun.castShadow = sc;
     for (const [o, v, f, n] of was) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; }
   }
   R.prepare = function (g) {
@@ -404,7 +408,7 @@
     camera.fov += (baseFov + fovBoost - camera.fov) * Math.min(1, dt * 3);
     camera.updateProjectionMatrix();
     // дорога плавно виляет: изгиб зависит от места на трассе, а не от времени; у старта прямо
-    const sway = reduced ? 0 : clamp(g.pz / 120, 0, 1) * (D.R.sway ? D.R.sway * (0.62 * Math.sin(g.pz / 58) + 0.38 * Math.sin(g.pz / 27 + 1)) : 0.7 * Math.sin(g.pz / 105) + 0.3 * Math.sin(g.pz / 41 + 1));
+    const sway = reduced ? 0 : clamp(g.pz / 120, 0, 1) * (D.R.curve || 0) + clamp(g.pz / 120, 0, 1) * (D.R.sway ? D.R.sway * (0.62 * Math.sin(g.pz / 58) + 0.38 * Math.sin(g.pz / 27 + 1)) : 0.7 * Math.sin(g.pz / 105) + 0.3 * Math.sin(g.pz / 41 + 1));
     D.Fx3D.setBend(camera, sway);
     an.shake = Math.max(0, an.shake - dt * 2.6);
     if (g.hitT > an.hit + 0.1 && !reduced) an.shake = 1;
@@ -414,7 +418,7 @@
     // свет и туман
     const late = clamp((km - 26) / 16, 0, 1);
     scene.fog.color.set(D.R.fog ? D.R.fog[0] : '#d6f0ff').lerp(D.R.late ? LATE2.set(D.R.late) : LATE_FOG, late); scene.fog.near = D.R.fog ? D.R.fog[1] : 110; scene.fog.far = D.R.fog ? D.R.fog[2] : 330;
-    sun.color.set('#ffedc4').lerp(LATE_SUN, late);
+    sun.color.set(D.R.sun || '#ffedc4').lerp(D.R.sun ? LATE2.set(D.R.sun) : LATE_SUN, late);
     if (D.R.light) { sun.intensity = D.R.light[0]; hemi.intensity = D.R.light[1]; hemi.color.set(D.R.light[2]); hemi.groundColor.set(D.R.light[3]); } else if (sun.intensity !== 0.95) { sun.intensity = 0.95; hemi.intensity = 0.66; hemi.color.set('#d9ecff'); hemi.groundColor.set('#a5809a'); }
     const sd = world.sunDir || v3.set(0.45, 0.42, -1).normalize();
     sun.position.set(g.px + sd.x * 60, sd.y * 60 + 6, Z(g.pz) + sd.z * 60);

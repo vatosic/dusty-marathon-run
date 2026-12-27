@@ -131,7 +131,7 @@
     const SEG = Math.ceil(len / D.Fx3D.SEG), roadL = g.rivalLane ? D.RIVAL_LANE.left : -2.45, kz = D.kmToZ;
     const st = { root, landmarks: [], boats: [], raves: [], windows: [], figures: [], lamps: [] }, own = st.own = [], keep = (t) => { own.push(t); return t; };
     const dist = (z) => D.DISTRICTS[D.findDistrict(clamp(D.zToKm(z), 0, 42.19))], has = (k) => D.DISTRICTS.find((d) => d[k]);
-    const lam = (o) => new THREE.MeshLambertMaterial(o), VC = lam({ vertexColors: true }), VC2 = lam({ vertexColors: true, side: THREE.DoubleSide }); VC2.shadowSide = THREE.FrontSide;
+    const lam = (o) => new THREE.MeshLambertMaterial(o), VC = lam({ vertexColors: true }), VCI = lam({ vertexColors: true }), VC2 = lam({ vertexColors: true, side: THREE.DoubleSide }); VC2.shadowSide = THREE.FrontSide;
     const std = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.6, envMap: D.Fx3D.env || null, envMapIntensity: 0.4 }, o || {}));
     const add = (m, z, x, y, ry) => { m.position.set(x || 0, y || 0, Z(z)); m.rotation.y = ry || 0; root.add(m); st.landmarks.push({ mesh: m, z }); return m; };
     const mesh = (list, noCast) => { const m = new THREE.Mesh(merge(list), VC); m.castShadow = !noCast; return m; };
@@ -155,7 +155,7 @@
     }
     /* общий расстановщик: список {x, z, y, ry, s, c} → InstancedMesh */
     const put = (geo, mat, list, o) => {
-      if (!list.length) return null; o = o || {}; const im = new THREE.InstancedMesh(geo, mat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
+      if (!list.length) return null; o = o || {}; if (mat === VC && list[0].c && !o.plain) mat = VCI; const im = new THREE.InstancedMesh(geo, mat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
       list.forEach((t, i) => { e.set(t.rx || 0, t.ry || 0, t.rz || 0); q.setFromEuler(e); Array.isArray(t.s) ? s.set(t.s[0], t.s[1], t.s[2]) : s.setScalar(t.s || 1); im.setMatrixAt(i, m4.compose(v.set(t.x, t.y || 0, Z(t.z)), q, s)); if (t.c) im.setColorAt(i, c.set(t.c)); });
       im.frustumCulled = false; im.castShadow = !!o.cast; if (o.win) im.userData.win = o.win; root.add(im); return im;
     };
@@ -386,6 +386,7 @@
     }
   };
   const std2 = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.5, envMap: D.Fx3D.env || null, envMapIntensity: 0.4 }, o));
+  D.City = { pl, wall, prism, steps, pair, armed, face, std2, leafTex }; // городские заготовки для других трасс
   // посадка на мотоцикле: спина прямая, руки на руле, ноги на подножках
   const ride = (t, cop) => (J) => { D.Chars.posePerson(J, 'scooter', 0, 0); J.pelvis.position.y = 0.86; J.pelvis.position.x = 0; J.torso.rotation.x = cop ? -0.16 : 0.06; J.torso.rotation.z = 0.04 * Math.sin(t * 2.2); J.head.rotation.x = cop ? 0.1 : -0.06; for (const [n, q] of [['L', -1], ['R', 1]]) { J['hip' + n].rotation.x = 1.12; J['hip' + n].rotation.z = q * 0.24; J['knee' + n].rotation.x = -1.15; J['ankle' + n].rotation.x = 0.1; J['shoulder' + n].rotation.x = cop ? 1.12 : 1.2; J['shoulder' + n].rotation.z = q * 0.2; J['elbow' + n].rotation.x = 0.28; } if (J.apply) J.apply(); };
   D.Skins = D.Skins || {};

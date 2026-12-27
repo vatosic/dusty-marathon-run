@@ -351,14 +351,14 @@
   // Трассы без набережной: городской застройки, реки и моста с опорами нет, остальное строит свой строитель мира.
   // Здесь — только те, кого слышно и видно правилам: болельщики, точки Дасти
   function quietScenery(seed) {
-    const r = mulberry32(seed ^ 0x9e3779b9), kz = D.kmToZ;
+    const r = mulberry32(seed ^ 0x9e3779b9), kz = D.kmToZ, SG = D.R.signs || D.SIGNS; // у трассы могут быть свои плакаты
     const sc = { buildings: [], trees: [], lamps: [], fans: [], boats: [], bridges: [], landmarks: [], walkers: [], towers: [], posts: [], stages: [], zone: null };
     const poses = ['wave', 'cheer', 'clap', 'jump', 'stand'];
     for (let z = 10; z < L + 40; z += 4.2) {
       const k = D.zToKm(z), d = D.DISTRICTS[D.findDistrict(Math.min(k, 42.19))];
       if (r() < 0.05 + 0.12 * clamp(k / 30, 0, 1) + (k < 2 ? 0.3 : 0) + (k > 38 ? 0.45 : 0) + (d.lamps ? 0.08 : 0)) {
         const q = r();
-        sc.fans.push({ z, x: 3.7 + r() * 1.6, look: D.randomLook(r, false), pose: poses[Math.floor(r() * poses.length)], phase: r() * 6.28, sign: q < 0.24 ? D.SIGNS[Math.floor(r() * D.SIGNS.length)] : null, flag: q > 0.92 });
+        sc.fans.push({ z, x: 3.7 + r() * 1.6, look: D.randomLook(r, false), pose: poses[Math.floor(r() * poses.length)], phase: r() * 6.28, sign: q < 0.24 ? SG[Math.floor(r() * SG.length)] : null, flag: q > 0.92 });
       }
     }
     sc.dj = { z: kz(D.DJ_KM), x: 4.7 };
