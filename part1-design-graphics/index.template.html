@@ -131,13 +131,17 @@ body.playing:not(.touch) #keys { display: flex; }
 .stage-btn svg { position: absolute; right: 10px; bottom: 9px; width: 24px; height: 24px; color: var(--lime); }
 .stage-btn:active { transform: scale(0.97); }
 .stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.stages button { width: 100%; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 14px; border: 0; border-radius: 16px; background: rgba(255,255,255,0.08); color: var(--fg); text-align: left; }
+.stages button { width: 100%; display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 12px; padding: 8px; border: 0; border-radius: 18px; background: rgba(255,255,255,0.08); color: var(--fg); text-align: left; }
 .stages button.on { background: var(--lime); color: var(--ink); }
-.stages button:disabled { background: rgba(255,255,255,0.03); color: rgba(255,247,251,0.45); }
-.stages i { font-family: var(--dirt); font-style: normal; font-size: 26px; line-height: 1; text-align: center; }
-.stages b { display: block; font-weight: 800; font-size: 16px; line-height: 1.2; }
+.stages button:disabled { background: rgba(255,255,255,0.03); color: rgba(255,247,251,0.55); }
+.stages .pic { position: relative; display: block; height: 68px; border-radius: 12px; overflow: hidden; background: #000; }
+.stages .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.stages button:disabled .pic img { filter: grayscale(0.85) brightness(0.5); }
+.stages .pic svg { position: absolute; inset: 0; margin: auto; width: 30px; height: 30px; color: #fff; }
+.stages i { position: absolute; left: 0; bottom: 0; min-width: 32px; padding: 5px 7px 4px; border-radius: 0 10px 0 0; background: rgba(18,8,30,0.82); font-family: var(--dirt); font-style: normal; font-size: 22px; line-height: 1; text-align: center; color: #fff; }
+.stages b { display: block; font-weight: 800; font-size: 16px; line-height: 1.15; }
+.stages strong { display: block; margin-top: 3px; font-weight: 600; font-size: 14px; line-height: 1.2; }
 .stages small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.25; opacity: 0.8; }
-.stages em { font-style: normal; font-weight: 800; font-size: 14px; }
 .launch { position: relative; display: grid; place-items: center; width: clamp(138px, min(45vw, 22vh), 190px); aspect-ratio: 1; animation: pop 1.1s var(--ease) 1.35s both; }
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .launch .ring { position: absolute; inset: 0; width: 100%; height: 100%; animation: spin 26s linear infinite; pointer-events: none; }
@@ -241,6 +245,7 @@ details.part[open] summary::after { content: " ▴"; }
 .fin-verdict span { display: block; color: var(--s-acc); }
 /* что дальше */
 .fin-next { display: grid; gap: 4px; padding: 16px 18px; border-radius: 16px; border: 1px solid var(--s-faint); background: rgba(12,12,12,0.6); }
+.fin-next img { width: 100%; height: 118px; object-fit: cover; object-position: 50% 62%; border-radius: 10px; margin-bottom: 8px; display: block; }
 .fin-next small { font-size: 14px; color: var(--s-dim); }
 .fin-next b { font-family: var(--dirt); font-weight: 400; font-synthesis: none; text-transform: uppercase; font-size: clamp(24px, 7.6vw, 38px); line-height: 1; letter-spacing: -0.01em; }
 .fin-next span { font-size: 15px; color: rgba(236,230,218,0.8); }
@@ -383,7 +388,7 @@ details.part[open] summary::after { content: " ▴"; }
   <div class="sheet" id="stageSheet" role="dialog" aria-modal="true" aria-labelledby="stageTitle" hidden>
     <div class="sheet-card">
       <h2 id="stageTitle">Пять забегов</h2>
-      <p class="goal">Приходи в тройке, и откроется следующий.</p>
+      <p class="goal">У каждого своя трасса. Приходи в тройке, и откроется следующая.</p>
       <ol class="stages" id="stageList"></ol>
       <p id="weekSum"></p>
       <button class="btn-sec sheet-close" type="button" data-close>Закрыть</button>
@@ -404,7 +409,7 @@ details.part[open] summary::after { content: " ▴"; }
         <dt>Столкновения</dt><dd>любое препятствие — штраф по времени, и каденс падает до 120. Один раз за забег ошибку можно стереть: успей выпить шот за три секунды после удара</dd>
         <dt>Время</dt><dd>секунда игры — минута марафона; быстрее 2:00:00 не пробежать</dd>
         <dt>Скорость</dt><dd data-r="speed">чем ближе к Кремлю, тем быстрее всё летит навстречу и тем чаще препятствия</dd>
-        <dt>Пять забегов</dt><dd>от «Ходоков» до «Беговых богов». Пришёл в тройке — открылся следующий. Чем дальше, тем плотнее препятствия, резвее звёзды и дороже очки</dd>
+        <dt>Пять забегов</dt><dd>от «Ходоков» в зимней Мещере до «Беговых богов» в Бостоне, у каждого своя трасса. Пришёл в тройке — открылся следующий. Чем дальше, тем плотнее препятствия, резвее звёзды и дороже очки</dd>
         <dt>Место</dt><dd>по итоговому времени. На первых забегах ошибки простят, на последних нужно бежать чисто, пить все шоты и собирать ништяки</dd>
         <dt>Очки</dt><dd>за место, умноженные на сложность забега, за чистый забег ещё четверть сверху. В зачёт недели идут пять лучших забегов</dd>
       </dl>
@@ -451,7 +456,7 @@ details.part[open] summary::after { content: " ▴"; }
     <h2 class="fin-head" id="finTitle">Финиш у Кремля <span>( 42,195 км )</span></h2>
     <div class="fin-time"><b class="big-time" id="fTime">0:00:00</b><span>итоговое<br>время</span></div>
     <p class="fin-verdict"><b id="fPos" style="font-weight:inherit">—</b><span id="fWhy"></span></p>
-    <div class="fin-next" id="fNext"><small id="fNextLbl"></small><b id="fNextName"></b><span id="fNextSub"></span><em id="fPts"></em></div>
+    <div class="fin-next" id="fNext"><img id="fNextImg" alt=""><small id="fNextLbl"></small><b id="fNextName"></b><span id="fNextSub"></span><em id="fPts"></em></div>
     <p class="fin-lead" id="fFormula"></p>
     <h3 class="fin-lbl">Тройка лидеров</h3>
     <ol class="podium" id="fPodium"></ol>
@@ -478,7 +483,7 @@ details.part[open] summary::after { content: " ▴"; }
 /* Заставка: «Как играть» и «Соперники» — шторки поверх экрана (только открыть/закрыть) */
 (function () {
   let last = null;
-  const open = (id) => { const el = document.getElementById(id); if (!el) return; last = document.activeElement; el.hidden = false; const b = el.querySelector('[data-close]'); if (b) b.focus(); };
+  const open = (id) => { const el = document.getElementById(id); if (!el) return; last = document.activeElement; el.hidden = false; const b = el.querySelector('[data-close]'); if (b) b.focus({ preventScroll: true }); if (el.firstElementChild) el.firstElementChild.scrollTop = 0; };
   const close = (el) => { el.hidden = true; if (last && last.focus) last.focus(); };
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-sheet]'); if (t) { open(t.dataset.sheet); return; }

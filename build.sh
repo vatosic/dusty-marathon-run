@@ -20,6 +20,10 @@ LAT = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-20
 fonts = '<style>\n/* Rubik и Rubik Dirt — SIL Open Font License; Rubik Dirt урезан до латиницы, кириллицы, цифр и знаков */\n' + '\n'.join([
     face('Rubik Dirt', '400', 'RubikDirt-cyrillic.woff2', CYR), face('Rubik Dirt', '400', 'RubikDirt-latin.woff2', LAT),
     face('Rubik', '300 900', 'Rubik-cyrillic.woff2', CYR), face('Rubik', '300 900', 'Rubik-latin.woff2', LAT)]) + '\n</style>'
+# Картинки трасс для выбора забега — тоже внутри файла
+import json
+tracks = {k: 'data:image/jpeg;base64,' + base64.b64encode(open('part1-design-graphics/tracks/' + k + '.jpg', 'rb').read()).decode() for k in ('forest', 'moscow', 'sadovoe', 'gory', 'boston')}
+js = '<script>window.DUSTY_TRACKS=' + json.dumps(tracks) + '</script>\n' + js
 html = t.replace('<!--FONTS-->', fonts).replace('<!--THREE-->', three).replace('<!--SCRIPTS-->', js)
 assert 'https://' not in html.split('<body')[0].replace('https://vatosic', ''), 'в шапке остались внешние ссылки'
 open('dist/index.html', 'w').write(html)

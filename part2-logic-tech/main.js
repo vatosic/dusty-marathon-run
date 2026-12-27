@@ -19,10 +19,9 @@
   // ?try=truck — проба поливальной машины: выезжает почти сразу и часто, уровни такие забеги не открывают
   const trial = /[?&]try=truck(&|$)/.test(G.location.search);
   if (trial) { D.UNLOCK.truck = 1.2; D.TRUCK.every = 2.5; D.TRUCK.w = 9; }
-  // ?route=forest — другая трасса (пока пробуем по ссылке, выбор в меню появится, когда трассы одобрит заказчик)
-  const route = (/[?&]route=(\w+)/.exec(G.location.search) || [])[1] || 'moscow';
-  D.setRoute(route);
-  for (const el of document.querySelectorAll('[data-r]')) { const k = el.dataset.r, v = k === 'to' ? D.R.to : (D.R.text || {})[k]; if (v) el.textContent = v; }
+  // у каждого забега своя трасса (D.STAGES[i].route); ?route=forest в адресе — любой забег на этой трассе, для проверки
+  const routeFixed = (/[?&]route=(\w+)/.exec(G.location.search) || [])[1];
+  const routeOf = (level) => (D.ROUTES[routeFixed] ? routeFixed : D.STAGES[level - 1].route);
   const reduceMQ = G.matchMedia ? G.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   /* ---------- участники ---------- */
@@ -118,12 +117,20 @@
   const prog = () => { const p = load('dusty_stage', { open: 1, sel: 1, best: {} }); p.open = D.clamp(p.open | 0, 1, D.LEVEL_MAX); p.sel = D.clamp(p.sel | 0, 1, p.open); p.best = p.best || {}; return p; };
   const week = () => { const key = D.weekKey(Date.now()); let w = load('dusty_week', { key, runs: [] }); if (w.key !== key || !Array.isArray(w.runs)) w = mem.dusty_week = { key, runs: [] }; return w; };
   const pts = (n) => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'очко' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'очка' : 'очков');
+  const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  const trackImg = (n) => (G.DUSTY_TRACKS || {})[routeOf(n)] || '', trackName = (n) => D.ROUTES[routeOf(n)].name;
+  // тексты заставки и правил — от трассы выбранного забега; у набережных они прямо в разметке
+  const plain = new Map();
+  function trackTexts(id) {
+    const r = D.ROUTES[id];
+    for (const el of document.querySelectorAll('[data-r]')) { if (!plain.has(el)) plain.set(el, el.textContent); const k = el.dataset.r, v = k === 'to' ? r.to : (r.text || {})[k]; el.textContent = v || plain.get(el); }
+  }
   function showStages() {
     const p = prog(), st = D.STAGES[p.sel - 1], sum = D.weekSum(week().runs);
-    $('stageNum').textContent = 'Забег ' + p.sel + ' из ' + D.LEVEL_MAX; $('stageName').textContent = st.name;
+    $('stageNum').textContent = 'Забег ' + p.sel + ' из ' + D.LEVEL_MAX + ', ' + trackName(p.sel); $('stageName').textContent = st.name; trackTexts(routeOf(p.sel));
     $('stageList').innerHTML = D.STAGES.map((q, i) => { const n = i + 1, shut = n > p.open, b = p.best[n];
-      return '<li><button type="button" data-stage="' + n + '"' + (shut ? ' disabled' : '') + ' class="' + (n === p.sel ? 'on' : '') + '"><i>' + n + '</i><span><b>' + q.name + '</b><small>' +
-        (shut ? 'нужна тройка в забеге ' + (n - 1) : b ? 'лучшее место: ' + b : q.sub) + '</small></span><em>' + (shut ? '' : '×' + q.mult) + '</em></button></li>'; }).join('');
+      return '<li><button type="button" data-stage="' + n + '"' + (shut ? ' disabled' : '') + ' class="' + (n === p.sel ? 'on' : '') + '"><span class="pic"><img alt="" src="' + trackImg(n) + '"><i>' + n + '</i>' + (shut ? LOCK : '') + '</span><span><b>' + q.name + '</b><strong>' + trackName(n) + '</strong><small>' +
+        (shut ? 'нужна тройка в забеге ' + (n - 1) : (b ? 'лучшее место: ' + b : q.sub) + ', очки ×' + q.mult) + '</small></span></button></li>'; }).join('');
     $('weekSum').textContent = sum ? 'Твои очки за неделю: ' + sum + '. В зачёт идут ' + D.WEEK_BEST + ' лучших забегов.' : 'За каждый забег дают очки. В зачёт недели идут ' + D.WEEK_BEST + ' лучших.';
   }
   $('stageList').addEventListener('click', (e) => {
@@ -146,7 +153,7 @@
 
   function startRun() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: prog().sel, route });
+    g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: prog().sel, route: routeOf(prog().sel) });
     $('finTitle').firstChild.textContent = D.R.finish + ' ';
     dropRun();
     paused = false; finishDelay = 0; hudT = 0;
@@ -156,7 +163,7 @@
     document.body.classList.add('playing');
     buildTrackTicks();
     A.setPaused(false);
-    D.Msg.big(D.STAGES[g.level - 1].name.toUpperCase(), 'забег ' + g.level + ' из ' + D.LEVEL_MAX + ', ' + (g.level < D.LEVEL_MAX ? 'дальше пускает тройка' : 'выше только Кипчоге'));
+    D.Msg.big(D.STAGES[g.level - 1].name.toUpperCase(), D.R.name + ', ' + (g.level < D.LEVEL_MAX ? 'дальше пускает тройка' : 'выше только Кипчоге'));
     updateHUD(true);
     setTimeout(() => { if (state !== 'menu' && R.disposeHero) R.disposeHero(); }, 400); // заставка на время забега выгружена целиком, в меню соберётся заново
   }
@@ -199,6 +206,7 @@
     if (R.startLighter) R.startLighter(resumes);
     paused = false; finishDelay = 0; hudT = 0; clearBig();
     state = 'countdown'; countT = 0; countShown = -1; lastStep = Math.floor(g.phase / Math.PI);
+    $('finTitle').firstChild.textContent = D.R.finish + ' ';
     show(null); document.body.classList.add('playing'); buildTrackTicks(); updateHUD(true);
     toast('ПРОДОЛЖАЕМ', 'с ' + D.zToKm(g.pz).toFixed(1).replace('.', ',') + ' км — ничего не потеряно', 'good');
     userPause = !!s.byUser;
@@ -390,7 +398,8 @@
     $('fNext').className = 'fin-next' + (run.pass ? ' ok' : '');
     $('fNextLbl').textContent = !run.next ? (run.pass ? 'Пройдены все пять забегов' : 'Забег 5 из 5') : run.pass ? (run.fresh ? 'Открыт забег ' : 'Дальше забег ') + (g.level + 1) + ' из ' + D.LEVEL_MAX : 'Чтобы открыть следующий, приди в тройке';
     $('fNextName').textContent = run.next && run.pass ? run.next.name : st.name;
-    $('fNextSub').textContent = run.next && run.pass ? run.next.sub : 'забег ' + g.level + ' из ' + D.LEVEL_MAX + ', ' + st.sub;
+    $('fNextSub').textContent = run.next && run.pass ? 'Трасса: ' + trackName(g.level + 1) + '. ' + run.next.sub[0].toUpperCase() + run.next.sub.slice(1) : run.pass ? 'Трасса: ' + D.R.name : 'Забег ' + g.level + ' из ' + D.LEVEL_MAX + ', трасса ' + D.R.name;
+    $('fNextImg').src = trackImg(run.next && run.pass ? g.level + 1 : g.level);
     $('fPts').textContent = trial ? 'Пробный забег: очки не идут' : '+' + pts(run.got) + '. За неделю: ' + run.sum;
     $('btnAgainText').textContent = run.next && run.pass ? 'Следующий забег' : 'Бежать снова';
     // тройка лидеров и строка игрока со временем (время — только у игрока)
@@ -417,7 +426,7 @@
     $('fNote').textContent = starNote +
       (roster.mode === 'demo' ? 'Соперники — демонстрационный список вымышленных бегунов.' : roster.mode === 'club' ? 'Соперники — участники клуба «Пыльные Гантели».' : 'Соперники загружены из файла «' + roster.file + '».') +
       ' Трасса — художественная адаптация, не GPS-копия.';
-    show('finish');
+    show('finish'); $('finish').scrollTop = 0; // итог всегда открывается сверху
     document.body.classList.remove('playing');
   }
 

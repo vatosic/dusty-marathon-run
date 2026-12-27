@@ -301,6 +301,12 @@
       scene.add(o); p.list.push(o); }
     const o = p.list[p.used++]; o.visible = true; return o;
   }
+  // другая трасса — другие препятствия: модели прошлой отпускаем вместе с надписями, иначе за пять забегов память копится
+  let poolRoute = null;
+  function dropPools() {
+    for (const k in pools) { for (const o of pools[k].list) { o.traverse((c) => { if (c.geometry) c.geometry.dispose(); if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach((m) => m.dispose()); }); scene.remove(o); } delete pools[k]; }
+    D.Tex.dropText();
+  }
   function poolsBegin() { for (const k in pools) pools[k].used = 0; }
   function poolsEnd() { for (const k in pools) { const p = pools[k]; for (let i = p.used; i < p.list.length; i++) p.list[i].visible = false; } }
 
@@ -329,9 +335,10 @@
   function warmUp(g) {
     warm = false;
     for (const type in D.ITEMS) for (const v of D.ITEMS[type].variants || [{ id: '' }]) take('item_' + type + v.id, () => makeItem(type, v.id || undefined));
-    for (const k of ['fanbarrier0', 'fanbarrier1', 'fanbarrier2', 'puddle', 'widepuddle']) take('obs_' + k, () => makeObstacle(k));
-    for (const k of ['truck', 'wettrack', 'scooter', 'scooter1', 'dog', 'dog1', 'camera', 'cup', 'sign', 'flag', 'pflag']) take(k, () => makeObstacle(k));
-    if (D.Skins && D.Skins[g.route]) D.Skins[g.route].warm({ take });
+    const skin = D.Skins && D.Skins[g.route]; // у трассы свои препятствия — набережные не готовим
+    if (!skin) for (const k of ['fanbarrier0', 'fanbarrier1', 'fanbarrier2', 'puddle', 'widepuddle']) take('obs_' + k, () => makeObstacle(k));
+    for (const k of skin ? ['sign', 'flag', 'pflag'].concat(skin.wet ? ['wettrack'] : []) : ['truck', 'wettrack', 'scooter', 'scooter1', 'dog', 'dog1', 'camera', 'cup', 'sign', 'flag', 'pflag']) take(k, () => makeObstacle(k));
+    if (skin) skin.warm({ take });
     const was = [], look = { skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#111111', shoes: '#ffffff' };
     crowd.begin(0); for (const z of [0, -50]) for (const female of [false, true]) crowd.add({ x: 0, z }, Object.assign({ female }, look), (J) => D.Chars.poseRun(J, 0, 1)); crowd.end(renderer);
     blobs.begin(); blobs.add(0, 0, 0, 1, 1); blobs.end();
@@ -347,6 +354,7 @@
   R.prepare = function (g) {
     if (curGame === g) return;
     if (world) D.World3D.dispose(world, scene);
+    if (poolRoute !== g.route) { dropPools(); poolRoute = g.route; }
     world = D.World3D.build(scene, g);
     curGame = g; warm = true;
     camState.x = 0; camState.y = 3.4; camState.back = 6.9;

@@ -13,7 +13,7 @@ function see(o, g, tt, row, P) { // где препятствие будет, к
   return o.type === 'scooter' ? LANES[o.target] : o.x;
 }
 function play(seed, P) {
-  const r = D.rng(seed * 31 + 7), g = D.newGame(D.clubParticipants(), seed * 7919, { rivalLane: true, level: +process.env.LEVEL || 1 });
+  const r = D.rng(seed * 31 + 7), g = D.newGame(D.clubParticipants(), seed * 7919, { rivalLane: true, level: +process.env.LEVEL || 1, route: process.env.ROUTE || (D.STAGES && D.STAGES[(+process.env.LEVEL || 1) - 1] || {}).route });
   let next = 0, plan = null, seenRow = null, blunder = 0, jumpErr = 0, n = 0; const dt = 1 / 60, hits = {};
   while (!g.finished && n++ < 60 * 600) {
     if (g.t >= next) {

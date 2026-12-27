@@ -187,6 +187,9 @@
     const t = tex(c); cache.set(key, t); return t;
   };
 
+  // отпустить все надписи (смена трассы): понадобятся — нарисуются заново
+  T.dropText = function () { for (const [k, t] of cache) if (String(k).indexOf('txt|') === 0) { t.dispose(); cache.delete(k); } };
+
   T.stripes = function (a, b, n, diag) {
     const key = 'str' + a + b + n + diag;
     if (cache.has(key)) return cache.get(key);

@@ -557,7 +557,7 @@
     if (!all.length) return [];
     const r = mulberry32(seed ^ 0x5a0b17), L = D.WORLD_LEN, kz = D.kmToZ;
     const n = Math.min(all.length, D.SHOUT_RUN[0] + Math.floor(r() * (D.SHOUT_RUN[1] - D.SHOUT_RUN[0] + 1)));
-    const ids = all.map((_, i) => i);
+    const ids = all.map((_, i) => i).filter((i) => D.R.id === 'moscow' || !/Кремл/.test(all[i].text)); // «к Кремлю» — только на набережных
     for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)), t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
     const loud = (z) => (z > kz(D.TRACK_KM[0]) - 90 && z < kz(D.TRACK_KM[1]) + 90) || D.RAVE_KM.some((k) => Math.abs(z - kz(k)) < 130);
     const z0 = 25, z1 = L - 15;

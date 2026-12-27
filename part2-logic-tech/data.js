@@ -99,7 +99,7 @@
   D.ROUTES = {
     moscow: { name: 'Набережные', finish: 'Финиш у Кремля', world: 'river', to: 'до Кремля', truckLen: 6.4 },
     forest: {
-      name: 'Зимний лес', place: 'Мещерский парк', finish: 'Финиш у самовара', world: 'forest', to: 'до самовара', truckLen: 3.4, honk: 'moose', snow: true, sway: 1.35, fog: ['#dfebf8', 45, 235], late: '#ffd9d2', sky: ['#4f8fd8', '#a6cdf0', '#f3e9ee'], dusk: ['#6f7fdc', '#f6b9cf', '#ffe2d2'], light: [0.62, 0.7, '#d6e4ff', '#b2bcdc'],
+      name: 'Зимняя Мещера', place: 'Мещерский парк', finish: 'Финиш у самовара', world: 'forest', to: 'до самовара', truckLen: 3.4, honk: 'moose', snow: true, sway: 1.35, fog: ['#dfebf8', 45, 235], late: '#ffd9d2', sky: ['#4f8fd8', '#a6cdf0', '#f3e9ee'], dusk: ['#6f7fdc', '#f6b9cf', '#ffe2d2'], light: [0.62, 0.7, '#d6e4ff', '#b2bcdc'],
       // доли пород: pine — сосна, birch — берёза, spruce — ель; near — насколько тесно подступает лес
       DISTRICTS: [
         wood('gate', 'Аллея с фонарями', 0, 5, { pine: 0.5, birch: 0.35, spruce: 0.15, near: 0.45, lamps: true }),
@@ -282,12 +282,13 @@
      медленнее на старте и быстрее у финиша, ref — опорное время клуба (секунды игры: сильнейший клубный ≈ на этом темпе),
      stars — сколько звёзд бежит, lead и gap — итог первой звезды и разброс остальных (секунды марафона), mult — множитель очков.
      Кипчоге выходит только на пятый. Подбор — `node test/stages.js`. */
+  // route — трасса забега: от лёгкой к сложной (решение заказчика, 28.12.2026)
   D.STAGES = [
-    { name: 'Ходоки', sub: 'первый марафон', hard: -6, ramp: 0.92, ref: 130, stars: 0, lead: 0, gap: 0, mult: 1 },
-    { name: 'Доронин стайл', sub: 'уже бежим, а не идём', hard: -2, ramp: 0.86, ref: 139, stars: 3, lead: 7600, gap: 240, mult: 2 },
-    { name: 'Занимаюсь с тренером', sub: 'план, гели, темп', hard: 1, ramp: 0.8, ref: 139, stars: 8, lead: 7570, gap: 240, mult: 3 },
-    { name: 'Марафон из трёх — легко', sub: 'на старте звёзды бега', hard: 3.5, ramp: 0.75, ref: 139, stars: 15, lead: 7525, gap: 200, mult: 5 },
-    { name: 'Беговые боги', sub: 'все звёзды и Кипчоге', hard: 6, ramp: 0.7, ref: 139, stars: 21, lead: 7498, gap: 180, mult: 8 }
+    { name: 'Ходоки', route: 'forest', sub: 'первый марафон', hard: -6, ramp: 0.92, ref: 130, stars: 0, lead: 0, gap: 0, mult: 1 },
+    { name: 'Доронин стайл', route: 'moscow', sub: 'уже бежим, а не идём', hard: -2, ramp: 0.86, ref: 139, stars: 3, lead: 7600, gap: 240, mult: 2 },
+    { name: 'Занимаюсь с тренером', route: 'sadovoe', sub: 'план, гели, темп', hard: 1, ramp: 0.8, ref: 139, stars: 8, lead: 7570, gap: 240, mult: 3 },
+    { name: 'Марафон из трёх — легко', route: 'gory', sub: 'на старте звёзды бега', hard: 3.5, ramp: 0.75, ref: 139, stars: 15, lead: 7525, gap: 200, mult: 5 },
+    { name: 'Беговые боги', route: 'boston', sub: 'все звёзды и Кипчоге', hard: 6, ramp: 0.7, ref: 139, stars: 21, lead: 7498, gap: 180, mult: 8 }
   ];
   D.STAR_BONUS = 313;
   /* Клуб растянут по всей трассе — от новичков до почти звёзд (решение заказчика, 10.12.2026: «скучно, когда всех

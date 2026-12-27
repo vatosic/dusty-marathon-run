@@ -694,6 +694,10 @@ for (let s = 9; s <= 40; s++) {
     const b = D.loadGame(P, JSON.parse(JSON.stringify(D.saveGame(a))));
     ok(b && b.route === id && Math.abs(b.pz - a.pz) < 0.001, `${id}: после перезагрузки забег продолжается на той же трассе`);
   }
+  // у каждого из пяти забегов своя трасса, от лёгкой к сложной (решение заказчика, 28.12.2026)
+  ok(D.STAGES.map((s) => s.route).join() === 'forest,moscow,sadovoe,gory,boston', 'трассы забегов: Мещера, набережные, Садовое, Воробьёвы, Бостон');
+  for (const s of D.STAGES) ok(D.ROUTES[s.route] && require('fs').existsSync(__dirname + '/../part1-design-graphics/tracks/' + s.route + '.jpg'), `${s.name}: у трассы есть данные и картинка`);
+  for (let sd = 1; sd <= 40; sd++) ok(D.newGame(P, sd, { route: 'boston' }).shouts.every((x) => !/Кремл/.test(x.text || (D.SHOUTS[x.id] || {}).text)), 'в Бостоне не зовут к Кремлю');
   ok(D.setRoute('moscow') === 'moscow' && D.DISTRICTS === base.DISTRICTS && D.setRoute('нет такой') === 'moscow', 'неизвестная трасса — набережные');
 }
 function fmtMS(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0'); }
