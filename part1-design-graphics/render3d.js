@@ -297,7 +297,8 @@
   function take(kind, make) {
     let p = pools[kind];
     if (!p) p = pools[kind] = { list: [], used: 0 };
-    if (p.used >= p.list.length) { const o = make(); o.traverse(onePass); scene.add(o); p.list.push(o); }
+    if (p.used >= p.list.length) { const o = make(); o.traverse((m) => { onePass(m); if (m.isMesh && m.material.side === THREE.DoubleSide && m.material.map) m.castShadow = false; }); // тень от листа с надписью не видна, а шейдер ради неё собирался бы посреди забега
+      scene.add(o); p.list.push(o); }
     const o = p.list[p.used++]; o.visible = true; return o;
   }
   function poolsBegin() { for (const k in pools) pools[k].used = 0; }
