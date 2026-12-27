@@ -116,19 +116,20 @@
      Дома, деревья, фонари, тумбы стоят на всей трассе, а видно ~350 единиц. Держим полный список в памяти, а в видеокарту
      отдаём только ближайшие: подмена раз в STEP единиц пути, один вызов отрисовки, как и был. */
   X.WINDOW = { back: 55, front: 350, step: 14 };
-  X.Windowed = function (im) {
+  X.Windowed = function (im, win) { // win — своё окно трассы: в лесу туман ближе, дальше него ничего не видно
+    const X_W = win || X.WINDOW;
     const n = im.count, full = [], z = new Float32Array(n), ord = [...Array(n).keys()], M = im.instanceMatrix.array;
     for (let i = 0; i < n; i++) z[i] = -M[i * 16 + 14];
     ord.sort((a, b) => z[a] - z[b]); const zs = Float32Array.from(ord, (i) => z[i]);
     const at = (v) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (zs[m] < v) lo = m + 1; else hi = m; } return lo; };
-    let cap = 1; for (let i = 0; i < n; i++) cap = Math.max(cap, at(zs[i] + X.WINDOW.back + X.WINDOW.front + X.WINDOW.step) - i);
+    let cap = 1; for (let i = 0; i < n; i++) cap = Math.max(cap, at(zs[i] + X_W.back + X_W.front + X_W.step) - i);
     const cut = (attr) => { const k = attr.itemSize, src = new Float32Array(n * k); ord.forEach((o, i) => { for (let j = 0; j < k; j++) src[i * k + j] = attr.array[o * k + j]; }); const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * k), k); full.push([src, a, k]); return a; };
     im.instanceMatrix = cut(im.instanceMatrix); if (im.instanceColor) im.instanceColor = cut(im.instanceColor);
     for (const name in im.geometry.attributes) if (im.geometry.attributes[name].isInstancedBufferAttribute) im.geometry.setAttribute(name, cut(im.geometry.attributes[name]));
     let last = 1e9;
     this.update = function (pz) {
-      if (Math.abs(pz - last) < X.WINDOW.step) return; last = pz;
-      const a = at(pz - X.WINDOW.back), c = Math.min(cap, at(pz + X.WINDOW.front) - a);
+      if (Math.abs(pz - last) < X_W.step) return; last = pz;
+      const a = at(pz - X_W.back), c = Math.min(cap, at(pz + X_W.front) - a);
       im.count = Math.max(0, c); im.visible = c > 0; if (c <= 0) return;
       for (const [src, at2, k] of full) { at2.array.set(src.subarray(a * k, (a + c) * k)); at2.needsUpdate = true; }
     };

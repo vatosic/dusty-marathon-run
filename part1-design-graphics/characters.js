@@ -183,6 +183,7 @@
       vec3 c = dKC(0).rgb;
       c = mix(c, dKC(3).rgb, dAA(vKit.z));
       c = mix(c, mix(dKC(2).rgb, dKC(7).rgb, dAA(vKit2.z)), dAA(vKit.y));
+      if (dKC(3).a < 0.75) { float ar = dAA(vKit2.y); c = mix(c, dKC(2).rgb, (1.0 - ar) * step(vBy, 0.95)); c = mix(c, dKC(1).rgb, ar); }   // зима: длинные штаны, рукава и варежки
       vec3 st = mix(dKC(5).rgb, dKC(1).rgb, dAA(vKit2.x));
       st = mix(st, dKC(6).rgb, dAA(vKit2.y)) * dShirtTex();
       c = mix(c, st, dAA(vKit.x) * mix(dKC(5).a, 1.0, dAA(vKit2.x)));   // открытый живот: ниже груди майки нет — видны кожа и шорты
@@ -201,13 +202,13 @@
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 kit; attribute vec4 kit2; attribute float part; varying vec4 vKit; varying vec4 vKit2; varying float vPart; varying vec2 vShUv;\n' +
+        .replace('#include <common>', '#include <common>\nattribute vec4 kit; attribute vec4 kit2; attribute float part; varying vec4 vKit; varying vec4 vKit2; varying float vPart; varying float vBy; varying vec2 vShUv;\n' +
           (instanced ? 'flat varying int vInst;' + SKIN_VERT : 'uniform vec4 dCols[16]; vec4 dKC(int k) { return dCols[k]; }'))
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + (instanced ? 'mat4 dS = dSkinM(); objectNormal = mat3(dS) * objectNormal;' : ''))
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (instanced ? 'transformed = (dS * vec4(transformed, 1.0)).xyz; vInst = gl_InstanceID;' : '') + ' vKit = kit; vKit2 = kit2; vPart = part; vShUv = uv;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (instanced ? 'transformed = (dS * vec4(transformed, 1.0)).xyz; vInst = gl_InstanceID;' : '') + ' vKit = kit; vKit2 = kit2; vPart = part; vBy = position.y; vShUv = uv;')
         .replace('#include <project_vertex>', '#include <project_vertex>\n if (part > 0.5 && dKC(7 + int(part + 0.5)).a < 0.5) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec4 vKit; varying vec4 vKit2; varying float vPart; varying vec2 vShUv;\n' +
+        .replace('#include <common>', '#include <common>\nvarying vec4 vKit; varying vec4 vKit2; varying float vPart; varying float vBy; varying vec2 vShUv;\n' +
           (instanced ? 'flat varying int vInst; uniform highp sampler2D dPose; vec4 dKC(int k) { return texelFetch(dPose, ivec2(' + (NB * 3) + ' + k, vInst), 0); } vec3 dShirtTex() { return vec3(1.0); }'
             : 'uniform vec4 dCols[16]; uniform sampler2D dShirtMap; vec4 dKC(int k) { return dCols[k]; } vec3 dShirtTex() { return texture2D(dShirtMap, vShUv).rgb; }') + KIT_FRAG)
         .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= dKit();')
@@ -233,7 +234,7 @@
   function lookColors(look, out, o) {
     const put = (k, hex, a) => { tc.set(hex); out[o + k * 4] = tc.r; out[o + k * 4 + 1] = tc.g; out[o + k * 4 + 2] = tc.b; out[o + k * 4 + 3] = a == null ? 1 : a; };
     const skin = look.skin || '#d49a72', shirt = look.shirtTex ? '#ffffff' : (look.shirt || '#888888'), shorts = look.shorts || '#141418';
-    put(0, skin); put(1, shirt); put(3, '#f4f4f0'); put(4, look.hair || '#2e211a');
+    put(0, skin); put(1, shirt); put(3, look.winter ? look.shorts || '#141418' : '#f4f4f0', look.winter ? 0.5 : 1); put(4, look.hair || '#2e211a');
     if (look.swim) { // спортивный комплект: раздельный — топ и короткие шорты, слитный — без рукавов
       put(2, look.shirt); put(7, look.shirt); put(6, skin); put(5, look.sport === 'two' ? skin : look.shirt, look.sport === 'two' ? 0 : 1); put(3, skin);
     } else { put(2, shorts); put(7, shorts); put(6, shirt); put(5, shirt); }

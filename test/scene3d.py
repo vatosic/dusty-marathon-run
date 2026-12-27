@@ -9,6 +9,7 @@ SHOT = """([km, objs, set, frames]) => { const D = DUSTY, g = D._game(), z = D.k
   g.plan.objs = objs.map((o) => Object.assign({ kind: D.ITEMS[o.type] ? 'item' : 'obs', target: 1, dir: 1, a: 0, phase: 1, omega: 2 }, o, { z: z + o.dz })); Object.assign(g, set);
   for (let i = 0; i < (frames || 3); i++) D.Render3D.render(g, 0.02, { musicLevel: 0 });
   return document.getElementById('game').toDataURL('image/jpeg', 0.92); }"""
+ROUTE = sys.argv[2] if len(sys.argv) > 2 else ''
 SCENES = {
  'barriers': [3, [dict(type='fanbarrier', x=-1.45, dz=5), dict(type='fanbarrier', x=0, dz=8.3), dict(type='fanbarrier', x=1.45, dz=5.2), dict(type='puddle', x=0, dz=3.6)], dict(phase=2)],
  'live': [31, [dict(type='dog', x=-0.6, dz=4), dict(type='scooter', x=1.3, dz=6), dict(type='photographer', x=-1.45, dz=9), dict(type='volunteer', x=0, dz=11)], dict(phase=4)],
@@ -27,9 +28,9 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     pg = b.new_page(viewport={'width': w, 'height': h}, device_scale_factor=1.75, is_mobile=True, has_touch=True); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)[:300])); pg.on('console', lambda m: errs.append(m.text[:300]) if m.type == 'error' else None)
-    pg.goto('file://' + os.path.join(ROOT, 'dist/index.html')); time.sleep(1.5)
+    pg.goto('file://' + os.path.join(ROOT, 'dist/index.html') + ('?route=' + ROUTE if ROUTE else '')); time.sleep(1.5)
     pg.click('#btnStart', force=True); pg.wait_for_function('() => !!DUSTY._game()', timeout=30000); time.sleep(1)
     pg.evaluate("() => { DUSTY._setPause(true); DUSTY.Render3D._setQuality(0); }")
     for n, sc in SCENES.items():
-        open(f'shots/s_{n}.jpg', 'wb').write(base64.b64decode(pg.evaluate(SHOT, sc + [3] if len(sc) < 4 else sc).split(',')[1]))
+        open(f'shots/{'s' if not ROUTE else ROUTE}_{n}.jpg', 'wb').write(base64.b64decode(pg.evaluate(SHOT, sc + [3] if len(sc) < 4 else sc).split(',')[1]))
     print('errors:', errs[:5]); b.close()

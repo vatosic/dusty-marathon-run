@@ -18,7 +18,10 @@
     return m;
   }
 
+  // мир трассы: набережная — здесь, остальные — свои строители (D.Worlds, world-*.js)
+  const other = () => D.R && D.R.world !== 'river' && D.Worlds && D.Worlds[D.R.world];
   W3.build = function (scene, g) {
+    const w = other(); if (w) { const st = w.build(scene, g); st.world = w; return st; }
     const root = new THREE.Group(); root.name = 'world';
     scene.add(root);
     const sc = g.scenery, L = D.WORLD_LEN;
@@ -427,8 +430,15 @@
       }
     }
 
-    /* ---- небо, солнце, облака, дальние силуэты ---- */
-    {
+    W3.sky(scene, state);
+    // всё неподвижное, что расставлено вдоль трассы, — через окно по дистанции
+    state.windows = root.children.filter((o) => o.isInstancedMesh && !o.userData.live && o.count > 12).map((o) => new D.Fx3D.Windowed(o));
+    return state;
+  };
+
+  /* ---- небо, солнце, облака, дальние силуэты (общие для всех трасс) ---- */
+  W3.sky = function (scene, state) {
+    const T = D.Tex;
       const skyMat = new THREE.ShaderMaterial({
         uniforms: { top: { value: new THREE.Color('#1f7df0') }, mid: { value: new THREE.Color('#6cc3ff') }, hor: { value: new THREE.Color('#d6f0ff') } },
         vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -450,15 +460,30 @@
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.backdrop(k), fog: false, depthWrite: false, transparent: true, opacity: 0 }));
         sp.center.set(0.5, 0); scene.add(sp); state.backdrops[k] = sp;
       }
-    }
-    // всё неподвижное, что расставлено вдоль трассы, — через окно по дистанции
-    state.windows = root.children.filter((o) => o.isInstancedMesh && !o.userData.live && o.count > 12).map((o) => new D.Fx3D.Windowed(o));
-    return state;
-  };
+    };
 
+  const dk = new THREE.Color(), DUSK = (i) => (D.R.dusk ? dk.set(D.R.dusk[i]) : [SKY.a, SKY.b, SKY.c][i]);
   const SKY = { a: new THREE.Color('#5b4be8'), b: new THREE.Color('#ff93c0'), c: new THREE.Color('#ffd0b4') }; // золотой час к финишу
+  W3.skyUpdate = function (st, cam, t, km) {
+    // небо: летний день → золотой час к финишу
+    const late = D.clamp((km - 26) / 16, 0, 1);
+    const u = st.sky.material.uniforms;
+    u.top.value.set(D.R.sky ? D.R.sky[0] : '#1f7df0').lerp(DUSK(0), late);
+    u.mid.value.set(D.R.sky ? D.R.sky[1] : '#6cc3ff').lerp(DUSK(1), late);
+    u.hor.value.set(D.R.sky ? D.R.sky[2] : '#d6f0ff').lerp(DUSK(2), late);
+    st.sky.position.copy(cam.position);
+    // видимый диск солнца впереди справа; свет падает сзади-справа, чтобы спины бегунов были освещены
+    const sd = new THREE.Vector3(0.45, D.lerp(0.42, 0.2, late), -1).normalize();
+    st.sun.position.copy(cam.position).addScaledVector(sd, 440);
+    st.sunDir = new THREE.Vector3(0.8, D.lerp(0.7, 0.45, late), 0.35).normalize();
+    for (const c of st.clouds) {
+      const a = c.a + t * 0.002;
+      c.s.position.set(cam.position.x + Math.sin(a) * 420, c.h, cam.position.z - Math.cos(a) * 420);
+    }
+  };
   /* ---- обновление статического мира за кадр ---- */
   W3.update = function (st, g, cam, t, km) {
+    if (st.world) { st.world.update(st, g, cam, t, km); return; }
     for (const w of st.windows) w.update(g.pz);
     if (st.water) { st.water.offset.y = -t * 0.06; st.water.offset.x = Math.sin(t * 0.3) * 0.02; }
     // ориентиры рисуем только поблизости
@@ -474,21 +499,7 @@
       m.visible = true; m.position.set(b.x, -2.3, Z(z)); m.rotation.y = b.v > 0 ? PI / 2 : -PI / 2;
     }
     for (; bi < st.boats.length; bi++) st.boats[bi].visible = false;
-    // небо: летний день → золотой час к финишу
-    const late = D.clamp((km - 26) / 16, 0, 1);
-    const u = st.sky.material.uniforms;
-    u.top.value.set('#1f7df0').lerp(SKY.a, late);
-    u.mid.value.set('#6cc3ff').lerp(SKY.b, late);
-    u.hor.value.set('#d6f0ff').lerp(SKY.c, late);
-    st.sky.position.copy(cam.position);
-    // видимый диск солнца впереди справа; свет падает сзади-справа, чтобы спины бегунов были освещены
-    const sd = new THREE.Vector3(0.45, D.lerp(0.42, 0.2, late), -1).normalize();
-    st.sun.position.copy(cam.position).addScaledVector(sd, 440);
-    st.sunDir = new THREE.Vector3(0.8, D.lerp(0.7, 0.45, late), 0.35).normalize();
-    for (const c of st.clouds) {
-      const a = c.a + t * 0.002;
-      c.s.position.set(cam.position.x + Math.sin(a) * 420, c.h, cam.position.z - Math.cos(a) * 420);
-    }
+    W3.skyUpdate(st, cam, t, km);
     const bd = st.backdrops;
     const place = (sp, op, x, h) => {
       sp.material.opacity = op; sp.visible = op > 0.01;
@@ -499,6 +510,22 @@
     place(bd.mgu, D.clamp(1 - Math.abs(km - 25) / 5, 0, 1), 170, 90);
     place(bd.kremlin, D.clamp((km - 35) / 3, 0, 1), -40, 70 * (1 + D.clamp((km - 35) / 7, 0, 1) * 1.2));
     if (st.balls) st.balls.forEach((b, i) => { b.position.y = 6.15 + Math.abs(Math.sin(t * 3 + i)) * 0.1; });
+    W3.raveUpdate(st, g, t);
+  };
+
+  // малая точка Дасти для других трасс: ферма с вывеской, колонки, лучи
+  W3.raveSpot = function (root, state, z) {
+    const T = D.Tex, COL = ['#ff2e93', '#6c2bd9', '#c8ff1a', '#21c6c6', '#ff7a1a'], unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), truss = std('#2a2a33', { metalness: 0.6, roughness: 0.4 });
+    const grp = new THREE.Group(); grp.position.z = Z(z); root.add(grp); const R = { z, main: false, grp, heads: [], lasers: [], strobes: [], sky: [], range: 260 }, a = new THREE.Group(); a.position.set(4.6, 0, 0); grp.add(a);
+    for (const sx of [-1.4, 1.6]) a.add(boxAt(unitBox, truss, sx - 0.12, sx + 0.12, 0, 4.2, -0.12, 0.12)); a.add(boxAt(unitBox, truss, -1.55, 1.75, 4.1, 4.4, -0.15, 0.15));
+    const f = new THREE.MeshBasicMaterial({ map: T.text('DUSTY RAVE', { bg: INK, fg: LIME, stripe: PINK, w: 512, h: 128 }) }), pk = std(PINK), ban = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.7, 0.08), [pk, pk, pk, pk, f, f]); ban.position.set(0.1, 3.7, 0.2); a.add(ban);
+    for (let i = 0; i < 4; i++) { const p = new THREE.Group(); p.position.set(-1.2 + i * 0.85, 4.25, 0.3); a.add(p); p.add(new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), truss)); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 1.4, 18, 14, 1, true).translate(0, -9, 0), new THREE.MeshBasicMaterial({ color: COL[i], map: T.beam(), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); p.add(b); R.heads.push({ pivot: p, beam: b, i: i + 1 }); }
+    for (const zz of [-3.5, 3.5]) { const q = boxAt(unitBox, std('#15151b'), 4.8, 5.8, 0, 2.1, -0.45, 0.45); q.position.z = zz; grp.add(q); }
+    for (let i = 0; i < 2; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.radial('rgba(255,255,255,1)', 'rgba(255,255,255,0)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); sp.scale.set(1.1, 1.1, 1); sp.position.set(3.6 + i * 2.2, 4.3, 0.3); grp.add(sp); R.strobes.push(sp); }
+    state.raves.push(R);
+  };
+
+  W3.raveUpdate = function (st, g, t) {
     // рейв: лучи, лазеры и стробы в такт музыке (D.BPM)
     const beat = t * D.BPM / 60, bi2 = Math.floor(beat), kick = Math.pow(1 - (beat % 1), 4);
     const RAVE_COL = ['#ff2e93', '#6c2bd9', '#c8ff1a', '#21c6c6', '#ff7a1a'];
@@ -556,6 +583,7 @@
   }
 
   W3.dispose = function (st, scene) {
+    if (st.world && st.world.dispose) st.world.dispose(st);
     const kill = (o) => {
       o.traverse((c) => {
         if (c.geometry) c.geometry.dispose();

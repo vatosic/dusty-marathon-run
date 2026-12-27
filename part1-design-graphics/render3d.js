@@ -328,15 +328,16 @@
     for (const type in D.ITEMS) for (const v of D.ITEMS[type].variants || [{ id: '' }]) take('item_' + type + v.id, () => makeItem(type, v.id || undefined));
     for (const k of ['fanbarrier0', 'fanbarrier1', 'fanbarrier2', 'puddle', 'widepuddle']) take('obs_' + k, () => makeObstacle(k));
     for (const k of ['truck', 'wettrack', 'scooter', 'scooter1', 'dog', 'dog1', 'camera', 'cup', 'sign', 'flag', 'pflag']) take(k, () => makeObstacle(k));
+    if (D.Skins && D.Skins[g.route]) D.Skins[g.route].warm({ take });
     const was = [], look = { skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#111111', shoes: '#ffffff' };
     crowd.begin(0); for (const z of [0, -50]) for (const female of [false, true]) crowd.add({ x: 0, z }, Object.assign({ female }, look), (J) => D.Chars.poseRun(J, 0, 1)); crowd.end(renderer);
     blobs.begin(); blobs.add(0, 0, 0, 1, 1); blobs.end();
     scene.traverse((o) => {
-      was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false;
+      was.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; // предметы дальних районов тоже собираем заранее
       onePass(o);
     });
     renderer.render(scene, camera);
-    for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
+    for (const [o, v, f, n] of was) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; }
   }
   R.prepare = function (g) {
     if (curGame === g) return;
@@ -347,7 +348,7 @@
   };
 
   /* ---------- кадр ---------- */
-  const LATE_FOG = new THREE.Color('#ffd0b4'), LATE_SUN = new THREE.Color('#ffb870');
+  const LATE2 = new THREE.Color(), LATE_FOG = new THREE.Color('#ffd0b4'), LATE_SUN = new THREE.Color('#ffb870');
   // живость героя: пружина на толчке и приземлении, пыль из-под стоп, встряска камеры
   const an = { sq: 0, sv: 0, air: false, foot: 0, shake: 0, jumpN: 0, hit: 0, pick: 0 };
   // Адаптивное качество: если кадр стабильно дольше 26 мс — по шагу: мягче разрешение → без теней толпы → ещё мягче → без теней.
@@ -402,7 +403,7 @@
     camera.fov += (baseFov + fovBoost - camera.fov) * Math.min(1, dt * 3);
     camera.updateProjectionMatrix();
     // дорога плавно виляет: изгиб зависит от места на трассе, а не от времени; у старта прямо
-    const sway = reduced ? 0 : clamp(g.pz / 120, 0, 1) * (0.7 * Math.sin(g.pz / 105) + 0.3 * Math.sin(g.pz / 41 + 1));
+    const sway = reduced ? 0 : clamp(g.pz / 120, 0, 1) * (D.R.sway ? D.R.sway * (0.62 * Math.sin(g.pz / 58) + 0.38 * Math.sin(g.pz / 27 + 1)) : 0.7 * Math.sin(g.pz / 105) + 0.3 * Math.sin(g.pz / 41 + 1));
     D.Fx3D.setBend(camera, sway);
     an.shake = Math.max(0, an.shake - dt * 2.6);
     if (g.hitT > an.hit + 0.1 && !reduced) an.shake = 1;
@@ -411,8 +412,9 @@
     D.World3D.update(world, g, camera, time, km);
     // свет и туман
     const late = clamp((km - 26) / 16, 0, 1);
-    scene.fog.color.set('#d6f0ff').lerp(LATE_FOG, late);
+    scene.fog.color.set(D.R.fog ? D.R.fog[0] : '#d6f0ff').lerp(D.R.late ? LATE2.set(D.R.late) : LATE_FOG, late); scene.fog.near = D.R.fog ? D.R.fog[1] : 110; scene.fog.far = D.R.fog ? D.R.fog[2] : 330;
     sun.color.set('#ffedc4').lerp(LATE_SUN, late);
+    if (D.R.light) { sun.intensity = D.R.light[0]; hemi.intensity = D.R.light[1]; hemi.color.set(D.R.light[2]); hemi.groundColor.set(D.R.light[3]); } else if (sun.intensity !== 0.95) { sun.intensity = 0.95; hemi.intensity = 0.66; hemi.color.set('#d9ecff'); hemi.groundColor.set('#a5809a'); }
     const sd = world.sunDir || v3.set(0.45, 0.42, -1).normalize();
     sun.position.set(g.px + sd.x * 60, sd.y * 60 + 6, Z(g.pz) + sd.z * 60);
     sun.target.position.set(g.px, 0, Z(g.pz + 8));
@@ -528,11 +530,13 @@
     if (world.speakers) world.speakers.forEach((s) => s.scale.setScalar(1 + (reduced ? 0 : lvl * 0.12 * Math.max(0, Math.sin(time * 13)))));
 
     // предметы и препятствия
+    const skin = D.Skins && D.Skins[g.route], api = { g, time, reduced, crowd, blobs, bits, take, Z };
+    if (world.world && world.world.crowd) world.world.crowd(world, api);
     const objs = g.plan.objs;
     // мокрый след поливалки виден, и когда сама машина уже позади
     for (const o of g._trucks || (g._trucks = objs.filter((q) => q.type === 'truck'))) {
       const end = o.zr + D.TRUCK.v * D.TRUCK.far, from = Math.max(o.z + 2, g.pz - 14), len = end - from;
-      if (!o.moving || len < 1 || from > g.pz + 200) continue;
+      if (skin || !o.moving || len < 1 || from > g.pz + 200) continue; // мокрый след — только от поливалки
       const w = take('wettrack', () => makeObstacle('wettrack')); w.position.set(o.x, 0.013, Z(from)); w.scale.set(1, 1, len);
     }
     for (let i = Math.max(0, g.objIdx - 2); i < objs.length; i++) {
@@ -551,6 +555,10 @@
       } else {
         if (o.hit && !o._k) { o._k = { t: 0, s: g.px > o.x ? -1 : 1 }; if (o.z > g.pz - 2) { if (o.type === 'puddle') bits.splash(o.wide ? g.px : o.x, Z(o.z), -g.speed * 0.3); else bits.crash(o.x, 0.7, Z(o.z), -g.speed * 0.4); } }
         if (o._k) o._k.t += dt;
+        if (skin && skin[o.type]) { // у трассы свои препятствия (D.Skins)
+          if (o.type !== 'puddle' && o.type !== 'truck' && o.z < g.pz + 70) blobs.add(o.x, 0.022, Z(o.z), o.type === 'fanbarrier' ? 1.7 : o.type === 'scooter' || o.type === 'rider' ? 1.5 : 0.95, 0.85);
+          skin[o.type](o, api); continue;
+        }
         if (o.type !== 'puddle' && o.type !== 'truck' && o.z < g.pz + 70) blobs.add(o.x, 0.022, Z(o.z), o.type === 'fanbarrier' ? 1.7 : o.type === 'scooter' || o.type === 'rider' ? 1.5 : 0.95, 0.85);
         if (o.type === 'photographer') {
           const ry = o.walking ? PI / 2 + 0.3 : PI * 0.92;

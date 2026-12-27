@@ -19,6 +19,10 @@
   // ?try=truck — проба поливальной машины: выезжает почти сразу и часто, уровни такие забеги не открывают
   const trial = /[?&]try=truck(&|$)/.test(G.location.search);
   if (trial) { D.UNLOCK.truck = 1.2; D.TRUCK.every = 2.5; D.TRUCK.w = 9; }
+  // ?route=forest — другая трасса (пока пробуем по ссылке, выбор в меню появится, когда трассы одобрит заказчик)
+  const route = (/[?&]route=(\w+)/.exec(G.location.search) || [])[1] || 'moscow';
+  D.setRoute(route);
+  for (const el of document.querySelectorAll('[data-r]')) { const k = el.dataset.r, v = k === 'to' ? D.R.to : (D.R.text || {})[k]; if (v) el.textContent = v; }
   const reduceMQ = G.matchMedia ? G.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   /* ---------- участники ---------- */
@@ -142,7 +146,8 @@
 
   function startRun() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: prog().sel });
+    g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: prog().sel, route });
+    $('finTitle').firstChild.textContent = D.R.finish + ' ';
     dropRun();
     paused = false; finishDelay = 0; hudT = 0;
     clearBig();
@@ -341,7 +346,7 @@
         case 'run': updateHUD(true); toast(e.title, e.sub, 'good'); A.play('bonus'); A.cheer(0.8); break;
         case 'star': toast(e.title, e.sub, 'star'); A.play('bonus'); A.cheer(0.6); break;
         case 'jump': A.play('jump'); break;
-        case 'honk': A.play('honk'); break;
+        case 'honk': A.play(D.R.honk || 'honk'); break;
         case 'finish': A.play('finish'); break;
         case 'shout': A.shout(e.id); break;
       }
@@ -399,7 +404,7 @@
     $('fBonus').textContent = '−' + fmtMS(g.bonus);
     $('fPen').textContent = '+' + fmtMS(g.penalty);
     const names = { gel: 'гели', drink: 'питьё', food: 'еда', boost: 'шоты', pacer: 'пейсер', highfive: '«дай пять»' };
-    const hn = { puddle: 'лужи', fanbarrier: 'фан-барьеры', photographer: 'фотографы', dog: 'собаки', scooter: 'самокатчики', rider: 'встречные самокаты', truck: 'поливалка', volunteer: 'волонтёры', runner: 'бегуны' };
+    const hn = { puddle: 'лужи', fanbarrier: 'фан-барьеры', photographer: 'фотографы', dog: 'собаки', scooter: 'самокатчики', rider: 'встречные самокаты', truck: 'поливалка', volunteer: 'волонтёры', runner: 'бегуны' }; if (D.R.many) Object.assign(hn, D.R.many);
     const it = Object.keys(g.stats.items).map((k) => names[k] + ' ×' + g.stats.items[k]).join(', ');
     const ht = Object.keys(g.stats.hits).map((k) => hn[k] + ' ×' + g.stats.hits[k]).join(', ');
     $('fItems').textContent = 'Подобрано: ' + (it || 'ничего') + '.';

@@ -136,6 +136,7 @@
       case 'clap': hiss(t, 0.08, 0.45, 1500); hiss(t + 0.03, 0.1, 0.35, 1500); break;
       case 'pocket': tone(740, t, 0.1, 'triangle', 0.26); tone(1109, t + 0.08, 0.1, 'triangle', 0.24); tone(1480, t + 0.16, 0.3, 'triangle', 0.22); break;
       case 'shot': for (const d of [0, 0.09]) tone(260, t + d, 0.07, 'sine', 0.35, sfx, 420); hiss(t + 0.16, 0.7, 0.38, 900, sfx, 'bandpass'); tone(160, t + 0.16, 0.5, 'sawtooth', 0.2, sfx, 900); break;
+      case 'moose': tone(150, t, 0.9, 'sawtooth', 0.2, sfx, 96); tone(228, t + 0.05, 0.8, 'triangle', 0.18, sfx, 140); hiss(t, 0.7, 0.1, 500, sfx, 'bandpass'); break;
       case 'honk': for (const d of [0, 0.34]) { tone(311, t + d, 0.24, 'sawtooth', 0.14); tone(392, t + d, 0.24, 'square', 0.07); } hiss(t + 0.2, 1.6, 0.14, 2600, sfx, 'bandpass'); break;
       case 'jump': tone(420, t, 0.12, 'sine', 0.15, sfx, 700); break;
       case 'flash': hiss(t, 0.06, 0.25, 4000); tone(2400, t, 0.05, 'square', 0.05); break;

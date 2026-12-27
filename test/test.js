@@ -675,6 +675,29 @@ for (let s = 9; s <= 40; s++) {
   ok(D.loadGame(P, null) === null && D.loadGame(P, { v: 1, seed: 1, pz: NaN }) === null, 'испорченное сохранение не ломает игру');
   ok(D.loadGame(P.slice(0, 30), D.saveGame(D.newGame(P, 5))) === null, 'сохранение с другим списком соперников не подходит');
 }
+/* ---------- трассы: у каждой свои районы, свои препятствия и подписи, а правила общие ---------- */
+{
+  const P = D.clubParticipants(), KIND = ['puddle', 'fanbarrier', 'dog', 'photographer', 'scooter', 'rider', 'truck', 'volunteer'], base = D.ROUTES.moscow;
+  for (const id in D.ROUTES) {
+    if (id === 'moscow') continue;
+    ok(D.setRoute(id) === id && D.R.id === id, `трасса «${id}» включается`);
+    const R = D.R, d = R.DISTRICTS;
+    ok(d[0].from === 0 && d[d.length - 1].to === 42.195 && d.every((x, i) => !i || x.from === d[i - 1].to), `${id}: районы закрывают всю дистанцию без дыр`);
+    ok(new Set(d.map((x) => x.name)).size === d.length && d.every((x) => !base.DISTRICTS.some((y) => y.name === x.name)), `${id}: названия районов свои и не повторяются`);
+    ok(KIND.every((k) => R.label[k] && R.many[k]) && new Set(KIND.map((k) => R.label[k])).size === KIND.length, `${id}: у каждого препятствия своё имя`);
+    ok(['orbit', 'goal', 'jump', 'runT', 'run', 'speed'].every((k) => R.text && R.text[k]) && R.finish && R.to && R.name, `${id}: тексты заставки и правил на месте`);
+    for (let sd = 1; sd <= 12; sd++) {
+      const g = D.newGame(P, sd * 991, { level: sd % 5, route: id }), mode = sd % 3 ? 'perfect' : 'passive'; let n = 0;
+      ok(g.route === id && g.plan.objs.length > 120 && g.plan.rows.every((w) => { const k = w.objs.filter((o) => o.kind === 'obs').map((o) => o.type + !!o.alt); return new Set(k).size === k.length; }), `${id} ${sd}: план построен, в ряду нет двух одинаковых (${g.plan.objs.length})`);
+      while (!g.finished && n++ < 60 * 900) { bot(g, mode); D.update(g, 1 / 60); g.events.length = 0; }
+      ok(g.finished && g.finalPos >= 1 && g.finalPos <= g.total, `${id} ${sd}: забег (${mode}) доходит до финиша`);
+    }
+    const a = D.newGame(P, 55, { route: id }); run(a, 30, (g) => { g.events.length = 0; });
+    const b = D.loadGame(P, JSON.parse(JSON.stringify(D.saveGame(a))));
+    ok(b && b.route === id && Math.abs(b.pz - a.pz) < 0.001, `${id}: после перезагрузки забег продолжается на той же трассе`);
+  }
+  ok(D.setRoute('moscow') === 'moscow' && D.DISTRICTS === base.DISTRICTS && D.setRoute('нет такой') === 'moscow', 'неизвестная трасса — набережные');
+}
 function fmtMS(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0'); }
 function fmt(s) { s = Math.round(s); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
 

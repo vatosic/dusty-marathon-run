@@ -350,7 +350,28 @@
   };
 
   /* ---------------- Декорации ---------------- */
+  // Трассы без набережной: городской застройки, реки и моста с опорами нет, остальное строит свой строитель мира.
+  // Здесь — только те, кого слышно и видно правилам: болельщики, точки Дасти
+  function quietScenery(seed) {
+    const r = mulberry32(seed ^ 0x9e3779b9), kz = D.kmToZ;
+    const sc = { buildings: [], trees: [], lamps: [], fans: [], boats: [], bridges: [], landmarks: [], walkers: [], towers: [], posts: [], stages: [], zone: null };
+    const poses = ['wave', 'cheer', 'clap', 'jump', 'stand'];
+    for (let z = 10; z < L + 40; z += 4.2) {
+      const k = D.zToKm(z), d = D.DISTRICTS[D.findDistrict(Math.min(k, 42.19))];
+      if (r() < 0.05 + 0.12 * clamp(k / 30, 0, 1) + (k < 2 ? 0.3 : 0) + (k > 38 ? 0.45 : 0) + (d.lamps ? 0.08 : 0)) {
+        const q = r();
+        sc.fans.push({ z, x: 3.7 + r() * 1.6, look: D.randomLook(r, false), pose: poses[Math.floor(r() * poses.length)], phase: r() * 6.28, sign: q < 0.24 ? D.SIGNS[Math.floor(r() * D.SIGNS.length)] : null, flag: q > 0.92 });
+      }
+    }
+    sc.dj = { z: kz(D.DJ_KM), x: 4.7 };
+    sc.raves = D.RAVE_KM.map((k) => ({ z: kz(k), main: false }));
+    for (const rv of sc.raves) for (let i = 0; i < 14; i++) sc.fans.push({ z: rv.z - 6 + r() * 16, x: 3.4 + r() * 2.2, look: D.randomLook(r, false), pose: 'dance', phase: r() * 6.28, sign: null, flag: i % 5 === 0 });
+    sc.fans.sort((a, b) => a.z - b.z);
+    return sc;
+  }
+
   D.buildScenery = function (seed, opts) {
+    if (D.R.world !== 'river') return quietScenery(seed);
     const rivalLane = !(opts && opts.rivalLane === false); // слева от дороги — дорожка соперников: деревья и фонари отходят
     const r = mulberry32(seed ^ 0x9e3779b9);
     const kz = D.kmToZ, km = D.zToKm;
@@ -582,10 +603,10 @@
   D.newGame = function (participants, seed, opts) {
     const rivalLane = !(opts && opts.rivalLane === false);
     seed = seed >>> 0;
-    const level = levelOf(opts && opts.level);
+    const level = levelOf(opts && opts.level), route = D.setRoute(opts && opts.route);
     const plan = D.buildPlan(seed, level), rivals = D.initRivals(participants, seed, rivalLane, level), scenery = D.buildScenery(seed, { rivalLane });
     return {
-      seed, level, plan, scenery, rivals, rivalLane, shouts: D.planShouts(scenery, seed), shoutIdx: 0,
+      seed, level, route, plan, scenery, rivals, rivalLane, shouts: D.planShouts(scenery, seed), shoutIdx: 0,
       t: 0, pz: 0, px: 0, lane: 1, vx: 0, y: 0, vy: 0, speed: 0, pace: D.paceAt(0),
       cad: D.CAD.start, cadEff: D.CAD.start, gel: D.SUPPLY.gel, drink: D.SUPPLY.drink, food: D.SUPPLY.food, hr: 92,
       walking: false, walkT: 0, walkGraceT: 0, walkFrac: 0, bonus: 0, penalty: 0, boostT: 0, boostKind: '', pacerT: 0, invulnT: 0, knock: false,
@@ -606,7 +627,7 @@
     'boostT', 'pacerT', 'objIdx', 'shoutIdx', 'district', 'phase', 'position', 'overtakes', 'oopsT'];
   D.saveGame = function (g) {
     if (!g || g.finished) return null;
-    const s = { v: 5, pocket: g.pocket, forgiven: g.forgiven, seed: g.seed, level: g.level, rivalLane: g.rivalLane, objs: g.plan.objs.length, riv: g.rivals.length };
+    const s = { v: 5, pocket: g.pocket, forgiven: g.forgiven, seed: g.seed, level: g.level, route: g.route, rivalLane: g.rivalLane, objs: g.plan.objs.length, riv: g.rivals.length };
     for (const k of SAVE_NUM) s[k] = Math.round(g[k] * 1e4) / 1e4;
     s.walking = g.walking; s.knock = g.knock; s.boostKind = g.boostKind; s.unlocked = Object.keys(g.unlocked); s.splits = g.splits; s.stats = g.stats;
     s.taken = []; s.hit = [];
@@ -617,7 +638,7 @@
   D.loadGame = function (participants, s) {
     if (!s || s.v !== 5 || !(s.pz >= 0 && s.pz < L)) return null;
     for (const k of SAVE_NUM) if (typeof s[k] !== 'number' || !isFinite(s[k])) return null;
-    const g = D.newGame(participants, s.seed, { rivalLane: s.rivalLane, level: s.level });
+    const g = D.newGame(participants, s.seed, { rivalLane: s.rivalLane, level: s.level, route: s.route });
     if (g.plan.objs.length !== s.objs || g.rivals.length !== s.riv) return null;
     for (const k of SAVE_NUM) g[k] = s[k];
     g.pocket = (s.pocket || []).slice(0, D.SHOT.pocket); g.forgiven = s.forgiven || '';
@@ -642,7 +663,7 @@
     else if (a === 'jump') { if (g.y <= 0.001) { g.vy = D.JUMP_V; g.events.push({ kind: 'jump' }); } }
     else if (a === 'shot') {
       const id = g.pocket.shift();
-      if (!id) { g.events.push({ kind: 'shotNo', title: 'КАРМАН ПУСТ', sub: 'шоты висят над барьерами — хватай в прыжке' }); return; }
+      if (!id) { g.events.push({ kind: 'shotNo', title: 'КАРМАН ПУСТ', sub: D.R.shotHint || 'шоты висят над барьерами — хватай в прыжке' }); return; }
       const v = D.ITEMS.boost.variants.find((x) => x.id === id), oops = g.oopsT > 0 && Object.keys(g.stats.hits)[0];
       g.stats.shots++; g.cad = D.CAD.max; g.knock = false; g.oopsT = 0;
       g.boostT += D.BOOST_T; g.boostKind = id; g.shotT = 0.6;
@@ -689,6 +710,9 @@
     g.events.push({ kind: 'item', type: o.type, variant: o.variant, title, sub, good: true });
   }
 
+  // как препятствие называется на этой трассе
+  const nameOf = (type) => (D.R.label && D.R.label[type]) || D.OBST[type].label;
+
   // можно ли стереть ошибку шотом: одно столкновение за забег, шот в кармане, больше замедлений не было
   D.canForgive = (g) => g.pocket.length > 0 && !g.forgiven && !g.stats.walks && !g.stats.empties && Object.values(g.stats.hits).reduce((a, b) => a + b, 0) === 1;
 
@@ -698,7 +722,7 @@
     if (g.invulnT > (o.type === 'puddle' ? 0.6 : 0)) return;
     if (g.pacerT > 0) {
       o.hit = true; g.invulnT = 0.6; g.stats.shield++;
-      g.events.push({ kind: 'shield', type: o.type, title: 'ПЕЙСЕР ЗАЩИТИЛ', sub: def.label.toLowerCase() + ' без штрафа', good: true });
+      g.events.push({ kind: 'shield', type: o.type, title: 'ПЕЙСЕР ЗАЩИТИЛ', sub: nameOf(o.type).toLowerCase() + ' без штрафа', good: true });
       return;
     }
     o.hit = true;
@@ -712,7 +736,7 @@
     if (g.oopsT) { parts.length = 0; parts.push('выпей шот за ' + D.SHOT.oops + ' секунды — ошибка сотрётся'); }
     if (o.type === 'photographer') g.flashT = 0.4;
     g.invulnT = 1.0; g.hitT = 0.45;
-    g.events.push({ kind: 'hit', type: o.type, title: def.label + ' +' + def.pen + ' сек', sub: parts.join(', '), good: false });
+    g.events.push({ kind: 'hit', type: o.type, title: nameOf(o.type) + ' +' + def.pen + ' сек', sub: parts.join(', '), good: false });
   }
 
   // Итог забега для экрана финиша: тройка лидеров и строка игрока. Порядок — тот же, по которому считается место
@@ -930,7 +954,11 @@
       [D.RAVE_KM[2] - 0.5, 'r2', 'ДАСТИ НА ТРАССЕ', 'ещё один рейв поддержки'],
       [39.2, 'u39', 'КРЕМЛЬ ВПЕРЕДИ', 'финиш близко']
     ];
-    for (const [k, id, title, sub] of unlockMsgs) if (km >= k && !g.unlocked[id]) { g.unlocked[id] = true; g.events.push({ kind: 'info', title, sub }); }
+    for (const [k, id, title, sub] of unlockMsgs) if (km >= k && !g.unlocked[id]) {
+      g.unlocked[id] = true;
+      const own = D.R.unlock ? D.R.unlock[id] : undefined; // своя подпись трассы; null — такой новости здесь нет
+      if (own !== null) g.events.push({ kind: 'info', title: own ? own[0] : title, sub: own ? own[1] : sub });
+    }
     // отметки каждых 5 км со сплитом
     const mark = Math.floor(km / 5) * 5;
     if (mark >= 5 && mark < 42 && g.splits.length < mark / 5) {
@@ -962,4 +990,5 @@
     const row = rows[idx];
     return row && row.z <= z + to ? row : null;
   };
+  D.setRoute('moscow');
 })(typeof globalThis !== 'undefined' ? globalThis : window);
