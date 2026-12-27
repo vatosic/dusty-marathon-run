@@ -7,6 +7,11 @@
 
   python3 bake_human.py --mh <папка makehuman/data> --targets <targets.npz> --out ../human.js [--debug shots/]
 
+  Героиня (решение заказчика, 28.12.2026) — отдельный файл human-f.js, мужчину и толпу он не меняет:
+  python3 bake_human.py --heroine --mh <…/data> --targets <…/data/targets> --out ../human-f.js
+  --targets может быть и папкой с текстовыми *.target из репозитория MakeHuman. Без пакета fast-simplification
+  сетку упрощает своя функция qem ниже (медленнее, результат такой же по виду).
+
 Что делает: формы тела (мужчина, женщина) из макро-целей → поза «руки вниз, пальцы согнуты» линейным скиннингом на
 полном скелете MakeHuman → веса сводятся к 20 костям игры → стопы убираются (на их месте кроссовки) → упрощение сетки
 (герой подробнее, толпа экономнее) → одежда: поля «майка / шорты / носки / волосы» (границы рисует шейдер), ткань
@@ -16,7 +21,9 @@
 import argparse, base64, json, math, os, sys
 import numpy as np
 from scipy.spatial import cKDTree
-import fast_simplification
+try: import fast_simplification
+except ImportError: fast_simplification = None
+import heapq
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--mh', required=True)
@@ -25,6 +32,7 @@ ap.add_argument('--out', required=True)
 ap.add_argument('--debug')
 ap.add_argument('--hero-verts', type=int, default=7000)
 ap.add_argument('--crowd-verts', type=int, default=1700)
+ap.add_argument('--heroine', action='store_true')
 args = ap.parse_args()
 
 # ---------------------------------------------------------------- исходные данные
@@ -45,9 +53,56 @@ V0, F0, G0 = load_obj(os.path.join(args.mh, '3dobjs/base.obj'))
 skel = json.load(open(os.path.join(args.mh, 'rigs/default.mhskel')))
 wts = json.load(open(os.path.join(args.mh, 'rigs/default_weights.mhw')))['weights']
 # object-массивы (лицензия) не читаем — только числовые цели
-T = np.load(args.targets, allow_pickle=False)
+T = None if os.path.isdir(args.targets) else np.load(args.targets, allow_pickle=False)
+
+def qem(P, Tri, n_target):
+    """Упрощение сетки по квадрикам ошибки: раз за разом стягиваем самое незаметное ребро."""
+    P = [np.array(q) for q in P]; Tri = [list(map(int, t)) for t in Tri]; n = len(P)
+    Q = [np.zeros((4, 4)) for _ in range(n)]; vt = [set() for _ in range(n)]; edges = {}
+    def plane(a, b, c):
+        m = np.cross(b - a, c - a); l = np.linalg.norm(m); return (m / l, l) if l > 1e-14 else (m * 0, 0)
+    for i, t in enumerate(Tri):
+        m, l = plane(*(P[k] for k in t)); q = np.append(m, -m @ P[t[0]]); K = np.outer(q, q) * l
+        for k in t: Q[k] += K; vt[k].add(i)
+        for a, b in ((0, 1), (1, 2), (2, 0)): edges.setdefault((min(t[a], t[b]), max(t[a], t[b])), []).append(i)
+    for (a, b), ts in edges.items():       # край сетки (щиколотка) держим плоскостью поперёк
+        if len(ts) == 1:
+            m, _ = plane(*(P[k] for k in Tri[ts[0]])); e = np.cross(P[b] - P[a], m); e /= np.linalg.norm(e) or 1; q = np.append(e, -e @ P[a]); K = np.outer(q, q) * 0.02; Q[a] += K; Q[b] += K
+    ver = [0] * n; alive = [True] * n; dead = set(); heap = []
+    def cost(a, b):
+        K = Q[a] + Q[b]; A = K[:3, :3]; mid = (P[a] + P[b]) / 2; c = [P[a], P[b], mid]
+        if abs(np.linalg.det(A)) > 1e-14 * max(1e-9, np.trace(A)) ** 3:
+            x = np.linalg.solve(A, -K[:3, 3]);
+            if np.linalg.norm(x - mid) < 1.2 * np.linalg.norm(P[a] - P[b]): c.append(x)
+        best = min(c, key=lambda v: np.append(v, 1) @ K @ np.append(v, 1)); return float(np.append(best, 1) @ K @ np.append(best, 1)) + 1e-9 * float((P[a] - P[b]) @ (P[a] - P[b])), best
+    for a, b in edges: e, x = cost(a, b); heapq.heappush(heap, (e, a, b, 0, 0, tuple(x)))
+    left = n
+    while left > n_target and heap:
+        _, a, b, va, vb, x = heapq.heappop(heap)
+        if not (alive[a] and alive[b]) or ver[a] != va or ver[b] != vb: continue
+        x = np.array(x); both = vt[a] & vt[b]
+        na = {k for i in vt[a] for k in Tri[i]}; nb = {k for i in vt[b] for k in Tri[i]}
+        if len(na & nb) - 2 > len(both): continue        # стягивание испортило бы топологию
+        ok = True
+        for v in (a, b):
+            for i in vt[v] - both:
+                t = Tri[i]; m0, l0 = plane(*(P[k] for k in t)); m1, l1 = plane(*(x if k == v else P[k] for k in t))
+                if l1 < 1e-12 or m0 @ m1 < 0.25: ok = False; break
+            if not ok: break
+        if not ok: continue
+        P[a] = x; Q[a] = Q[a] + Q[b]; alive[b] = False; ver[a] += 1; left -= 1
+        for i in both:
+            dead.add(i)
+            for k in Tri[i]: vt[k].discard(i)
+        for i in vt[b]: Tri[i] = [a if k == b else k for k in Tri[i]]; vt[a].add(i)
+        for k in {k for i in vt[a] for k in Tri[i]} - {a}:
+            u, w = min(a, k), max(a, k); e, y = cost(u, w); heapq.heappush(heap, (e, u, w, ver[u], ver[w], tuple(y)))
+    ids = [i for i in range(n) if alive[i] and vt[i]]; re = {k: i for i, k in enumerate(ids)}
+    return np.array([P[i] for i in ids]), np.array([[re[k] for k in t] for i, t in enumerate(Tri) if i not in dead])
 
 def target(name):
+    if T is None:
+        rows = [l.split() for l in open(os.path.join(args.targets, name + '.target')) if l.strip() and l[0] != '#']; q = np.array(rows, float).reshape(-1, 4); return q[:, 0].astype(np.int64), q[:, 1:4]
     return T['targets/' + name + '.index'].astype(np.int64), T['targets/' + name + '.vector'].astype(np.float64) * 1e-3
 
 def morph(gender, muscle, weight):
@@ -63,6 +118,10 @@ def morph(gender, muscle, weight):
                 i, d = target('macrodetails/universal-%s-young-%s-%s' % (gender, mn, wn)); v[i] += d * k
     for race in ['caucasian', 'asian', 'african']:
         i, d = target('macrodetails/%s-%s-young' % (race, gender)); v[i] += d / 3
+    if gender == 'female' and args.heroine:      # спортивная фигура: чуть ближе к «идеальным» пропорциям MakeHuman
+        for mn, mw in axis(muscle, ['minmuscle', 'averagemuscle', 'maxmuscle']):
+            for wn, ww in axis(weight, ['minweight', 'averageweight', 'maxweight']):
+                if mw * ww > 1e-6: i, d = target('macrodetails/proportions/female-young-%s-%s-idealproportions' % (mn, wn)); v[i] += d * mw * ww * 0.45
     return v
 
 # ---------------------------------------------------------------- скелет MakeHuman и поза «руки вниз»
@@ -173,7 +232,7 @@ def build(gender, muscle, weight, target_verts, hero):
     v, heads, W = bake_pose(v)
     Wg = W @ COLLAPSE
     # метры, лицом в −z (поворот на 180° вокруг вертикали: левая сторона остаётся левой)
-    S = np.array([-0.1, 0.1, -0.1])
+    S = np.array([-0.1, 0.1, -0.1]) * (1.045 if args.heroine else 1)   # героиня ростом почти с героя
     v = v * S
     J = {KEEP[n]: heads[n] * S for n in KEEP}
     eyes = {s: heads['eye.' + s] * S for s in 'LR'}
@@ -192,7 +251,7 @@ def build(gender, muscle, weight, target_verts, hero):
     P = v[ids]; Tri = remap[tri]; Wb = Wg[ids]
     # упрощение сетки; веса — от ближайших исходных вершин
     red = 1 - target_verts / len(P)
-    P2, T2 = fast_simplification.simplify(P.astype(np.float32), Tri.astype(np.int32), target_reduction=float(red), agg=5)
+    P2, T2 = fast_simplification.simplify(P.astype(np.float32), Tri.astype(np.int32), target_reduction=float(red), agg=5) if fast_simplification else qem(P, Tri, target_verts)
     P2 = P2.astype(np.float64); T2 = T2.astype(np.int64)
     # соседей берём только с той же стороны поверхности: кисть висит у бедра, и без проверки нормалей
     # вершины кисти получали бы веса бедра (и наоборот) — в движении это давало «шипы»
@@ -262,6 +321,23 @@ def build(gender, muscle, weight, target_verts, hero):
     bust_y = sh_y - 0.20
     f_bust = y - bust_y
 
+    if args.heroine:
+        # беговой комплект: короткий топ с круглым вырезом и узкой спинкой, шорты с высоким боком, короткие носки
+        ax_, z_ = np.abs(P[:, 0]), P[:, 2] - neck[2]; sx = abs(J['upperarmL'][0]); arm_y = sh_y - 0.085
+        hem_y = sh_y - 0.205
+        up = smooth(0.0, 0.085, y - arm_y); is_back = smooth(-0.01, 0.05, z_)
+        wide = (1 - up) * (sx + 0.004) + up * ((1 - is_back) * (sx * 0.72) + is_back * (sx * 0.60))      # пройма: у спины лямки сходятся
+        scoop = neck[1] - 0.075 * (1 - is_back) - 0.045 * is_back + 2.4 * 0.012 * np.log1p(np.exp((ax_ - 0.05) / 0.012))   # вырез: спереди глубже, у лямок плавно вверх
+        smin = lambda a, b, k=0.012: np.minimum(a, b) - k * 0.25 * np.clip(1 - np.abs(a - b) / k, 0, 1) ** 2 * 1.0   # углы скруглены
+        f_shirt = smin(smin(y - hem_y, wide - ax_), scoop - y); f_shirt = np.minimum(f_shirt, 0.16 * (0.62 - w_arm))
+        waist_y = hip_y + 0.105 - 0.018 * smooth(-0.02, 0.06, z_) * 0 - 0.012 * (1 - smooth(0.0, 0.07, ax_)) * (1 - is_back)
+        f_thigh = np.full(len(P), 9.0)
+        for s in 'LR':
+            a0, ax, L = leg_ax[s]; rel = P - a0; t = rel @ ax; side = (P[:, 0] * (-1 if s == 'L' else 1)) > 0
+            out = np.clip((ax_ - abs(a0[0])) / 0.09, -1, 1)
+            f_thigh = np.where(side, np.minimum(f_thigh, (0.30 - 0.085 * smooth(0.0, 1.0, out)) * L - t), f_thigh)   # разрез сбоку выше
+        f_shorts = np.minimum(np.minimum(waist_y - y, f_thigh + (1 - smooth(0.2, 0.7, w_leg)) * K), 0.12 - w_arm)
+        f_sock = (J['footL'][1] + 0.03 - y) - (1 - smooth(0.3, 0.8, w_leg)) * K
     # --- ткань: отодвигаем от тела; майка висит свободно от груди, штанины шорт — трубой от паха
     off = np.zeros(len(P))
     on_shirt = smooth(0.0, 0.02, f_shirt); on_shorts = smooth(0.0, 0.02, f_shorts) * (1 - on_shirt)
@@ -283,6 +359,7 @@ def build(gender, muscle, weight, target_verts, hero):
     below = torso & (y < chest_y)
     drop = np.clip((chest_y - y) / max(1e-6, chest_y - hem_y), 0, 1)
     loose = 0.96 if gender == 'male' else 0.90
+    if args.heroine: below = below & False       # топ сидит плотно
     want = rmax[bins] * (1.0 - (1 - loose) * drop)
     k = np.where(below & (rad < want), want / np.maximum(rad, 1e-6), 1.0)
     k = 1 + (k - 1) * smooth(0.0, 0.03, chest_y - y)
@@ -295,11 +372,12 @@ def build(gender, muscle, weight, target_verts, hero):
         m = side & (f_shorts > 0) & (w_leg > 0.6) & (t > 0.06)
         top = side & (w_leg > 0.6) & (np.abs(t - 0.09) < 0.03)
         r0 = np.percentile(r[top], 80) if top.any() else 0.09
-        want = r0 * 0.9
+        want = r0 * (0.97 if args.heroine else 0.9)
         kk = np.where(m & (r < want), 1 + (want / np.maximum(r, 1e-6) - 1) * smooth(0.06, 0.12, t), 1.0)
         P[:] = np.where(m[:, None], a0 + np.outer(t, ax) + perp * kk[:, None], P)
     N = vertex_normals(P, Tri)
 
+    f_belt = (0.026 - (waist_y - y)) if args.heroine else np.zeros(len(P))   # пояс шорт — второй цвет
     # --- 4 кости на вершину
     order = np.argsort(-Wb, axis=1)[:, :4]
     sw = np.take_along_axis(Wb, order, axis=1); sw /= sw.sum(axis=1)[:, None]
@@ -309,7 +387,7 @@ def build(gender, muscle, weight, target_verts, hero):
     uv = None
     if hero:
         u = 0.5 + np.arctan2(P[:, 0] - cx, P[:, 2] - cz) / (2 * math.pi)      # спина (+z) → 0,5
-        collar_y = neck[1] + 0.02
+        collar_y = neck[1] - 0.02 if args.heroine else neck[1] + 0.02
         vv = np.clip((y - hem_y) / (collar_y - hem_y), 0, 1)
         uv = np.stack([u, vv], axis=1)
         newP, newN, newUV, extra = [], [], [], {}
@@ -329,12 +407,13 @@ def build(gender, muscle, weight, target_verts, hero):
             P = np.vstack([P, P[idx]]); N = np.vstack([N, N[idx]]); uv = np.vstack([uv, add_uv])
             order = np.vstack([order, order[idx]]); q = np.vstack([q, q[idx]])
             dup = lambda a: np.concatenate([a, a[idx]])
-            f_shirt, f_shorts, f_sock, f_hair, f_cap, f_bust, w_arm, f_thigh = map(dup, (f_shirt, f_shorts, f_sock, f_hair, f_cap, f_bust, w_arm, f_thigh))
+            f_shirt, f_shorts, f_sock, f_hair, f_cap, f_bust, w_arm, f_thigh, f_belt = map(dup, (f_shirt, f_shorts, f_sock, f_hair, f_cap, f_bust, w_arm, f_thigh, f_belt))
 
     kit = np.stack([f_shirt, f_shorts, f_sock, f_hair], axis=1)
     # kit2: линия под грудью, доля «руки» (рукав), поле штанины ниже паха, кепка
     y = P[:, 1]
     f_legpart = np.minimum(f_shorts, -(y - (hip_y - 0.045)))
+    if args.heroine: f_legpart = f_belt
     kit2 = np.stack([f_bust, w_arm * 0.2 - 0.1, f_legpart, f_cap], axis=1)
 
     hmask2 = (np.abs(P[:, 0]) < 0.2) & (P[:, 1] > neck[1] + 0.05)
@@ -366,6 +445,13 @@ def pack(m):
     if m['uv'] is not None:
         out['uv'] = b64(np.round(np.clip(m['uv'], 0, 2) / 2 * 65535).astype('<u2'))
     return out
+
+if args.heroine:
+    fem = build('female', 0.66, 0.46, args.hero_verts, True)
+    bones = [{'name': n, 'parent': GAME.index(PARENT[n]) if PARENT[n] else -1, 'pos': [round(float(c), 5) for c in fem['J'][n]]} for n in GAME]
+    js = ('/* Часть 1 · Дизайн и графика — тело героини. Файл сгенерирован tools/bake_human.py --heroine, руками не править.\n   Источник: MakeHuman (CC0). */\n'
+          '(function (G) { G.DUSTY.HUMAN.heroF = ' + json.dumps(dict(pack(fem), bones=bones), ensure_ascii=False, separators=(',', ':')) + "; })(typeof globalThis !== 'undefined' ? globalThis : window);\n")
+    open(args.out, 'w').write(js); print('героиня: вершин', len(fem['P']), 'треугольников', len(fem['Tri']), 'рост', round(fem['info']['top'], 3), 'КБ', len(js) // 1024); print({k: [round(float(c), 3) for c in v] for k, v in fem['J'].items()}); sys.exit()
 
 hero = build('male', 0.68, 0.42, args.hero_verts, True)
 male = build('male', 0.58, 0.47, args.crowd_verts, False)

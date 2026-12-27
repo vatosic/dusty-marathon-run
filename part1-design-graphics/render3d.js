@@ -53,12 +53,19 @@
     // танцпол Лужников и рейв-точек — отдельная толпа без теней: там до сотни человек разом, и на iPhone именно эта зона
     // просаживала кадры (тень — второй проход по всем фигурам)
     crowdFar = crowd; // теперь это делает сама толпа: вдали — лёгкие фигуры без теней
-    player = D.Chars.buildRig({ skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#121216', shoes: '#f4f4f4', cap: PINK, stripe: '#2a2a30' }, { shirtTex: D.Tex.shirt() });
+    player = D.Chars.hero(sex === 'f');
     scene.add(player.root);
     buildFx();
     bits = new D.Fx3D.Bits(scene); blobs = new D.Fx3D.Blobs(scene, 260);
     R.resize();
   };
+  // кто бежит: 'm' или 'f'. Фигуру меняем на месте, призы переезжают на новую
+  let sex = 'm';
+  R.setSex = function (v) {
+    v = v === 'f' ? 'f' : 'm'; if (v === sex) return; sex = v; if (R.disposeHero) R.disposeHero(); // заставка соберётся заново
+    if (!player) return; const old = player; scene.remove(old.root); old.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); player = D.Chars.hero(sex === 'f'); scene.add(player.root); R.dress(); warm = !!curGame;
+  };
+  R.sex = () => sex;
   R.setReduced = (v) => { reduced = v; };
 
   R.resize = function () {
@@ -469,7 +476,7 @@
     else D.Chars.poseGait(player, g.state === 'idle' ? 0 : g.phase, g.speed > 0.5 ? clamp(0.75 + g.speed / 40, 0.75, 1.25) : 0.05, g.hitT > 0 ? 0.32 : 0.13, g.walkFrac || 0);
     if (cut >= 0) { const q = D.Duck.street({ g, camera, player, reduced }, cut, dt); if (q.y < 12) blobs.add(q.x, 0.022, q.z, 3.4 - q.y * 0.2, 7 - q.y * 0.3); }
     if (D.Prizes3D) {
-      D.Prizes3D.animate(player, time, g.speed > 1 ? 1 : 0.1);
+      D.Prizes3D.animate(player, time, g.speed > 1 ? 1 : 0.1); if (player.sway) player.sway(g.speed > 1 ? g.phase / 9.2 : time * 0.2, g.speed > 1 ? 1 : 0.15, g.vx);
       const p = D.prize && D.prize(worn.trail); trail.update(p ? p.look : null, g.px, g.y, Z(g.pz) + 0.25, g.speed > 3 ? dt : 0, reduced ? null : bits, g.speed);
     }
     const blink = g.invulnT > 0 && g.pacerT <= 0 && !reduced && Math.floor(g.invulnT * 12) % 2;

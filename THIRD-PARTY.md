@@ -4,7 +4,7 @@
 |---|---|---|---|
 | Three.js r149 | `part1-design-graphics/vendor/three.min.js` | MIT | github.com/mrdoob/three.js |
 | Шрифты Rubik и Rubik Dirt | `part1-design-graphics/fonts/` | SIL Open Font License 1.1 | Google Fonts; те же файлы, что на dustydumbbells.ru (Rubik Dirt урезан до нужных символов) |
-| Тело человека (сетка, скелет, веса, формы) | `part1-design-graphics/human.js` | CC0 | MakeHuman, makehumancommunity.org — запечено `tools/bake_human.py` |
+| Тело человека (сетка, скелет, веса, формы) | `part1-design-graphics/human.js`, `human-f.js` | CC0 | MakeHuman, makehumancommunity.org — запечено `tools/bake_human.py` |
 | Голоса: выкрики болельщиков и ликование толпы | `part2-logic-tech/shouts.js` | речь синтезирована для игры моделью Qwen3-TTS VoiceDesign — Apache-2.0 (по карточке модели) | huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign (github.com/QwenLM/Qwen3-TTS); сделано `part2-logic-tech/tools/make_shouts.py` |
 
 Про голоса: это синтез речи, а не записи живых людей. Голоса не скопированы с конкретных людей: модель придумывает голос по

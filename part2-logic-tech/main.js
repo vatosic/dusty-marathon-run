@@ -164,16 +164,17 @@
 
   /* ---------- призы: шкаф и карточка на финише ---------- */
   const PIC = G.DUSTY_PRIZES || {}, TIER = ['', '1 место', '2 место', '3 место', '4–10 места', 'остальным'], KIND = { wear: 'надеть', trail: 'включить', title: 'носить' };
-  const h = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const h = (t) => D.say(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const pic = (k) => (D.sex === 'f' && PIC['f_' + k]) || PIC[k] || ''; // вещи на девушке сняты отдельно
   // картинка приза: вещи, шлейфы и медали запечены (prizes/*.webp), звание — табличка, справка — бумага с печатью
   const prizePic = (p, place) => (p.kind === 'title' ? '<span class="pz-plate">' + h(p.name) + '</span>'
     : p.kind === 'paper' ? '<span class="pz-paper"><b>Справка</b><i></i><i></i><i></i><u>Dusty</u></span>'
-    : '<img alt="" src="' + (PIC[(p.kind === 'trail' ? 't_' : '') + p.look] || '') + '">' + (p.kind === 'medal' && place ? '<em>' + place + '</em>' : ''));
+    : '<img alt="" src="' + pic((p.kind === 'trail' ? 't_' : '') + p.look) + '">' + (p.kind === 'medal' && place ? '<em>' + place + '</em>' : ''));
   let picked = {}; // что рассматривают в каждом ряду шкафа
   function showPrizes() {
     const b = showMe === 'prizes' ? D.PRIZES.reduce((q, p) => { q.got[p.id] = [0, 1, 2, 3, 7, 41][p.tier]; return q; }, { got: {}, on: bag().on }) : bag(), p = prog(), moon = p.moon || showMe, all = D.PRIZES.filter((q) => q.race <= D.LEVEL_MAX || moon), have = all.filter((q) => b.got[q.id]).length;
-    $('prizeCount').textContent = have + ' из ' + all.length; $('prizeBtn').querySelector('img').src = PIC[(D.prize(b.on.head) || D.prize(b.on.back) || {}).look || 'ushanka'] || ''; $('prizeBtn').classList.toggle('none', !have);
-    const t = D.prize(b.on.title); $('myTitle').textContent = t ? t.name : ''; $('myTitle').hidden = !t;
+    $('prizeCount').textContent = have + ' из ' + all.length; $('prizeBtn').querySelector('img').src = pic((D.prize(b.on.head) || D.prize(b.on.back) || {}).look || 'ushanka'); $('prizeBtn').classList.toggle('none', !have);
+    const t = D.prize(b.on.title); $('myTitle').textContent = t ? D.say(t.name) : ''; $('myTitle').hidden = !t;
     $('prizeList').innerHTML = D.STAGES.concat(moon ? [D.SECRET] : []).map((st, i) => {
       const n = i + 1, row = D.PRIZES.filter((q) => q.race === n), cur = row.find((q) => q.id === picked[n]) || row.find((q) => b.got[q.id]) || row[0], got = b.got[cur.id], slot = D.prizeSlot(cur), on = slot && b.on[slot] === cur.id;
       return '<li><h3>' + h(st.name) + '<span>' + h(trackName(n)) + '</span></h3><div class="pz-row">' + row.map((q) => '<button type="button" data-prize="' + q.id + '" class="' + (b.got[q.id] ? '' : 'no ') + (q === cur ? 'cur ' : '') + (D.prizeSlot(q) && b.on[D.prizeSlot(q)] === q.id ? 'on' : '') + '" aria-label="' + h(b.got[q.id] ? q.name : 'Не выиграно: ' + TIER[q.tier]) + '">' + prizePic(q, b.got[q.id]) + '</button>').join('') + '</div>' +
@@ -181,6 +182,17 @@
         (got && slot ? '<button type="button" class="pz-on" data-wear="' + cur.id + '">' + (on ? 'Снять' : KIND[cur.kind][0].toUpperCase() + KIND[cur.kind].slice(1)) + '</button>' : '') + '</div></li>';
     }).join('');
   }
+  /* Кто бежит: парень или девушка (решение заказчика, 28.12.2026). По умолчанию — как в профиле: приложение открывает игру
+     с ?sex=F или ?sex=M (поле gender из /me). Своя кнопка на заставке важнее профиля и запоминается. */
+  function setSex(v, keep) {
+    D.sex = v === 'f' ? 'f' : 'm'; if (keep) try { G.localStorage.setItem('dusty_sex', D.sex); } catch (e) { /* хранилище недоступно */ }
+    if (R.setSex) R.setSex(D.sex); const b = $('sexBtn'); b.hidden = !R.setSex; b.querySelector('img').src = PIC['who_' + D.sex] || ''; b.querySelector('b').textContent = D.sex === 'f' ? 'Она' : 'Он'; b.setAttribute('aria-label', 'Бежит ' + (D.sex === 'f' ? 'девушка' : 'парень') + '. Сменить'); showPrizes();
+  }
+  function firstSex() { // своя кнопка → профиль из адреса → профиль с прошлого запуска → парень
+    const ls = (k, v) => { try { if (v) G.localStorage.setItem(k, v); return G.localStorage.getItem(k); } catch (e) { return null; } }, q = (/[?&]sex=([fm])/i.exec(G.location.search) || [])[1];
+    return ls('dusty_sex') || (q ? (ls('dusty_sex_profile', q.toLowerCase()), q.toLowerCase()) : ls('dusty_sex_profile')) || 'm';
+  }
+  $('sexBtn').addEventListener('click', () => { setSex(D.sex === 'f' ? 'm' : 'f', true); A.play('click'); });
   const toggle = (id) => { const p = D.prize(id), s = p && D.prizeSlot(p), b = bag(); if (!s || (!b.got[id] && showMe !== 'prizes')) return; if (b.on[s] === id) delete b.on[s]; else b.on[s] = id; if (!trial) save('dusty_prizes'); dress(); showPrizes(); A.play('click'); };
   $('prizeList').addEventListener('click', (e) => {
     const w = e.target.closest('[data-wear]'), q = e.target.closest('[data-prize]');
@@ -464,7 +476,7 @@
     // сколько шли пешком (секунда игры = минута марафона)
     if (g.stats.walks) $('fHits').textContent += ' Шагом: ' + g.stats.walks + ' раз, ' + Math.round(g.stats.walkSec) + ' мин марафона — вовремя бери гель и питьё.';
     const nSt = g.rivals.filter((rv) => rv.star).length, slips = [];
-    if (g.stats.walks) slips.push('переходил на шаг');
+    if (g.stats.walks) slips.push(D.say('переходил{а} на шаг'));
     if (g.stats.empties) slips.push('кончался запас');
     const starNote = (g.clean ? 'Чистый забег: очков на четверть больше. ' : slips.length ? 'Время съело то, что ты ' + slips.join(' и ') + '. ' : '') +
       (nSt && g.starsAhead ? 'Звёзд бега впереди: ' + g.starsAhead + ' из ' + nSt + '. Пей все шоты и хватай ништяки. ' : '');
@@ -707,7 +719,7 @@
     if (soundPref() && A.supported()) A.setEnabled(true); // зазвучит с первого касания (или сразу, если приложение разрешает)
     soundUI();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => R.refreshShirt()).catch(() => {});
-    showStages(); showPrizes(); dress();
+    showStages(); setSex(firstSex()); dress();
     resumeRun();
     last = performance.now();
     requestAnimationFrame(frame);

@@ -155,6 +155,8 @@ body.playing:not(.touch) #keys { display: flex; }
 #start.leaving .btn-start { transform: scale(1.5); }
 .btn-start:focus-visible { outline: 3px solid #fff; outline-offset: 5px; }
 .prize-btn { position: absolute; left: calc(100% + 4px); bottom: 6px; width: 74px; display: grid; justify-items: center; gap: 1px; padding: 0; border: 0; background: none; color: var(--fg); z-index: 2; }
+.prize-btn.sex-btn { left: auto; right: calc(100% + 4px); }
+.prize-btn[hidden] { display: none; }
 .prize-btn img { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.6)); }
 .prize-btn b { font-weight: 800; font-size: 14px; line-height: 1.15; } .prize-btn small { font-size: 12px; line-height: 1.2; color: rgba(255,247,251,0.8); white-space: nowrap; }
 .prize-btn.none img { filter: brightness(0) opacity(0.6) drop-shadow(0 0 1px rgba(255,255,255,0.9)); }
@@ -420,6 +422,7 @@ body.cut #hud, body.cut #controls { display: none !important; }
         <svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="introOrbit" d="M100,100 m-90,0 a90,90 0 1,1 180,0 a90,90 0 1,1 -180,0"/></defs>
           <text><textPath href="#introOrbit" data-r="orbit" textLength="552" lengthAdjust="spacing">Краснопресненская → Лужники → Кремль → 42,195 км →</textPath></text></svg>
         <button class="btn-start" id="btnStart"><span>Старт</span></button>
+        <button class="prize-btn sex-btn" type="button" id="sexBtn"><img alt=""><b>Он</b><small>сменить</small></button>
         <button class="prize-btn none" type="button" id="prizeBtn" data-sheet="prizeSheet"><img alt=""><b>Призы</b><small id="prizeCount">0 из 25</small></button>
       </div>
       <div class="intro-links">

@@ -30,5 +30,9 @@ with sync_playwright() as p:
     pg.evaluate("()=>document.getElementById('prizeBtn').click()"); time.sleep(.3); worn = pg.evaluate(STORE)['dusty_prizes']['on']; ok(worn.get('head') == '6-1' and worn.get('back') == '4-1' and worn.get('feet') == '2-1', 'надето вместе: ' + json.dumps(worn))
     pg.click('[data-prize="5-1"]'); pg.click('[data-wear="5-1"]'); ok(pg.evaluate(STORE)['dusty_prizes']['on']['head'] == '5-1', 'венок надет вместо шлема'); pg.click('[data-wear="5-1"]'); ok('head' not in pg.evaluate(STORE)['dusty_prizes']['on'], 'и снят')
     before = pg.evaluate(STORE); pg.goto(URL + '?show=prizes'); time.sleep(1); pg.evaluate("()=>document.getElementById('prizeBtn').click()"); pg.click('[data-wear="1-1"]'); ok(pg.evaluate(STORE) == before, 'проба ничего не записала')
+    # кто бежит: из профиля (?sex=F), запоминается, своя кнопка важнее
+    who = lambda: pg.evaluate("()=>[DUSTY.sex,DUSTY.Render3D.sex(),document.querySelector('#sexBtn b').textContent]")
+    pg.goto(URL); time.sleep(1); ok(who() == ['m', 'm', 'Он'], 'без профиля бежит он'); pg.goto(URL + '?sex=F'); time.sleep(1); ok(who() == ['f', 'f', 'Она'], 'в профиле женский пол: бежит она'); pg.goto(URL); time.sleep(1); ok(who()[0] == 'f', 'профиль запомнен')
+    pg.click('#sexBtn', force=True); time.sleep(.5); pg.goto(URL + '?sex=F'); time.sleep(1); ok(who() == ['m', 'm', 'Он'], 'свой выбор важнее профиля'); pg.click('#sexBtn', force=True); time.sleep(.5); ok('{' not in txt(pg, '#prizeList') and 'Третья' in pg.evaluate("()=>document.getElementById('prizeList').textContent"), 'подписи призов в женском роде')
     pg.evaluate("()=>localStorage.setItem('dusty_prizes','{\"got\":7,\"on\":[1]}')"); pg.goto(URL); time.sleep(1); ok(txt(pg, '#prizeCount') == '0 из 30', 'испорченная копилка не роняет игру'); ok(not errs, 'ошибок нет: ' + str(errs[:3])); b.close()
 print('\nпровалов:', len(bad)); sys.exit(bool(bad))

@@ -7,6 +7,8 @@
 //  3. Там, где кнопка или вкладка «Игра»:
 //        .fullScreenCover(isPresented: $showGames) { DustyGamesView { showGames = false } }
 //     Сразу марафон, без меню игр: DustyGamesView(page: .marathon) { ... }
+//  4. Пол из профиля (поле gender ответа /me, "F" или "M") передать сюда же: DustyGamesView(sex: user.gender) { ... }
+//     Тогда у девушек по умолчанию бежит девушка. Не передали — бежит парень; сменить можно и в самой игре.
 
 import SwiftUI
 import WebKit
@@ -16,18 +18,20 @@ public struct DustyGamesView: View {
     public enum Page: String { case menu = "games.html", marathon = "index.html", merge = "merge.html" }
 
     private let page: Page
+    private let sex: String?
     private let onClose: () -> Void
     @State private var canClose = true
 
-    public init(page: Page = .menu, onClose: @escaping () -> Void) {
+    public init(page: Page = .menu, sex: String? = nil, onClose: @escaping () -> Void) {
         self.page = page
+        self.sex = sex == "F" || sex == "M" ? sex : nil
         self.onClose = onClose
     }
 
     public var body: some View {
         ZStack(alignment: .topTrailing) {
             Color.black.ignoresSafeArea()
-            DustyWebView(page: page, canClose: $canClose).ignoresSafeArea()
+            DustyWebView(page: page, sex: sex, canClose: $canClose).ignoresSafeArea()
             if canClose {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
@@ -54,6 +58,7 @@ public struct DustyGamesView: View {
 
 struct DustyWebView: UIViewRepresentable {
     let page: DustyGamesView.Page
+    let sex: String?
     @Binding var canClose: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(canClose: $canClose) }
@@ -79,7 +84,7 @@ struct DustyWebView: UIViewRepresentable {
         web.scrollView.bounces = false
         web.allowsBackForwardNavigationGestures = false   // свайп — это смена полосы, а не «назад»
         web.allowsLinkPreview = false
-        web.load(URLRequest(url: DustyFiles.url(page.rawValue)))
+        web.load(URLRequest(url: DustyFiles.url(page.rawValue + (sex.map { "?sex=\($0)" } ?? ""))))
         return web
     }
 

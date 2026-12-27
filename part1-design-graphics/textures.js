@@ -43,7 +43,7 @@
     const t = tex(shirtCanvas); cache.set('shirt', t); return t;
   };
   // после загрузки фирменного шрифта майку перерисовываем
-  T.redrawShirt = function () { if (shirtCanvas) { drawShirt(shirtCanvas); cache.get('shirt').needsUpdate = true; } };
+  T.redrawShirt = function () { if (shirtCanvas) { drawShirt(shirtCanvas); cache.get('shirt').needsUpdate = true; } if (topCanvas) { drawTop(topCanvas); cache.get('top').needsUpdate = true; } };
   function drawShirt(c) {
     const w = 1024, h = 512, x = c.getContext('2d');
     const r = D.rng(2019);
@@ -99,6 +99,16 @@
     x.fillStyle = gr; x.fillRect(0, 0, w, h);
     x.strokeStyle = 'rgba(30,11,46,0.25)'; x.lineWidth = 2;
     for (const sx of [256, 768]) { x.beginPath(); x.moveTo(sx, 0); x.lineTo(sx, h); x.stroke(); }
+  }
+
+  // Топ героини: розовый с лиловыми пятнами, как майка, на спине DUSTY, по краям лаймовый кант
+  let topCanvas = null;
+  T.top = function () { if (cache.has('top')) return cache.get('top'); topCanvas = canvas(1024, 256); drawTop(topCanvas); const t = tex(topCanvas); cache.set('top', t); return t; };
+  function drawTop(c) {
+    const w = 1024, h = 256, x = c.getContext('2d'), r = D.rng(2020); x.fillStyle = PINK; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) { const cx = r() * w, cy = r() * h, rad = 14 + r() * 30; if (Math.abs(cx - 512) < 150 && cy > 60) continue; x.fillStyle = 'rgba(108,43,217,' + (0.45 + r() * 0.35) + ')'; x.beginPath(); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, q = rad * (0.55 + r() * 0.55), px = cx + Math.cos(a) * q * 1.3, py = cy + Math.sin(a) * q; k ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); x.fill(); }
+    x.fillStyle = LIME; x.fillRect(0, h - 30, w, 30); x.beginPath(); x.moveTo(232, 40); x.lineTo(286, 226); x.lineTo(222, 226); x.closePath(); x.fill(); x.beginPath(); x.moveTo(792, 40); x.lineTo(738, 226); x.lineTo(802, 226); x.closePath(); x.fill();
+    x.save(); x.translate(512, 0); x.scale(1.2, 1); x.textAlign = 'center'; x.lineJoin = 'round'; for (const [s, y, size] of [['DUSTY', 160, 58], ['DUMBBELLS', 198, 29]]) { x.font = '900 ' + size + 'px ' + FONT; x.strokeStyle = INK; x.lineWidth = size * 0.18; x.strokeText(s, 0, y); x.fillStyle = '#fff7fb'; x.fillText(s, 0, y); } x.restore();
   }
 
   // Фактура ткани для соперников (сетка + швы), окрашивается цветом материала

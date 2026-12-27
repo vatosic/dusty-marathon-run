@@ -710,6 +710,9 @@ function fmt(s) { s = Math.round(s); return Math.floor(s / 3600) + ':' + String(
   ok(new Set(D.PRIZES.map((p) => p.name)).size === 30 && D.PRIZES.every((p) => p.name && p.note && !/[.]$/.test(p.note)), 'у призов разные названия, у каждого есть подпись');
   const fs = require('fs'), dir = __dirname + '/../part1-design-graphics/prizes/'; for (const p of D.PRIZES) if (p.look) ok(fs.existsSync(dir + (p.kind === 'trail' ? 't_' : '') + p.look + '.webp'), 'картинка приза ' + p.name);
   for (let n = 1; n <= 6; n++) for (let place = 1; place <= 142; place++) { const l = D.prizesFor(n, place); ok(l.length === (place <= 3 ? 4 - place : 1) && l.every((p) => p && p.race === n), `приз за ${place} место в забеге ${n}`); }
+  // кто бежит: тексты согласованы для обоих, скобок не остаётся
+  for (const sex of ['m', 'f']) { D.sex = sex; for (const p of D.PRIZES) ok(!/[{}|]/.test(D.say(p.name) + D.say(p.note)), `${sex}: ${D.say(p.name)}`); }
+  ok(D.say('Гулял{а}, обращал{ся|ась}, полубог{|иня}') === 'Гуляла, обращалась, полубогиня', 'женский род'); D.sex = 'm'; ok(D.say('Гулял{а}, обращал{ся|ась}, полубог{|иня}') === 'Гулял, обращался, полубог', 'мужской род');
   const b = D.prizeBag(null); let r = D.givePrizes(b, 1, 1); ok(r.main.id === '1-1' && r.extra.length === 2 && r.fresh.length === 3 && b.on.head === '1-1' && b.on.trail === '1-2' && b.on.title === '1-3', 'первое место: вещь, шлейф и звание, сразу надеты');
   r = D.givePrizes(b, 1, 1); ok(!r.fresh.length && b.on.head === '1-1', 'второй раз тот же приз не новый'); delete b.on.head; D.givePrizes(b, 1, 1); ok(!b.on.head, 'снятое само не надевается');
   D.givePrizes(b, 4, 1); D.givePrizes(b, 2, 1); ok(b.on.back === '4-1' && b.on.feet === '2-1', 'вещи с разных мест носятся вместе'); D.givePrizes(b, 5, 1); D.givePrizes(b, 3, 1); ok(b.on.head === '3-1', 'на голове одна вещь');

@@ -279,8 +279,8 @@
     lines.frustumCulled = false; world.add(lines);
 
     // герой
-    const shirtT = D.Tex.shirt().clone(); shirtT.needsUpdate = true; // своя копия: заставку выгружаем вместе с её видеопамятью
-    const rig = D.Chars.buildRig({ skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#121216', shoes: '#f4f4f4', cap: PINK, stripe: '#2a2a30' }, { shirtTex: shirtT });
+    const fem = R.sex && R.sex() === 'f', shirtT = (fem ? D.Tex.top() : D.Tex.shirt()).clone(); shirtT.needsUpdate = true; // своя копия: заставку выгружаем вместе с её видеопамятью
+    const rig = D.Chars.hero(fem, shirtT);
     rig.mesh.castShadow = false; world.add(rig.root);
     if (D.Prizes3D) D.Prizes3D.wear(rig, R.worn ? R.worn() : {}); // призовые вещи видны и на заставке
     const bones = rig.mesh.skeleton.bones, feet = ['footL', 'footR'].map((n) => ({ b: bones.find((b) => b.name === n), y: 1, vy: 0 }));
@@ -529,6 +529,7 @@
     D.Chars.poseRun(I.rig, reduced ? 0.9 : I.run, 1.15 + ex * 0.1, 0.14 + sg * 0.05);
     I.rig.root.position.y = reduced ? 0 : Math.abs(Math.sin(I.run)) * 0.022;
     if (D.Prizes3D) D.Prizes3D.animate(I.rig, reduced ? 0.4 : t, reduced ? 0 : 1);
+    if (I.rig.sway) I.rig.sway(I.run / 9.2, reduced ? 0 : 1, 0);
 
     // камера: за спиной героя, слегка плавает; палец крутит, отпустили — возвращается
     const p = I.ptr;

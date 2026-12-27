@@ -424,10 +424,25 @@
     root.add(bones[0]); root.add(mesh);
     root.updateMatrixWorld(true); // обратные матрицы костей считаются по позе привязки
     mesh.bind(new THREE.Skeleton(bones));
+    if (look.belt) cols.set([...new THREE.Color(look.belt).toArray(), 1], 28), uni.dCols.value[7].set(cols[28], cols[29], cols[30], 1);
     const J = controls(bones, m.bones[0].pos[1]);
     J.root = root; J.mesh = mesh; J.mats = { shirtTex: mat }; J.cols = uni.dCols.value; J.look = look; // cols — цвета одежды: призовые кроссовки (prizes3d.js)
     J.apply();
     return J;
+  };
+
+  /* Герой забега: парень или девушка (решение заказчика, 28.12.2026) — один стиль, один скелет, одни позы и призы.
+     f — девушка: топ, короткие беговые шорты с лаймовым поясом, хвост из-под кепки качается на бегу. */
+  C.hero = function (f, shirtTex) {
+    if (!f || !D.HUMAN.heroF) return Object.assign(C.buildRig({ skin: '#d49a72', hair: '#2e211a', shirt: '#ff2e93', shorts: '#121216', shoes: '#f4f4f4', cap: '#ff2e93', stripe: '#2a2a30' }, { shirtTex: shirtTex || D.Tex.shirt() }), { sex: 'm' });
+    const J = C.buildRig({ skin: '#dba27c', hair: '#4a2a1a', shirt: '#ff2e93', shorts: '#121216', belt: '#c8ff1a', shoes: '#f4f4f4', cap: '#ff2e93', stripe: '#2a2a30' }, { model: 'heroF', shirtTex: shirtTex || D.Tex.top() });
+    // хвост: три звена, каждое отстаёт от предыдущего
+    const I = MODELS.heroF.info, hp = MODELS.heroF.bones[BONE.head].pos, head = J.mesh.skeleton.bones[BONE.head], mat = new THREE.MeshStandardMaterial({ color: '#4a2a1a', roughness: 0.55 }), seg = []; mat.onBeforeCompile = RIM;
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.009, 8, 16), new THREE.MeshStandardMaterial({ color: '#c8ff1a', roughness: 0.6 })), g0 = new THREE.Group(); g0.position.set(0, I.headC[1] - hp[1] + 0.006, I.headBack - hp[2] - 0.004); g0.add(tie); head.add(g0);
+    let par = g0; for (let i = 0; i < 3; i++) { const g = new THREE.Group(), L = [0.1, 0.1, 0.11][i], r0 = [0.03, 0.037, 0.03][i], r1 = [0.037, 0.03, 0.005][i], pts = []; for (let k = 0; k <= 6; k++) { const t = k / 6; pts.push(new THREE.Vector2(Math.max(0.001, r0 + (r1 - r0) * t + 0.004 * Math.sin(t * PI)), -L * t)); } pts.push(new THREE.Vector2(Math.max(0.001, r1 * 0.6), -L - r1 * 0.75), new THREE.Vector2(0.0005, -L - r1)); pts.unshift(new THREE.Vector2(0.0005, r0), new THREE.Vector2(r0 * 0.7, r0 * 0.72)); const m = new THREE.Mesh(new THREE.LatheGeometry(pts.reverse(), 14), mat); m.scale.z = 0.8; m.castShadow = true; m.frustumCulled = false; g.add(m); if (i) g.position.y = -[0.1, 0.1][i - 1]; par.add(g); par = g; seg.push(g); }
+    tie.frustumCulled = false; tie.rotation.x = 0.5;
+    J.sway = (t, run, vx) => { const w = t * 9.2, s = run * 0.42; seg[0].rotation.set(-0.42 - 0.34 * run - 0.16 * run * Math.sin(w * 2), 0, s * Math.sin(w) - (vx || 0) * 0.02); seg[1].rotation.set(0.16 + 0.1 * run - 0.14 * run * Math.sin(w * 2 - 0.7), 0, s * 0.8 * Math.sin(w - 0.8)); seg[2].rotation.set(0.14 + 0.14 * run - 0.12 * run * Math.sin(w * 2 - 1.4), 0, s * 0.8 * Math.sin(w - 1.6)); };
+    J.sway(0, 0, 0); J.sex = 'f'; return J;
   };
 
   /* Упрощённая фигура для дали: вершины сливаются по сетке с шагом cell (отдельно по костям и деталям), поля одежды и веса

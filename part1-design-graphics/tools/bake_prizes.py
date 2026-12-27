@@ -20,6 +20,10 @@ JS = """()=>{
   {const g=P3.make('helmet');shot('helmet',F(g,4.6),[-1.4,.9,5.6],[0,.28,0],21)}
   worn('wings',{back:'4-1'},stand,[.5,1.7,4.2],[0,1.4,0],19,.25);
   worn('goldshoes',{feet:'2-1'},stand,[1.6,.7,1.25],[0,.1,0],17,0);
+  // те же вещи на девушке и портреты для кнопки «Он / Она»
+  const both=(name,f,on,cam,look,fov,t)=>{const h=D.Chars.hero(f);P3.wear(h,on);stand(h);if(h.sway)h.sway(.12,.25,0);P3.animate(h,t||0,0);h.root.updateMatrixWorld(true);shot(name,h.root,cam,look,fov)};
+  both('f_beacon',true,{head:'3-1'},[1.3,2.2,2.4],[0,1.67,0],11.5,.12);both('f_laurel',true,{head:'5-1'},[1.1,2.15,2.4],[0,1.58,0],12,1.2);both('f_wings',true,{back:'4-1'},[.5,1.6,4.2],[0,1.32,0],19,.25);both('f_goldshoes',true,{feet:'2-1'},[1.6,.7,1.25],[0,.1,0],17,0);
+  both('who_m',false,{},[.9,1.75,3.4],[0,1.42,0],14);both('who_f',true,{},[.9,1.68,3.4],[0,1.34,0],14);
   // шлейфы: комета по дуге, голова справа вверху
   for(const [name,T] of Object.entries(P3.TRAILS)){const g=new THREE.Group(),q=D.rng(7),big=T.s>.12?.8:T.s<.06?1.5:1.2;
     for(let i=0;i<170;i++){const u=Math.pow(q(),1.15),a=-.1+u*1.9,R=1.02,sp=.05+u*.3,an=q()*6.28,r2=Math.sqrt(q())*sp,m=new THREE.Mesh(new THREE.IcosahedronGeometry(.5,name==='leaves'?0:2),new THREE.MeshLambertMaterial({color:T.bits[i%T.bits.length],emissive:T.bits[i%T.bits.length],emissiveIntensity:T.add?.75:.3}));m.position.set(-.55+Math.cos(a)*(R+Math.cos(an)*r2)+u*-.1,.62-Math.sin(a)*(R+Math.cos(an)*r2)*1.05,Math.sin(an)*r2);m.scale.setScalar(T.s*big*(.7+q()*.9)*(1.9-u*1.45));if(T.flat)m.scale.y*=.3;m.rotation.set(q()*6,q()*6,q()*6);g.add(m)}

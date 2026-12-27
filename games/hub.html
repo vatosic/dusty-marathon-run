@@ -35,5 +35,6 @@ footer { border-top:5px solid #fff; height:calc(env(safe-area-inset-bottom,0px) 
 </main>
 <footer></footer>
 <script>try { const b = +localStorage.getItem('dusty_merge_best'); if (b) document.getElementById('mb').textContent = 'Твой рекорд — ' + b.toLocaleString('ru-RU'); } catch (e) { /* хранилище недоступно */ }</script>
+<script>/* кто бежит (?sex=F из приложения) — передаём играм */(function(){var m=/[?&]sex=([fm])/i.exec(location.search);if(m)document.querySelectorAll('a[href*="index.html"]').forEach(function(a){a.href+=(a.getAttribute('href').indexOf('?')<0?'?':'&')+'sex='+m[1]})})()</script>
 </body>
 </html>
