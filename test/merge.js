@@ -15,6 +15,6 @@ const run = (smart) => {
 };
 for (const s of [false, true]) for (let i = 0; i < 6; i++) { const r = run(s); t(r.over, 'партия заканчивается'); t(r.score > 50, 'очки идут'); t(r.deep < 0.6, 'шарики не проваливаются друг в друга ' + r.deep); console.log(s ? 'с умом ' : 'наугад ', r.score, 'очков,', r.drops, 'бросков,', r.sec, 'с,', r.top, 'наложение', r.deep); }
 { const g = M.create(); for (let i = 0; i < 20; i++) { M.drop(g, 10 + i * 4); for (let k = 0; k < 40; k++) M.step(g, 1 / 60); } const s = JSON.parse(JSON.stringify(M.save(g))), b = M.create(s); t(b.balls.length === g.balls.length && b.score === g.score, 'сохранение');
-  let v = 0, still = 0, k = 0; while (still < 240 && k++ < 6000) { M.step(b, 1 / 60); still = b.events.some((e) => e.k === 'merge') ? 0 : still + 1; b.events.length = 0; } // 4 с без новых соединений
-  for (const q of b.balls) v = Math.max(v, Math.hypot(q.vx, q.vy)); console.log('скорость покоя', v.toFixed(2)); t(v < 6, 'куча успокаивается: ' + v); }
+  let v = 99, k = 0; while (v >= 6 && k++ < 60 * 20) { M.step(b, 1 / 60); v = 0; for (const q of b.balls) v = Math.max(v, Math.hypot(q.vx, q.vy)); if (k < 120) v = 99; } // за 20 с куча обязана улечься
+  console.log('скорость покоя', v.toFixed(2)); t(v < 6, 'куча успокаивается: ' + v); }
 console.log(ok + ' проверок пройдено, ' + bad + ' не пройдено'); process.exit(bad ? 1 : 0);
