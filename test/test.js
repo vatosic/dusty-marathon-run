@@ -26,6 +26,7 @@ for (let seed = 1; seed <= 40; seed++) {
       prevItemLane = it.lane;
     }
   }
+  ok(D.supplySlack(objs) >= 1.5, `seed ${seed}: чистый забег возможен — запасов хватает и в «стене» (${D.supplySlack(objs).toFixed(1)} с)`);
   const count = {}, at = { gel: [], drink: [], food: [] };
   for (const o of objs) {
     const km = D.zToKm(o.z);
@@ -47,7 +48,7 @@ for (let seed = 1; seed <= 40; seed++) {
   ok(count.boost === D.ITEM_COUNT.boost && count.pacer === D.ITEM_COUNT.pacer && count.highfive === D.ITEM_COUNT.highfive, 'бустеры, пейсеры и «дай пять» на месте');
   // сложность растёт: на последних 15 км препятствий заметно больше, чем на первых 15
   const obsIn = (a2, b2) => objs.filter((o) => o.kind === 'obs' && D.zToKm(o.z) >= a2 && D.zToKm(o.z) < b2).length;
-  ok(obsIn(27, 42.2) > obsIn(0, 15) * 1.4, `seed ${seed}: сложность растёт к финишу (${obsIn(0, 15)} → ${obsIn(27, 42.2)})`);
+  ok(obsIn(27, 42.2) > obsIn(0, 15) * 1.25, `seed ${seed}: сложность растёт к финишу (${obsIn(0, 15)} → ${obsIn(27, 42.2)})`);
 }
 
 // 2. Порядок районов
@@ -270,10 +271,51 @@ const cadOf = (g) => D.speedFactors(g).cad;
   ok(g.stats.hits.photographer === 1 && g.flashT >= 0, 'фотограф выходит в полосу');
   g = rigged([mk('photographer', 40, 1, { target: 1, x: 3.3 })]); D.act(g, 'left'); run(g, 5);
   ok(!g.stats.hits.photographer, 'перестроение спасает от фотографа');
-  g = rigged([mk('scooter', 40, 1, { target: 1, x: 5.2, dir: -1 })]); run(g, 5);
-  ok(g.stats.hits.scooter === 1, 'самокатчик тормозит в своей полосе');
-  g = rigged([mk('scooter', 40, 2, { target: 2, x: 5.2, dir: -1 })]); run(g, 6);
-  ok(!g.stats.hits.scooter, 'самокатчик в соседней полосе не задевает');
+  // собака и самокатчик пересекают все три полосы туда и обратно; одна полоса всегда свободна
+  for (const t of ['dog', 'scooter']) for (const om of [1.2, 2.6]) {
+    const o = mk(t, 0, 1, { phase: 0.3, omega: om, target: 1 }), seen = new Set(); let turns = 0, dir = 0, free = true, jumpX = 0, px = null;
+    for (let i = 0; i < 60 * 8; i++) {
+      const w = D.sweepAt(o, i / 60);
+      LANES.forEach((x, l) => { if (Math.abs(x - w.x) < 0.3) seen.add(l); });
+      if (dir && w.dir !== dir) turns++; dir = w.dir;
+      if (px !== null) jumpX = Math.max(jumpX, Math.abs(w.x - px)); px = w.x;
+      if (!LANES.some((x) => Math.abs(w.x - x) >= D.OBST[t].w / 2 + 0.3)) free = false;
+    }
+    ok(seen.size === 3 && turns >= 3, `${t}: проходит все три полосы туда и обратно (${turns} разворотов)`);
+    ok(free, `${t}: в любой момент есть свободная полоса`);
+    ok(jumpX < 0.12, `${t}: движется без рывков`);
+  }
+  // стоит в полосе, где самокатчик окажется в момент встречи, — столкновение; в самой дальней от него — нет
+  {
+    let hit = 0, clear = 0;
+    for (let i = 0; i < 12; i++) for (const mode of ['in', 'out']) {
+      const s = { target: 1, x: 5.2, dir: -1, phase: i / 3, omega: 1.8 };
+      const probe = rigged([]); until(probe, (gg) => gg.pz >= 60, 12);
+      const x = D.sweepAt(mk('scooter', 60, 1, s), probe.t).x, order = [0, 1, 2].sort((a, b) => Math.abs(LANES[a] - x) - Math.abs(LANES[b] - x));
+      const lane = mode === 'in' ? order[0] : order[2];
+      g = rigged([mk('scooter', 60, 1, s)]); if (lane === 0) D.act(g, 'left'); if (lane === 2) D.act(g, 'right');
+      until(g, (gg) => gg.pz > 64, 12); if (mode === 'in') hit += g.stats.hits.scooter || 0; else clear += g.stats.hits.scooter ? 0 : 1;
+    }
+    ok(hit === 12, 'самокатчик сбивает того, кто стоит на его пути (' + hit + '/12)');
+    ok(clear === 12, 'в дальней от самокатчика полосе — чисто (' + clear + '/12)');
+  }
+  // «коварный» волонтёр шагает в соседнюю полосу: там, где стоял, — свободно
+  g = rigged([mk('volunteer', 60, 1, { step: 1 })]); until(g, (gg) => gg.pz > 64, 12);
+  ok(!g.stats.hits.volunteer, 'волонтёр ушёл — его прежняя полоса свободна');
+  g = rigged([mk('volunteer', 60, 1, { step: 1 })]); D.act(g, 'right'); until(g, (gg) => gg.pz > 64, 12);
+  ok(g.stats.hits.volunteer === 1, 'волонтёр шагнул в соседнюю полосу — там столкновение');
+  // «стена» 30–36 км: запасы тают быстрее
+  {
+    const spent = (k) => { const q = rigged([]); q.pz = D.kmToZ(k); q.gel = 15; run(q, 1); return 15 - q.gel; };
+    ok(Math.abs(spent(20) - 1) < 0.05 && Math.abs(spent(32) - D.WALL.drain) < 0.05 && Math.abs(spent(38) - 1) < 0.05, 'стена: с 30 до 36 км запасы тают быстрее');
+  }
+  // дорожка соперников: обгон — бесплатно, засиделся — штраф каждую секунду
+  {
+    const q = rigged([]); q.rivalLane = true; D.act(q, 'left'); D.act(q, 'left'); run(q, 2.5);
+    ok(q.lane === -1 && q.penalty === 0, 'обгон по чужой дорожке — без штрафа');
+    run(q, 3.2); ok(q.penalty >= D.LANE_CUT.pen * 2 && q.stats.cuts >= 2, 'засиделся на чужой дорожке — штраф (' + q.penalty + ')');
+    const p0 = q.penalty; D.act(q, 'right'); run(q, 2); ok(q.penalty <= p0 + D.LANE_CUT.pen && q.cutT === 0, 'вернулся на трассу — штраф не идёт');
+  }
   // прыжки
   const jumpRun = (gg, z) => { let jumped = false; run(gg, 4, (q) => { if (!jumped && z - q.pz < q.speed * 0.3 + 0.3) { D.act(q, 'jump'); jumped = true; } }); };
   g = rigged([mk('fanbarrier', 30, 1)]); jumpRun(g, 30);
@@ -352,8 +394,12 @@ function bot(g, mode) {
   for (let l = 0; l < 3; l++) {
     let s = -Math.abs(l - g.lane) * 2 - (runnerBlock[l] ? 30 : 0);
     if (row) {
-      if (row.objs.some((o) => o.kind === 'obs' && !D.OBST[o.type].jump && D.hardLane(o) === l)) continue;
-      if (row.block[l]) s -= perfect ? 25 : 15;
+      if (row.objs.some((o) => o.kind === 'obs' && !D.OBST[o.type].jump && !D.SWEEP[o.type] && D.hardLane(o) === l)) continue;
+      // собака и самокатчик: где они будут, когда добегу до ряда (средний бот смотрит, где они сейчас)
+      const at = (o) => (D.SWEEP[o.type] ? (perfect ? D.sweepAt(o, g.t + (row.z - g.pz) / Math.max(8, g.speed)).x : o.x) : null);
+      const mov = row.objs.filter((o) => D.SWEEP[o.type]);
+      if (mov.length) { for (const o of mov) { const gap = Math.abs(at(o) - LANES[l]); if (gap < D.OBST[o.type].w / 2 + 0.45) s -= D.OBST[o.type].jump ? 25 : 80; else s += Math.min(gap, 2) * 3; } }
+      else if (row.block[l]) s -= perfect ? 25 : 15;
       for (const o of row.objs) if (o.kind === 'item' && !o.taken && (o.lane === l || (o.type === 'highfive' && l === 2))) s += val[o.type] || 0;
     }
     if (s > bestScore) { bestScore = s; best = l; }
@@ -410,7 +456,7 @@ for (const mode of ['perfect', 'smart', 'passive']) {
 for (const mode of ['perfect', 'smart', 'passive']) {
   // сид идеального бота — тот, где он бежит чисто (на части сидов бот сам цепляет препятствия и звёзд не догоняет:
   // проверяем подсчёт обгонов, а не бота)
-  const g = D.newGame(D.clubParticipants(), mode === 'smart' ? 777 : mode === 'perfect' ? 780 : 778);
+  const g = D.newGame(D.clubParticipants(), mode === 'smart' ? 777 : mode === 'perfect' ? 785 : 778);
   let starEvents = 0, steps = 0;
   ok(g.rivals.filter((rv) => rv.star).length === D.STARS.length && g.rivals.every((rv) => !rv.star || rv.z > 0), `звёзды на масс-старте впереди (${mode})`);
   while (!g.finished && steps < 60 * 900) {

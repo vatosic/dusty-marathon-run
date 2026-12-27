@@ -282,6 +282,8 @@
           A.groan(crowdLevel(g));
           if (G.navigator && navigator.vibrate) try { navigator.vibrate(40); } catch (x) { /* нет вибрации */ }
           break;
+        case 'cutWarn': toast(e.title, e.sub, 'bad'); A.play('tick'); break;
+        case 'cut': toast(e.title, e.sub, 'bad'); A.play('hit'); break;
         case 'shield': toast(e.title, e.sub, 'good'); A.play('shield'); break;
         case 'district': toast(e.title, '', 'info'); break;
         case 'info': toast(e.title, e.sub, 'info'); break;
@@ -355,7 +357,7 @@
     if (g.stats.walks) slips.push('шаг ×' + g.stats.walks);
     if (g.stats.empties) slips.push('кончался запас ×' + g.stats.empties);
     const starNote = !nSt ? '' : g.clean
-      ? 'Ни одного замедления. Звёзд бега впереди тебя: ' + g.starsAhead + ' из ' + nSt + '. '
+      ? 'Ни одного замедления. Звёзд бега впереди тебя: ' + g.starsAhead + ' из ' + nSt + '. ' + (g.starsAhead ? 'Бежал чисто, но не добрал секунд: каденс 200, все бустеры, ништяки и «дай пять». ' : '')
       : 'Замедления: ' + slips.join(', ') + '. Звёзды бега бегут без ошибок, поэтому все ' + nSt + ' выше — первое место только за чистый забег. ';
     $('fNote').textContent = starNote +
       (roster.mode === 'demo' ? 'Соперники — демонстрационный список вымышленных бегунов.' : roster.mode === 'club' ? 'Соперники — участники клуба «Пыльные Гантели».' : 'Соперники загружены из файла «' + roster.file + '».') +
@@ -514,7 +516,7 @@
      если забег оборвался без финиша, паузы и кнопки «Меню», при следующем запуске показываем на заставке, что было в последнюю
      секунду. `?gfx=2d` в адресе — запуск без 3D (проверить, не в графике ли дело); звук отключается кнопкой. */
   const force2d = /[?&]gfx=2d(&|$)/.test(G.location.search);
-  const VER = '27.12-г'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
+  const VER = '27.12-д'; // меняем при каждой правке по вылетам: в журнале видно, на какой сборке оборвалось
   const BB = 'dusty_blackbox', bbLog = [];
   let bbT = 0, bbFrames = 0, bbWorst = 0, bbHidden = 0;
   // последнее касание: где началось (в долях экрана), куда и на сколько сдвинулось — жест от края экрана iPhone может увести страницу

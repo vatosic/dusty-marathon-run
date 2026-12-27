@@ -501,18 +501,19 @@
           cam.userData.flash.visible = o.walking ? false : (time * 1.7 + o.z) % 1 < 0.16;
         } else if (o.type === 'scooter') {
           // едет поперёк трассы справа налево; ездок стоит на деке
-          const ry = PI / 2;
+          // разворачивается плавно, лицом к герою; на ходу смотрит туда, куда едет
+          const tn = o.turn == null ? -1 : o.turn, ry = PI + tn * PI / 2;
           crowd.add({ x: o.x, y: 0.15, z: Z(o.z), ry }, { skin: '#d9a07a', hair: '#1c1c1c', shirt: '#3a7bff', shorts: '#2f3a55', shoes: '#ffffff', cap: '#1e1e28' },
             (J) => D.Chars.posePerson(J, 'scooter', time, o.z));
           const sc2 = take('scooter', () => makeObstacle('scooter')); sc2.position.set(o.x, 0, Z(o.z)); sc2.rotation.y = ry;
         } else if (o.type === 'volunteer') {
-          // волонтёр в оранжевом жилете протягивает стакан
-          crowd.add({ x: o.x, z: Z(o.z), ry: PI }, { skin: '#e3b18c', hair: '#5a3a22', longHair: (o.z | 0) % 2 === 0, female: (o.z | 0) % 2 === 0, shirt: '#ff7a1a', shorts: '#2f3a55', shoes: '#222', cap: '#ffffff' },
-            (J) => D.Chars.posePerson(J, 'offer', time, o.z));
+          // волонтёр в оранжевом жилете протягивает стакан; «коварный» шагает в соседнюю полосу
+          crowd.add({ x: o.x, z: Z(o.z), ry: o.walking ? PI + o.step * 0.9 : PI }, { skin: '#e3b18c', hair: '#5a3a22', longHair: (o.z | 0) % 2 === 0, female: (o.z | 0) % 2 === 0, shirt: '#ff7a1a', shorts: '#2f3a55', shoes: '#222', cap: '#ffffff' },
+            (J) => D.Chars.posePerson(J, o.walking ? 'walk' : 'offer', time * (o.walking ? 2.4 : 1), o.z));
           const cup = take('cup', () => makeObstacle('cup')); cup.position.set(o.x - 0.2, 1.27, Z(o.z) + 0.52);
         } else if (o.type === 'dog') {
           const d = take('dog', () => makeObstacle('dog'));
-          d.position.set(o.x, 0, Z(o.z)); d.rotation.y = o.dir > 0 ? -PI / 2 : PI / 2;
+          d.position.set(o.x, 0, Z(o.z)); d.rotation.y = PI + (o.turn == null ? o.dir : o.turn) * PI / 2; // разворот у края — мордой к герою
           d.userData.dog.animate(time);
         } else {
           const kind = o.type === 'fanbarrier' ? 'fanbarrier' + (Math.abs(Math.round(o.z * 7)) % 3) : o.type;
