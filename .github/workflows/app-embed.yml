@@ -1,0 +1,13 @@
+name: Игры внутри приложения (симулятор iPhone)
+on: { push: { branches: [app-embed] } }
+permissions: { contents: read }
+jobs:
+  sim:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash app/test/run.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: out }
