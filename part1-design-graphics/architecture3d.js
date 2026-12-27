@@ -110,7 +110,7 @@
       if (st) st[i] = it[8];
     });
     if (st) geo.setAttribute('aStyle', new THREE.InstancedBufferAttribute(st, 1));
-    im.frustumCulled = false; im.castShadow = !!this.cast; im.receiveShadow = true;
+    im.frustumCulled = false; im.castShadow = !!this.cast; // тени на дома не падают: карта теней накрывает только дорогу
     root.add(im);
     return im;
   };

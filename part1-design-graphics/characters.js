@@ -52,7 +52,7 @@
      Жёсткие детали (кроссовки, глаза, козырёк, хвост, очки) приклеены к костям и входят в ту же геометрию.
      Герой — THREE.SkinnedMesh (подробная сетка, майка с рисунком). Толпа — InstancedMesh со скиннингом в шейдере:
      позы всех людей лежат в одной float-текстуре, строка на человека (нужен WebGL2). */
-  const NB = 20, ROW = NB * 4 + 16;
+  const NB = 20, ROW = NB * 3 + 16;
   const BONE = { pelvis: 0, spineA: 1, spineB: 2, spineC: 3, neck: 4, head: 5, clavicleL: 6, upperarmL: 7, lowerarmL: 8, handL: 9, clavicleR: 10, upperarmR: 11, lowerarmR: 12, handR: 13,
     thighL: 14, calfL: 15, footL: 16, thighR: 17, calfR: 18, footR: 19 };
   // цвета: 0 кожа, 1 майка, 2 шорты, 3 носки, 4 волосы, 5 живот (майка ниже груди), 6 рукав, 7 штанина;
@@ -193,9 +193,9 @@
   const RIM_GLSL = '  { float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0); gl_FragColor.rgb += vec3(1.0, 0.93, 0.88) * fr * 0.34; }';
   const SKIN_VERT = `
     uniform highp sampler2D dPose; attribute vec4 dBone; attribute vec4 dWgt;
-    mat4 dBoneM(float b) { int x = int(b + 0.5) * 4; return mat4(texelFetch(dPose, ivec2(x, gl_InstanceID), 0), texelFetch(dPose, ivec2(x + 1, gl_InstanceID), 0), texelFetch(dPose, ivec2(x + 2, gl_InstanceID), 0), texelFetch(dPose, ivec2(x + 3, gl_InstanceID), 0)); }
+    mat4 dBoneM(float b) { int x = int(b + 0.5) * 3; return transpose(mat4(texelFetch(dPose, ivec2(x, gl_InstanceID), 0), texelFetch(dPose, ivec2(x + 1, gl_InstanceID), 0), texelFetch(dPose, ivec2(x + 2, gl_InstanceID), 0), vec4(0.0, 0.0, 0.0, 1.0))); }
     mat4 dSkinM() { return dBoneM(dBone.x) * dWgt.x + dBoneM(dBone.y) * dWgt.y + dBoneM(dBone.z) * dWgt.z + dBoneM(dBone.w) * dWgt.w; }
-    vec4 dKC(int k) { return texelFetch(dPose, ivec2(${NB * 4} + k, gl_InstanceID), 0); }`;
+    vec4 dKC(int k) { return texelFetch(dPose, ivec2(${NB * 3} + k, gl_InstanceID), 0); }`;
   function kitMaterial(instanced, uniforms) {
     const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72, metalness: 0 });
     m.onBeforeCompile = (sh) => {
@@ -208,7 +208,7 @@
         .replace('#include <project_vertex>', '#include <project_vertex>\n if (part > 0.5 && dKC(7 + int(part + 0.5)).a < 0.5) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec4 vKit; varying vec4 vKit2; varying float vPart; varying vec2 vShUv;\n' +
-          (instanced ? 'flat varying int vInst; uniform highp sampler2D dPose; vec4 dKC(int k) { return texelFetch(dPose, ivec2(' + (NB * 4) + ' + k, vInst), 0); } vec3 dShirtTex() { return vec3(1.0); }'
+          (instanced ? 'flat varying int vInst; uniform highp sampler2D dPose; vec4 dKC(int k) { return texelFetch(dPose, ivec2(' + (NB * 3) + ' + k, vInst), 0); } vec3 dShirtTex() { return vec3(1.0); }'
             : 'uniform vec4 dCols[16]; uniform sampler2D dShirtMap; vec4 dKC(int k) { return dCols[k]; } vec3 dShirtTex() { return texture2D(dShirtMap, vShUv).rgb; }') + KIT_FRAG)
         .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= dKit();')
         .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n' + RIM_GLSL);
@@ -429,39 +429,81 @@
     return J;
   };
 
-  /* ---------- толпа: все люди одного пола — один InstancedMesh, позы и цвета — строки float-текстуры ---------- */
+  /* Упрощённая фигура для дали: вершины сливаются по сетке с шагом cell (отдельно по костям и деталям), поля одежды и веса
+     усредняются — силуэт, цвета и движения те же, треугольников в несколько раз меньше. Глаза вдали не нужны. */
+  function decimate(g, cell) {
+    const P = g.attributes.position.array, N = g.attributes.normal.array, K1 = g.attributes.kit.array, K2 = g.attributes.kit2.array, pt = g.attributes.part.array, bi = g.userData.bi, bw = g.userData.bw, ix = g.index.array;
+    const n = pt.length, map = new Map(), cl = [], of = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      if (pt[i] >= PART.eye) { of[i] = -1; continue; }
+      const c = pt[i] === PART.shoe || pt[i] === PART.sole ? cell * 1.5 : cell;
+      const key = pt[i] + '|' + bi[i * 4] + '|' + Math.round(P[i * 3] / c) + ',' + Math.round(P[i * 3 + 1] / (c * 1.5)) + ',' + Math.round(P[i * 3 + 2] / c);
+      let k = map.get(key); if (k === undefined) { k = cl.length; map.set(key, k); cl.push({ c: 0, p: [0, 0, 0], n: [0, 0, 0], a: [0, 0, 0, 0], b: [0, 0, 0, 0], w: {}, part: pt[i] }); }
+      const q = cl[k]; of[i] = k; q.c++;
+      for (let j = 0; j < 3; j++) { q.p[j] += P[i * 3 + j]; q.n[j] += N[i * 3 + j]; }
+      for (let j = 0; j < 4; j++) { q.a[j] += K1[i * 4 + j]; q.b[j] += K2[i * 4 + j]; if (bw[i * 4 + j] > 0) q.w[bi[i * 4 + j]] = (q.w[bi[i * 4 + j]] || 0) + bw[i * 4 + j]; }
+    }
+    const m = cl.length, pos = new Float32Array(m * 3), nor = new Float32Array(m * 3), kit = new Float32Array(m * 4), kit2 = new Float32Array(m * 4), part = new Float32Array(m), bo = new Uint16Array(m * 4), we = new Float32Array(m * 4), idx = [], seen = new Set();
+    cl.forEach((q, i) => {
+      const l = Math.hypot(q.n[0], q.n[1], q.n[2]) || 1; part[i] = q.part;
+      for (let j = 0; j < 3; j++) { pos[i * 3 + j] = q.p[j] / q.c; nor[i * 3 + j] = q.n[j] / l; }
+      for (let j = 0; j < 4; j++) { kit[i * 4 + j] = q.a[j] / q.c; kit2[i * 4 + j] = q.b[j] / q.c; }
+      const top = Object.entries(q.w).sort((x, y) => y[1] - x[1]).slice(0, 4), sum = top.reduce((x, y) => x + y[1], 0) || 1;
+      top.forEach((e, j) => { bo[i * 4 + j] = +e[0]; we[i * 4 + j] = e[1] / sum; });
+    });
+    for (let i = 0; i < ix.length; i += 3) {
+      const x = of[ix[i]], y = of[ix[i + 1]], z = of[ix[i + 2]]; if (x < 0 || y < 0 || z < 0 || x === y || y === z || x === z) continue;
+      const lo = Math.min(x, y, z), key = lo === x ? x + ',' + y + ',' + z : lo === y ? y + ',' + z + ',' + x : z + ',' + x + ',' + y;
+      if (!seen.has(key)) { seen.add(key); idx.push(x, y, z); }
+    }
+    const o = new THREE.BufferGeometry(), put = (name, arr, k) => o.setAttribute(name, new THREE.BufferAttribute(arr, k));
+    put('position', pos, 3); put('normal', nor, 3); put('uv', new Float32Array(m * 2), 2); put('kit', kit, 4); put('kit2', kit2, 4); put('part', part, 1); o.setIndex(idx);
+    o.userData = { bi: bo, bw: we, model: g.userData.model }; return o;
+  }
+
+  /* ---------- толпа ----------
+     Люди одного пола — один InstancedMesh; позы и цвета — строки float-текстуры, в видеопамять уходят только занятые строки.
+     Два уровня подробности: ближе NEAR единиц от героя — полная сетка и тень, дальше — упрощённая без тени. */
+  C.NEAR = 10;
   C.Crowd = function (scene, capacity) {
-    const mk = (name) => {
-      const g = humanGeometry(name, { cap: true, pony: true, glasses: true }, 0.6), m = g.userData.model;
+    const mk = (name, near, cap) => {
+      let g = humanGeometry(name, { cap: true, pony: true, glasses: true }, 0.6); const m = g.userData.model;
+      if (!near) { const full = g; g = decimate(full, 0.05); full.dispose(); }
       g.setAttribute('dBone', new THREE.BufferAttribute(new Float32Array(g.userData.bi), 4)); g.setAttribute('dWgt', new THREE.BufferAttribute(g.userData.bw, 4));
-      const data = new Float32Array(ROW * capacity * 4);
-      const tex = new THREE.DataTexture(data, ROW, capacity, THREE.RGBAFormat, THREE.FloatType);
+      const data = new Float32Array(ROW * cap * 4);
+      const tex = new THREE.DataTexture(data, ROW, cap, THREE.RGBAFormat, THREE.FloatType);
       tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
       const uni = { dPose: { value: tex } };
-      const im = new THREE.InstancedMesh(g, kitMaterial(true, uni), capacity);
-      im.customDepthMaterial = kitDepthMaterial(uni);
-      im.castShadow = true; im.frustumCulled = false; im.count = 0;
+      const im = new THREE.InstancedMesh(g, kitMaterial(true, uni), cap);
+      if (near) im.customDepthMaterial = kitDepthMaterial(uni);
+      im.castShadow = near; im.frustumCulled = false; im.count = 0;
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(im);
       const bones = makeBones(m, THREE.Object3D);
       const inv = m.bones.map((b) => new THREE.Matrix4().makeTranslation(-b.pos[0], -b.pos[1], -b.pos[2]));
-      return { im, data, tex, bones, inv, J: controls(bones, m.bones[0].pos[1]), n: 0, top: m.info.top };
+      return { im, data, tex, cap, near, bones, inv, J: controls(bones, m.bones[0].pos[1]), n: 0, top: m.info.top };
     };
-    const sets = { m: mk('male'), f: mk('female') };
+    const nc = 36, S4 = { mn: mk('male', true, nc), fn: mk('female', true, nc), mf: mk('male', false, capacity), ff: mk('female', false, capacity) }, all = Object.values(S4);
     const mt = new THREE.Matrix4(), tmp = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc3 = new THREE.Vector3();
-    let total = 0;
-    this.begin = () => { sets.m.n = sets.f.n = 0; total = 0; };
-    this.setShadow = (on) => { sets.m.im.castShadow = sets.f.im.castShadow = !!on; }; // тени толпы — первое, чем жертвуем на слабом телефоне
+    let total = 0, ref = 0;
+    this.sets = S4;
+    this.begin = (z) => { for (const s of all) s.n = 0; total = 0; ref = z || 0; };
+    this.setShadow = (on) => { S4.mn.im.castShadow = S4.fn.im.castShadow = !!on; }; // тени толпы — первое, чем жертвуем на слабом телефоне
     this.full = () => total >= capacity;
     /** place: {x,y,z(three),ry,scale}; poseFn(J) */
     this.add = (place, look, poseFn) => {
       if (total >= capacity) return;
-      const set = look.female ? sets.f : sets.m, row = set.n;
+      let set = Math.abs(place.z - ref) < C.NEAR ? (look.female ? S4.fn : S4.mn) : null;
+      if (!set || set.n >= set.cap) set = look.female ? S4.ff : S4.mf;
+      const row = set.n;
       poseFn(set.J);
       set.bones[0].updateMatrixWorld(true);
-      const o = row * ROW * 4;
-      for (let b = 0; b < NB; b++) { tmp.multiplyMatrices(set.bones[b].matrixWorld, set.inv[b]); tmp.toArray(set.data, o + b * 16); }
-      lookColors(look, set.data, o + NB * 16);
+      const o = row * ROW * 4, D4 = set.data;
+      for (let b = 0; b < NB; b++) { // три строки матрицы 3×4: четвёртая всегда 0 0 0 1
+        const E = tmp.multiplyMatrices(set.bones[b].matrixWorld, set.inv[b]).elements, p = o + b * 12;
+        D4[p] = E[0]; D4[p + 1] = E[4]; D4[p + 2] = E[8]; D4[p + 3] = E[12]; D4[p + 4] = E[1]; D4[p + 5] = E[5]; D4[p + 6] = E[9]; D4[p + 7] = E[13]; D4[p + 8] = E[2]; D4[p + 9] = E[6]; D4[p + 10] = E[10]; D4[p + 11] = E[14];
+      }
+      lookColors(look, D4, o + NB * 12);
       // телосложение у всех разное: рост ±5 %, плотность ±7 % — стабильно для одного человека (по его внешности)
       if (look._h == null) {
         let hsh = 7; for (const k of ['skin', 'hair', 'shirt', 'shorts', 'shoes']) for (const ch of String(look[k] || '')) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
@@ -474,8 +516,17 @@
       set.im.setMatrixAt(row, mt);
       set.n++; total++;
     };
-    this.end = () => {
-      for (const k of ['m', 'f']) { const set = sets[k]; set.im.count = set.n; set.im.visible = set.n > 0; if (set.n > 0) { set.im.instanceMatrix.needsUpdate = true; set.tex.needsUpdate = true; } } // пустую толпу в видеопамять не шлём
+    this.end = (renderer) => {
+      for (const set of all) {
+        set.im.count = set.n; set.im.visible = set.n > 0; if (!set.n) continue;
+        set.im.instanceMatrix.updateRange.count = set.n * 16; set.im.instanceMatrix.needsUpdate = true;
+        // шлём только занятые строки, а не всю текстуру (раньше уходило больше мегабайта за кадр)
+        const t = renderer && renderer.properties.get(set.tex).__webglTexture;
+        if (!t) { set.tex.needsUpdate = true; continue; }
+        const gl = renderer.getContext(); renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D, t);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROW, set.n, gl.RGBA, gl.FLOAT, set.data);
+      }
     };
   };
 

@@ -263,7 +263,7 @@
   T.backdrop = function (kind) {
     const key = 'bd' + kind;
     if (cache.has(key)) return cache.get(key);
-    const c = canvas(1024, 512), x = c.getContext('2d');
+    const c = canvas(512, 256), x = c.getContext('2d'); x.scale(0.5, 0.5); // дальний силуэт в дымке — подробность не нужна
     if (kind === 'city') {
       const towers = [[-260, 300, '#6d95bd'], [-150, 400, '#7aa3c6'], [-40, 500, '#4f7aa4'], [70, 430, '#86abcb'], [180, 350, '#5d84ab'], [290, 270, '#88aed0'], [-360, 220, '#7092b4']];
       for (const [tx, th, col] of towers) {

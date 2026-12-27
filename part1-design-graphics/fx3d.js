@@ -58,22 +58,37 @@
 
   /* ---------- объёмные детали ---------- */
   // брусок со скруглёнными рёбрами, центр в начале координат
+  // склеить неподвижные детали одной группы с одинаковым материалом в один меш: меньше вызовов отрисовки, вид тот же
+  X.fuse = function (grp) {
+    grp.updateMatrix(); const by = new Map();
+    for (const c of grp.children) if (c.isMesh && !c.isInstancedMesh && !Array.isArray(c.material) && !c.children.length && !c.userData.keep) { const k = c.material.uuid + (c.userData.noShadow ? 'n' : ''); if (!by.has(k)) by.set(k, []); by.get(k).push(c); }
+    for (const list of by.values()) {
+      if (list.length < 2) continue;
+      const parts = list.map((c) => { c.updateMatrix(); const g = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone()).applyMatrix4(c.matrix); return g; });
+      const out = new THREE.BufferGeometry();
+      for (const [name, k] of [['position', 3], ['normal', 3], ['uv', 2]]) { const n = parts.reduce((s, g) => s + g.attributes.position.count, 0), a = new Float32Array(n * k); let o = 0; for (const g of parts) { if (g.attributes[name]) a.set(g.attributes[name].array, o); o += g.attributes.position.count * k; } out.setAttribute(name, new THREE.BufferAttribute(a, k)); }
+      const m = new THREE.Mesh(out, list[0].material); m.userData = Object.assign({}, list[0].userData);
+      list.forEach((c) => { grp.remove(c); c.geometry.dispose(); }); parts.forEach((g) => g.dispose()); grp.add(m);
+    }
+    return grp;
+  };
   X.rbox = function (w, h, d, r, seg) {
-    r = Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3); seg = seg || 3;
+    r = Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3); seg = seg || 2;
     const a = w / 2 - r, b = h / 2 - r, k = r, s = new THREE.Shape();
     // контур на радиус меньше: фаска экструзии вернёт размер и даст круглое ребро
     const c = Math.min(k, Math.min(a, b) * 0.9);
     s.moveTo(-a + c, -b); s.lineTo(a - c, -b); s.quadraticCurveTo(a, -b, a, -b + c); s.lineTo(a, b - c); s.quadraticCurveTo(a, b, a - c, b);
     s.lineTo(-a + c, b); s.quadraticCurveTo(-a, b, -a, b - c); s.lineTo(-a, -b + c); s.quadraticCurveTo(-a, -b, -a + c, -b);
-    const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: seg, curveSegments: 4 });
+    const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: seg, curveSegments: 3 });
     g.translate(0, 0, -(d - 2 * r) / 2);
     // развёртка по габаритам: u — ширина, v — высота (рисунок полос ложится на все стороны)
     const p = g.attributes.position, uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h + 0.5);
     return g;
   };
+  X.SEG = 18; // шаг нарезки длинных полос: прогиб между узлами 2 см — не видно
   // длинная полоса-брусок, нарезанный по z, чтобы изгибался вместе с дорогой (единичный, низ на y = 0)
-  X.longBox = (len) => new THREE.BoxGeometry(1, 1, 1, 1, 1, Math.max(1, Math.ceil(len / 9))).translate(0, 0.5, 0);
+  X.longBox = (len) => new THREE.BoxGeometry(1, 1, 1, 1, 1, Math.max(1, Math.ceil(len / X.SEG))).translate(0, 0.5, 0);
   // крона: облако сглаженных шаров с цветом по высоте (низ в тени, верх на солнце)
   X.crown = function (seed, tall) {
     const r = D.rng(seed), pos = [], nor = [], col = [], v = new THREE.Vector3(), n = new THREE.Vector3();
@@ -95,6 +110,28 @@
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     return g;
+  };
+
+  /* ---------- окно по дистанции ----------
+     Дома, деревья, фонари, тумбы стоят на всей трассе, а видно ~350 единиц. Держим полный список в памяти, а в видеокарту
+     отдаём только ближайшие: подмена раз в STEP единиц пути, один вызов отрисовки, как и был. */
+  X.WINDOW = { back: 55, front: 350, step: 14 };
+  X.Windowed = function (im) {
+    const n = im.count, full = [], z = new Float32Array(n), ord = [...Array(n).keys()], M = im.instanceMatrix.array;
+    for (let i = 0; i < n; i++) z[i] = -M[i * 16 + 14];
+    ord.sort((a, b) => z[a] - z[b]); const zs = Float32Array.from(ord, (i) => z[i]);
+    const at = (v) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (zs[m] < v) lo = m + 1; else hi = m; } return lo; };
+    let cap = 1; for (let i = 0; i < n; i++) cap = Math.max(cap, at(zs[i] + X.WINDOW.back + X.WINDOW.front + X.WINDOW.step) - i);
+    const cut = (attr) => { const k = attr.itemSize, src = new Float32Array(n * k); ord.forEach((o, i) => { for (let j = 0; j < k; j++) src[i * k + j] = attr.array[o * k + j]; }); const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * k), k); full.push([src, a, k]); return a; };
+    im.instanceMatrix = cut(im.instanceMatrix); if (im.instanceColor) im.instanceColor = cut(im.instanceColor);
+    for (const name in im.geometry.attributes) if (im.geometry.attributes[name].isInstancedBufferAttribute) im.geometry.setAttribute(name, cut(im.geometry.attributes[name]));
+    let last = 1e9;
+    this.update = function (pz) {
+      if (Math.abs(pz - last) < X.WINDOW.step) return; last = pz;
+      const a = at(pz - X.WINDOW.back), c = Math.min(cap, at(pz + X.WINDOW.front) - a);
+      im.count = Math.max(0, c); im.visible = c > 0; if (c <= 0) return;
+      for (const [src, at2, k] of full) { at2.array.set(src.subarray(a * k, (a + c) * k)); at2.needsUpdate = true; }
+    };
   };
 
   /* ---------- частицы: пыль из-под ног, брызги, конфетти при подборе ----------
@@ -167,7 +204,7 @@
     }
     const tail = new THREE.Group(); tail.position.set(0, 0.1, 0.3); body.add(tail);
     add(tail, ball(0.06, 0.13, 0.06), fur, 0, 0.09, 0.02); add(tail, ball(0.045, 0.06, 0.045), light, 0, 0.19, 0.03);
-    body.scale.setScalar(1.12);
+    body.scale.setScalar(1.12); X.fuse(head); X.fuse(body); ears.forEach(X.fuse); X.fuse(tail); legs.forEach((l) => X.fuse(l.p));
     return { root, animate(t) { // галоп: корпус качается, уши и хвост запаздывают
       const k = t * 13;
       for (const l of legs) l.p.rotation.x = 0.95 * Math.sin(k + l.ph);

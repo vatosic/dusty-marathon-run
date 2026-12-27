@@ -10,7 +10,7 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   // ступени качества (см. adapt): предел разрешения, тени толпы, тени вообще
-  const QL = [{ dpr: 9, crowdShadow: true, shadows: true }, { dpr: 1.4, crowdShadow: true, shadows: true }, { dpr: 1.4, crowdShadow: false, shadows: true },
+  const QL = [{ dpr: 9, crowdShadow: true, shadows: true }, { dpr: 1.3, crowdShadow: true, shadows: true }, { dpr: 1.3, crowdShadow: false, shadows: true },
     { dpr: 1.15, crowdShadow: false, shadows: true }, { dpr: 1.15, crowdShadow: false, shadows: false }];
   let qLevel = 0;
   let renderer, scene, camera, overlay, octx, W = 1, H = 1, dpr = 1, odpr = 1, maxDpr = 1, reduced = false, time = 0, pitch = 0.2;
@@ -49,10 +49,10 @@
     const sc = sun.shadow.camera; sc.left = -16; sc.right = 16; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 140;
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
     scene.add(sun); scene.add(sun.target);
-    crowd = new D.Chars.Crowd(scene, 200);
+    crowd = new D.Chars.Crowd(scene, 130);
     // танцпол Лужников и рейв-точек — отдельная толпа без теней: там до сотни человек разом, и на iPhone именно эта зона
     // просаживала кадры (тень — второй проход по всем фигурам)
-    crowdFar = new D.Chars.Crowd(scene, 140); crowdFar.setShadow(false);
+    crowdFar = crowd; // теперь это делает сама толпа: вдали — лёгкие фигуры без теней
     player = D.Chars.buildRig({ skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#121216', shoes: '#f4f4f4', cap: PINK, stripe: '#2a2a30' }, { shirtTex: D.Tex.shirt() });
     scene.add(player.root);
     buildFx();
@@ -64,13 +64,13 @@
   R.resize = function () {
     if (!renderer) return;
     const coarse = G.matchMedia && G.matchMedia('(pointer: coarse)').matches;
-    maxDpr = Math.min(G.devicePixelRatio || 1, coarse ? 1.75 : 2);
+    maxDpr = Math.min(G.devicePixelRatio || 1, coarse ? 1.5 : 2); // при сглаживании ×4 разницы с 1,75 почти не видно, точек на треть меньше
     dpr = Math.min(maxDpr, QL[qLevel].dpr);
     W = G.innerWidth; H = G.innerHeight;
     renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
     // слой с именами и линиями скорости — в своём разрешении: оно не меняется, когда 3D-картинку огрубляем ради скорости
     // (иначе имена уезжают от бегунов, а незатёртая часть слоя копит «шлейфы» — так было на iPhone 09.12.2026)
-    odpr = Math.min(G.devicePixelRatio || 1, 2);
+    odpr = Math.min(G.devicePixelRatio || 1, 1.75);
     overlay.width = Math.round(W * odpr); overlay.height = Math.round(H * odpr);
     const f = Math.min(H * 0.78, W * 1.6);
     camera.fov = 2 * Math.atan((H / 2) / f) * 180 / PI;
@@ -164,7 +164,7 @@
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.5, 24).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.6, depthWrite: false }));
     ring.position.y = 0.08; grp.add(ring);
     if (MODEL[type]) {
-      const m = MODEL[type](variant); m.position.y = 0.9; m.traverse((c) => { if (c.isMesh) c.castShadow = true; });
+      const m = D.Fx3D.fuse(MODEL[type](variant)); m.position.y = 0.9; m.traverse((c) => { if (c.isMesh) c.castShadow = true; });
       grp.add(m); grp.userData.model = m;
     }
     if (type === 'highfive') {
@@ -236,6 +236,8 @@
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.4).translate(0.35, 0, 0), new THREE.MeshLambertMaterial({ map: D.Tex.text('ПЕЙС', { bg: VIOLET, fg: '#ffffff', w: 256, h: 128 }), side: THREE.DoubleSide }));
       fl.position.y = 1.3; grp.add(fl);
     }
+    for (const k of ['lamps', 'flash', 'ripple', 'plane', 'cloth']) if (grp.userData[k]) [].concat(grp.userData[k]).forEach((o) => { o.userData.keep = true; });
+    if (type !== 'dog') { D.Fx3D.fuse(grp); if (grp.userData.body) D.Fx3D.fuse(grp.userData.body); }
     grp.traverse((c) => { if (c.isMesh && type !== 'puddle' && !c.userData.noShadow) c.castShadow = true; });
     return grp;
   }
@@ -276,7 +278,7 @@
     for (const k of ['fanbarrier0', 'fanbarrier1', 'fanbarrier2', 'puddle']) take('obs_' + k, () => makeObstacle(k));
     for (const k of ['scooter', 'dog', 'camera', 'cup', 'sign', 'flag', 'pflag']) take(k, () => makeObstacle(k));
     const was = [], look = { skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#111111', shoes: '#ffffff' };
-    for (const c of [crowd, crowdFar]) { c.begin(); for (const female of [false, true]) c.add({ x: 0, z: 0 }, Object.assign({ female }, look), (J) => D.Chars.poseRun(J, 0, 1)); c.end(); }
+    crowd.begin(0); for (const z of [0, -50]) for (const female of [false, true]) crowd.add({ x: 0, z }, Object.assign({ female }, look), (J) => D.Chars.poseRun(J, 0, 1)); crowd.end(renderer);
     blobs.begin(); blobs.add(0, 0, 0, 1, 1); blobs.end();
     scene.traverse((o) => {
       was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false;
@@ -368,7 +370,7 @@
     if (warm) { poolsBegin(); warmUp(g); }
     renderer.shadowMap.autoUpdate = QL[qLevel].shadows; if (!QL[qLevel].shadows && ++frameN % 3 === 0) renderer.shadowMap.needsUpdate = true;
     poolsBegin();
-    crowd.begin(); crowdFar.begin(); blobs.begin();
+    crowd.begin(Z(g.pz)); blobs.begin();
     const zb = Z(g.pz);
     const labels = [];
 
@@ -433,14 +435,14 @@
     for (let i = lo; i < sc.fans.length && sc.fans[i].z < zTo; i++) {
       const f = sc.fans[i], cw = f.zone ? crowdFar : crowd;
       if (cw.full()) continue;
-      if (f.zone && f.z > g.pz + 110) continue; // танцпол Лужников — только ближняя часть
+      if (f.zone && f.z > g.pz + 85) continue; // танцпол Лужников — только ближняя часть
       const pose = f.sign ? 'sign' : f.pose;
       if (f.z < g.pz + 45) blobs.add(f.x, 0.075, Z(f.z), 0.8, 0.7);
       const ry = 2.5 + (f.phase - 3) * 0.08;
       cw.add({ x: f.x, z: Z(f.z), ry }, f.look, (J) => D.Chars.posePerson(J, pose, time, f.phase));
       if (f.sign && f.z < g.pz + 110) {
         const s = take('sign', () => makeObstacle('sign'));
-        const tex = D.Tex.text(f.sign, { bg: (f.phase * 10 | 0) % 3 === 0 ? PINK : (f.phase * 10 | 0) % 3 === 1 ? LIME : '#ffffff', fg: (f.phase * 10 | 0) % 3 === 0 ? '#ffffff' : INK, w: 512, h: 184 });
+        const tex = D.Tex.text(f.sign, { bg: (f.phase * 10 | 0) % 3 === 0 ? PINK : (f.phase * 10 | 0) % 3 === 1 ? LIME : '#ffffff', fg: (f.phase * 10 | 0) % 3 === 0 ? '#ffffff' : INK, w: 256, h: 92 });
         if (s.userData.plane.material.map !== tex) { s.userData.plane.material.map = tex; s.userData.plane.material.needsUpdate = true; }
         s.position.set(f.x - 0.05, 2.05 + (f.pose === 'jump' ? 0 : 0), Z(f.z) + 0.05); s.rotation.y = -0.64;
       } else if (f.flag && f.z < g.pz + 110) {
@@ -529,7 +531,7 @@
       }
     }
     poolsEnd();
-    crowd.end(); crowdFar.end(); blobs.end(); bits.update(dt);
+    crowd.end(renderer); blobs.end(); bits.update(dt);
 
     renderer.render(scene, camera);
     drawOverlay(g, dt, labels);

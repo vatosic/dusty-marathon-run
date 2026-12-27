@@ -24,7 +24,7 @@
     const sc = g.scenery, L = D.WORLD_LEN;
     const z0 = -80, z1 = L + 320, len = z1 - z0;
     const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-    const longBox = D.Fx3D.longBox(len), SEG = Math.ceil(len / 9); // длинное — нарезано, чтобы гнулось вместе с миром (fx3d.js)
+    const longBox = D.Fx3D.longBox(len), SEG = Math.ceil(len / D.Fx3D.SEG); // длинное — нарезано, чтобы гнулось вместе с миром (fx3d.js)
     const T = D.Tex;
     const state = { root, landmarks: [], boats: [], dynamic: [], kremlinFrom: D.kmToZ(39.3) };
 
@@ -57,7 +57,7 @@
       const ta = D.kmToZ(D.TRACK_KM[0]), tb = D.kmToZ(D.TRACK_KM[1]);
       // кусок покрытия: x0…x1 по ширине, u0…u1 — какой участок текстуры (у дорожки соперников — без разметки полос)
       const road = (za, zb, mat, repY, x0, x1, u0, u1) => {
-        const geo = new THREE.PlaneGeometry(x1 - x0, zb - za, 1, Math.ceil((zb - za) / 9)).rotateX(-PI / 2).translate((x0 + x1) / 2, 0, -(za + zb) / 2);
+        const geo = new THREE.PlaneGeometry(x1 - x0, zb - za, 1, Math.ceil((zb - za) / D.Fx3D.SEG)).rotateX(-PI / 2).translate((x0 + x1) / 2, 0, -(za + zb) / 2);
         const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), uv.getY(i) * repY);
         const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; root.add(m);
       };
@@ -233,8 +233,8 @@
       // с дорожкой соперников арка перекрывает и её: левая опора — на тротуаре, а не посреди их дорожки
       const xl = RL ? roadL - 0.3 : -3.25, xr = 3.25;
       for (const px of [xl, xr]) { const p = boxAt(unitBox, pm, px - 0.18, px + 0.18, 0, 5.7, -0.18, 0.18); p.position.z = 0; p.castShadow = true; grp.add(p); }
-      const face = new THREE.MeshBasicMaterial({ map: T.text(text, kind === 'finish' ? { bg: '#1e0b2e', fg: '#ffffff', checker: true, w: 1024, h: 192 } : kind === 'start' ? { bg: VIOLET, fg: LIME, stripe: LIME, w: 1024, h: 192 }
-        : kind === 'km' ? { bg: VIOLET, fg: '#ffffff', stripe: LIME, w: 1024, h: 192 } : kind === 'luzh' ? { bg: '#c8102e', fg: '#ffffff', stripe: '#ffffff', w: 1024, h: 192 } : { bg: PINK, fg: '#ffffff', stripe: LIME, w: 1024, h: 192 }) });
+      const face = new THREE.MeshBasicMaterial({ map: T.text(text, kind === 'finish' ? { bg: '#1e0b2e', fg: '#ffffff', checker: true, w: 768, h: 144 } : kind === 'start' ? { bg: VIOLET, fg: LIME, stripe: LIME, w: 768, h: 144 }
+        : kind === 'km' ? { bg: VIOLET, fg: '#ffffff', stripe: LIME, w: 768, h: 144 } : kind === 'luzh' ? { bg: '#c8102e', fg: '#ffffff', stripe: '#ffffff', w: 768, h: 144 } : { bg: PINK, fg: '#ffffff', stripe: LIME, w: 768, h: 144 }) });
       const side = std(kind === 'finish' ? INK : kind === 'km' ? VIOLET : kind === 'luzh' ? '#c8102e' : pc);
       const banner = new THREE.Mesh(new THREE.BoxGeometry(xr - xl + 0.4, 1.3, 0.3), [side, side, side, side, face, face]);
       banner.position.set((xl + xr) / 2, 5.3, 0); banner.castShadow = true; grp.add(banner);
@@ -290,7 +290,7 @@
     {
       const RAVE_COL = ['#ff2e93', '#6c2bd9', '#c8ff1a', '#21c6c6', '#ff7a1a'];
       const additive = (color, opacity) => new THREE.MeshBasicMaterial({ color, map: T.beam(), transparent: true, opacity: opacity == null ? 0.55 : opacity,
-        depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+        depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide, fog: false });
       // конус луча: источник в начале координат, луч вдоль −y
       const beamGeo = (len, r) => new THREE.CylinderGeometry(0.06, r, len, 14, 1, true).translate(0, -len / 2, 0);
       const truss = std('#2a2a33', { metalness: 0.6, roughness: 0.4 });
@@ -309,7 +309,7 @@
           const barge = new THREE.Group(); barge.position.set(13.5, 0, -6); grp.add(barge);
           barge.add(boxAt(unitBox, std('#1c2433'), -5, 5, -2.6, -0.9, -9, 9));
           barge.add(boxAt(unitBox, std('#15151b'), -4.2, 4.2, -0.9, 0.4, -7, 7));
-          const ledCanvas = document.createElement('canvas'); ledCanvas.width = 512; ledCanvas.height = 256;
+          const ledCanvas = document.createElement('canvas'); ledCanvas.width = 320; ledCanvas.height = 160;
           const ledTex = new THREE.CanvasTexture(ledCanvas);
           const led = new THREE.Mesh(new THREE.PlaneGeometry(9, 4.6), new THREE.MeshBasicMaterial({ map: ledTex, fog: false }));
           led.position.set(1.5, 2.8, 0); led.rotation.y = -PI / 2.6; barge.add(led);
@@ -353,7 +353,7 @@
       // Лужники: вся правая сторона — зона поддержки Дасти. Сцены диджеев на понтонах за парапетом (общая LED-картинка),
       // прожекторы на парапете и светодиодная лента вдоль всей зоны — мигают в такт
       if (sc.zone) {
-        const ledCanvas = document.createElement('canvas'); ledCanvas.width = 512; ledCanvas.height = 256;
+        const ledCanvas = document.createElement('canvas'); ledCanvas.width = 320; ledCanvas.height = 160;
         const ledTex = new THREE.CanvasTexture(ledCanvas);
         state.zoneLed = { canvas: ledCanvas, tex: ledTex, t: 0, title: 'DUSTY', sub: 'ПЫЛЬНЫЕ ГАНТЕЛИ · ТЕХНО' };
         const ledMat = new THREE.MeshBasicMaterial({ map: ledTex, fog: false });
@@ -392,7 +392,7 @@
         // прожекторы на парапете — лучи в небо
         const zc = (sc.zone.z0 + sc.zone.z1) / 2, zg = new THREE.Group(); zg.position.z = Z(zc); root.add(zg);
         const RZ = { z: zc, main: false, grp: zg, heads: [], lasers: [], strobes: [], sky: [], range: (sc.zone.z1 - sc.zone.z0) / 2 + 200 };
-        for (let z = sc.zone.z0 + 8, k = 0; z < sc.zone.z1; z += 30, k++) {
+        for (let z = sc.zone.z0 + 8, k = 0; z < sc.zone.z1; z += 60, k++) {
           const pivot = new THREE.Group(); pivot.position.set(6.55, 1.1, -(z - zc)); zg.add(pivot);
           pivot.add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.4), truss));
           const b = new THREE.Mesh(beamGeo(60, 2.2), additive(RAVE_COL[k % RAVE_COL.length], 0.3)); b.rotation.x = PI; pivot.add(b);
@@ -404,7 +404,7 @@
         const strip = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.07, 0.9), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }), n);
         const mt = new THREE.Matrix4(), col = new THREE.Color('#ffffff');
         for (let i = 0; i < n; i++) { mt.makeTranslation(6.55, 1.12, Z(sc.zone.z0 + i * 1.2)); strip.setMatrixAt(i, mt); strip.setColorAt(i, col); }
-        strip.frustumCulled = false; root.add(strip);
+        strip.frustumCulled = false; strip.userData.live = true; root.add(strip);
         state.zoneStrip = { mesh: strip, n, z0: sc.zone.z0, z1: sc.zone.z1 };
       }
     }
@@ -451,12 +451,15 @@
         sp.center.set(0.5, 0); scene.add(sp); state.backdrops[k] = sp;
       }
     }
+    // всё неподвижное, что расставлено вдоль трассы, — через окно по дистанции
+    state.windows = root.children.filter((o) => o.isInstancedMesh && !o.userData.live && o.count > 12).map((o) => new D.Fx3D.Windowed(o));
     return state;
   };
 
   const SKY = { a: new THREE.Color('#5b4be8'), b: new THREE.Color('#ff93c0'), c: new THREE.Color('#ffd0b4') }; // золотой час к финишу
   /* ---- обновление статического мира за кадр ---- */
   W3.update = function (st, g, cam, t, km) {
+    for (const w of st.windows) w.update(g.pz);
     if (st.water) { st.water.offset.y = -t * 0.06; st.water.offset.x = Math.sin(t * 0.3) * 0.02; }
     // ориентиры рисуем только поблизости
     for (const l of st.landmarks) { const dz = l.z - g.pz; l.mesh.visible = dz > -70 && dz < 560; }
@@ -508,7 +511,7 @@
         const a = t * (0.9 + (h.i % 3) * 0.25) + h.i * 1.3;
         h.pivot.rotation.set(0.5 + 0.45 * Math.sin(a), 0, (h.i % 2 ? 1 : -1) * (0.7 + 0.5 * Math.cos(a * 0.7)));
         h.beam.material.color.set(RAVE_COL[(h.i + (bi2 >> 2)) % RAVE_COL.length]);
-        h.beam.material.opacity = 0.32 + 0.4 * kick;
+        h.beam.material.opacity = 0.48 + 0.45 * kick; h.pivot.visible = R.main || (R.z - g.pz > -20 && R.z - g.pz < 125);
       }
       for (const l of R.lasers) {
         l.pivot.rotation.set(0.12 + 0.1 * Math.sin(t * 1.7 + l.i), -0.35 - 0.5 * Math.sin(t * 0.9 + l.i * 0.45), 0);
@@ -516,10 +519,10 @@
       }
       for (const s of R.sky) s.pivot.rotation.set(0.35 * Math.sin(t * 0.4 + s.sx), 0, 0.3 * Math.cos(t * 0.33 + s.sx));
       R.strobes.forEach((sp, i) => { sp.material.opacity = (bi2 % 8 === 7 || (bi2 + i) % 4 === 0) ? kick : 0; });
-      if (R.led && !R.ledShared && (R.led.t += 1) % 2 === 0) drawLed(R.led, t, beat, kick);
+      if (R.led && !R.ledShared && (R.led.t += 1) % 4 === 0) drawLed(R.led, t, beat, kick);
       if (R.ledShared) zoneNear = true;
     }
-    if (zoneNear && (st.zoneLed.t += 1) % 2 === 0) drawLed(st.zoneLed, t, beat, kick);
+    if (zoneNear && (st.zoneLed.t += 1) % 4 === 0) drawLed(st.zoneLed, t, beat, kick);
     const zs = st.zoneStrip;
     if (zs && g.pz > zs.z0 - 200 && g.pz < zs.z1 + 40) {
       const c = zs.c || (zs.c = new THREE.Color()), lv = 0.35 + 0.65 * kick;
@@ -533,7 +536,7 @@
 
   // LED-стена сцены: эквалайзер, вспышки на сильную долю и «DJ KIM»
   function drawLed(led, t, beat, kick) {
-    const c = led.canvas, x = c.getContext('2d'), w = c.width, h = c.height;
+    const c = led.canvas, x = c.getContext('2d'), w = 512, h = 256; x.setTransform(c.width / w, 0, 0, c.height / h, 0, 0);
     const hue = (beat * 12) % 360;
     x.fillStyle = '#05030a'; x.fillRect(0, 0, w, h);
     const bg = x.createLinearGradient(0, 0, w, h);
@@ -546,9 +549,8 @@
       x.fillRect(i * w / n + 3, h - v * h * 0.55, w / n - 6, v * h * 0.55);
     }
     x.font = '400 100px "Rubik Dirt", "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.shadowColor = '#ff2e93'; x.shadowBlur = 18 + 30 * kick;
+    x.fillStyle = '#ff2e93'; x.fillText(led.title || 'DJ KIM', w / 2 + 5 + 4 * kick, h * 0.38 + 5); // объём сдвигом: размытие тени на телефоне дорогое
     x.fillStyle = '#ffffff'; x.fillText(led.title || 'DJ KIM', w / 2, h * 0.38);
-    x.shadowBlur = 0;
     x.font = '700 30px "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif'; x.fillStyle = '#c8ff1a'; x.fillText(led.sub || 'DUSTY RAVE · ' + D.BPM + ' BPM', w / 2, h * 0.68);
     led.tex.needsUpdate = true;
   }

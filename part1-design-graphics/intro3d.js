@@ -279,7 +279,8 @@
     lines.frustumCulled = false; world.add(lines);
 
     // герой
-    const rig = D.Chars.buildRig({ skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#121216', shoes: '#f4f4f4', cap: PINK, stripe: '#2a2a30' }, { shirtTex: D.Tex.shirt() });
+    const shirtT = D.Tex.shirt().clone(); shirtT.needsUpdate = true; // своя копия: заставку выгружаем вместе с её видеопамятью
+    const rig = D.Chars.buildRig({ skin: '#d49a72', hair: '#2e211a', shirt: PINK, shorts: '#121216', shoes: '#f4f4f4', cap: PINK, stripe: '#2a2a30' }, { shirtTex: shirtT });
     rig.mesh.castShadow = false; world.add(rig.root);
     const bones = rig.mesh.skeleton.bones, feet = ['footL', 'footR'].map((n) => ({ b: bones.find((b) => b.name === n), y: 1, vy: 0 }));
     // точки на теле, из которых сыплется пыль (скиннинг считаем сами — их немного)
@@ -339,7 +340,7 @@
       q: G.DUSTY_INTRO_Q != null ? G.DUSTY_INTRO_Q : 0, qLock: G.DUSTY_INTRO_Q != null, slow: 0, frames: 0, fitN: 0 };
     if (document.fonts && document.fonts.load) {
       Promise.all([document.fonts.load('400 100px "Rubik Dirt"', 'DUSTY'), document.fonts.load('900 100px "Rubik"', 'MARATHON RUN 42,195')]).then(() => {
-        if (!I) return; sign.draw(); paint.draw(); signMat.uniforms.uSplit.value = sign.split; signMat.uniforms.uX.value = sign.xs; I.fit = false;
+        if (!I) return; shirtT.needsUpdate = true; sign.draw(); paint.draw(); signMat.uniforms.uSplit.value = sign.split; signMat.uniforms.uX.value = sign.xs; I.fit = false;
       }).catch(() => {});
     }
     bindPointer(el);
@@ -606,6 +607,11 @@
   R.disposeHero = function () {
     if (!I) return;
     freeTargets();
-    I.r.dispose(); if (I.el) I.el.classList.remove('gl'); I = null;
+    const r = I.r, cv = r.domElement;
+    [I.scene, I.s].forEach((s) => s && s.traverse && s.traverse((o) => { if (o.geometry) o.geometry.dispose(); }));
+    r.dispose(); r.forceContextLoss();
+    // у холста с потерянным контекстом новый не получить — ставим на его место чистый
+    if (cv.parentNode) { const n = cv.cloneNode(false); n.width = n.height = 1; cv.parentNode.replaceChild(n, cv); cv.width = cv.height = 1; }
+    if (I.el) I.el.classList.remove('gl'); I = null;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
