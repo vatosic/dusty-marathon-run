@@ -10,6 +10,6 @@ for P in "$@"; do
   N=$((N+1)); xcrun simctl openurl $UDID "http://localhost:8099$P"
   for i in $(seq 80); do [ "$(grep -c '"ev":"done"' out/log.txt 2>/dev/null)" -ge $N ] && break; sleep 3; done
   PID=$(ps axo pid,rss,command | grep 'WebKit\.WebContent' | grep -v grep | sort -k2 -n | tail -1 | awk '{print $1}'); echo "$P память: $(footprint -p $PID 2>/dev/null | grep -m1 -oE 'Footprint: [0-9.]+ [KMG]B')" | tee -a out/log.txt
-  xcrun simctl io $UDID screenshot out/screen_$N.png >/dev/null 2>&1
+  xcrun simctl io $UDID screenshot --type=jpeg out/screen_$N.jpg >/dev/null 2>&1
 done
 kill $SRV; cat out/log.txt | cut -c1-1800; exit 0
