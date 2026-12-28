@@ -33,7 +33,7 @@ button,a { font:inherit; color:inherit; touch-action:manipulation; } button { cu
 .st { position:absolute; left:50%; top:calc(100% - 3px); transform:translateX(-50%); display:flex; gap:0; pointer-events:none; } .st img { width:21px; height:21px; margin:0 -1px; } .st .no { filter:grayscale(1) brightness(.72); opacity:.75; }
 .node.big { width:64px; margin-left:-32px; border-radius:22px; }
 #me { position:absolute; width:58px; margin:-103px 0 0 -29px; z-index:3; pointer-events:none; filter:drop-shadow(0 5px 3px rgba(30,11,46,.45)); } #me.run { animation:hop .3s linear infinite; } @keyframes hop { 50% { translate:0 -7px; rotate:3deg; } }
-#mtop { position:fixed; z-index:2; top:calc(var(--t) + 10px); left:12px; right:12px; display:flex; gap:10px; align-items:center; pointer-events:none; } #mtop > * { pointer-events:auto; }
+#mtop { position:fixed; z-index:2; top:calc(var(--t) + 10px); left:12px; right:12px; display:flex; gap:10px; align-items:center; pointer-events:none; } #mtop > * { pointer-events:auto; } .app #mtop { right:68px; }
 .sum { margin-left:auto; height:48px; display:flex; align-items:center; gap:5px; padding:0 13px 0 7px; border:3px solid var(--ink); border-radius:15px; background:var(--paper); box-shadow:0 4px 0 var(--ink); font-weight:900; font-size:19px; font-variant-numeric:tabular-nums; } .sum img { width:32px; height:32px; } .sum small { font-size:14px; font-weight:700; opacity:.62; }
 #name { position:absolute; left:50%; bottom:calc(var(--b) + 12px); transform:translateX(-50%); white-space:nowrap; background:var(--ink); color:var(--lime); border-radius:14px; padding:9px 16px 8px; font-family:var(--dirt); font-weight:400; font-synthesis:none; font-size:clamp(24px,7.6vw,32px); line-height:1; text-transform:uppercase; pointer-events:none; }
 
@@ -287,8 +287,8 @@ h2 { font-family:var(--dirt); font-weight:400; font-synthesis:none; margin:-6px 
   P.zone = (n) => { let z = 0; P.ZONES.forEach((q, i) => { if (n >= q.from) z = i; }); return z; };
 
   /* 1–8, Мещера: знакомство */
-  add('Разминка', 'Три одинаковых в ряд, и поехали', '.......'.concat('/.......'.repeat(6)), { k0: 20 }, { colors: 4, moves: 16 });
-  add('Ещё круг', 'Четыре в ряд дают спринт', '.......'.concat('/.......'.repeat(7)), { k1: 24, k2: 24 }, { colors: 4 });
+  add('Разминка', 'Три одинаковых в ряд, и поехали', '.......'.concat('/.......'.repeat(6)), { k0: 30 }, { colors: 4, moves: 16 });
+  add('Ещё круг', 'Четыре в ряд дают спринт', '.......'.concat('/.......'.repeat(7)), { k1: 32, k2: 32 }, { colors: 4 });
   add('Пыль на гантелях', 'Убирай пыль под фишками', '......./.ddddd./.ddddd./.ddddd./.ddddd./.ddddd./.......', { dust: true }, { colors: 4 });
   add('Кто забыл пакет', 'Коробки открываются от совпадения рядом', '#.....#/......./11...11/.11111./11...11/......./......./#.....#', { box: true, k3: 17 }, {});
   add('Поворот не туда', 'Уголок даёт блин от штанги', '........'.concat('/........'.repeat(2), '/##....##/##....##/........'.concat('/........'.repeat(2))), { k0: 25, k4: 25 }, {});
@@ -346,7 +346,7 @@ h2 { font-family:var(--dirt); font-weight:400; font-synthesis:none; margin:-6px 
   P.wayT = (z) => { let a = -6, b = P.LEVELS.length + 12; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (way(m) < -z) a = m; else b = m; } return a; }; // обратно: по глубине — номер
   P.road = (t) => { const z = P.zone(Math.floor(t)), nx = P.ZONES[z + 1], k = nx ? Math.max(0, Math.min(1, (t - nx.from + 2.5) / 2.5)) : 0, e = k * k * (3 - 2 * k), c = side[z][0] + (side[z + 1][0] - side[z][0]) * e, a = side[z][1] + (side[z + 1][1] - side[z][1]) * e; return { x: c + a * Math.sin(t * 0.86 + 0.6), z: -way(t) }; };
   P.spot = (t) => { const q = P.road(t); return { x: q.x / P.MAP.W + 0.5, y: P.MAP.BASE - q.z * Math.sin(P.MAP.TILT) }; }; // x — доля ширины, y — единиц от низа
-  P.LEVELS = L; P.TUNED = {1: 14, 2: 13, 3: 13, 4: 18, 5: 22, 6: 25, 7: 19, 8: 22, 9: 21, 10: 18, 11: 24, 12: 17, 13: 28, 14: 21, 15: 32, 16: 27, 17: 29, 18: 35, 19: 20, 20: 33, 21: 29, 22: 24, 23: 42, 24: 33, 25: 22, 26: 31, 27: 30, 28: 20, 29: 33, 30: 27, 31: 32, 32: 24, 33: 23, 34: 24, 35: 26, 36: 30, 37: 35, 38: 27, 39: 47, 40: 25, 41: 29, 42: 31, 43: 33}; for (const l of L) if (P.TUNED[l.n]) l.moves = P.TUNED[l.n];
+  P.LEVELS = L; P.TUNED = {1: 13, 2: 11, 3: 7, 4: 12, 5: 15, 6: 16, 7: 8, 8: 17, 9: 14, 10: 15, 11: 17, 12: 12, 13: 21, 14: 14, 15: 25, 16: 20, 17: 25, 18: 22, 19: 15, 20: 26, 21: 26, 22: 17, 23: 34, 24: 27, 25: 20, 26: 24, 27: 26, 28: 15, 29: 30, 30: 21, 31: 28, 32: 18, 33: 17, 34: 21, 35: 22, 36: 25, 37: 31, 38: 20, 39: 37, 40: 20, 41: 23, 42: 26, 43: 27}; for (const l of L) if (P.TUNED[l.n]) l.moves = P.TUNED[l.n];
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 </script>
@@ -576,7 +576,7 @@ h2 { font-family:var(--dirt); font-weight:400; font-synthesis:none; margin:-6px 
   }
   const look = (t, soft) => { const y = posOf(t)[1]; $('map').scrollTo({ top: y - innerHeight * 0.56, behavior: soft ? 'smooth' : 'auto' }); };
   function toMap(from) { // from — уровень, который только что пройден: бегун бежит к следующему
-    close(); V.stop(); $('play').hidden = true; $('map').hidden = $('mtop').hidden = false; cur = null; drawMap(); $('meI').src = hero('run'); const to = open(); if (!from || from >= to || sv.st[from + 1]) { place(to); look(to); return; }
+    close(); V.stop(); document.body.classList.remove('playing'); $('play').hidden = true; $('map').hidden = $('mtop').hidden = false; cur = null; drawMap(); $('meI').src = hero('run'); const to = open(); if (!from || from >= to || sv.st[from + 1]) { place(to); look(to); return; }
     place(from); look(from); $('me').classList.add('run'); const t0 = performance.now(), D = 1000; let foot = 0; const go = (t) => { const k = Math.min(1, (t - t0) / D), e = k * k * (3 - 2 * k), y = place(from + (to - from) * e); $('map').scrollTop = y - innerHeight * 0.56; if (t - foot > 150) { foot = t; S.step(); } if (k < 1) requestAnimationFrame(go); else { $('me').classList.remove('run'); if (!$('play').hidden || !$('win').hidden) return; card(to); } }; requestAnimationFrame(go);
   }
   let toastT = 0; const toast = (t) => { let e = $('toast'); if (!e) { e = document.createElement('div'); e.id = 'toast'; e.style.cssText = 'position:fixed;z-index:8;left:50%;bottom:calc(var(--b) + 28px);transform:translateX(-50%);background:var(--ink);color:var(--paper);font-weight:700;font-size:17px;padding:12px 18px;border-radius:15px;white-space:nowrap'; document.body.appendChild(e); } e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { e.hidden = true; }, 1500); };
@@ -599,7 +599,7 @@ h2 { font-family:var(--dirt); font-weight:400; font-synthesis:none; margin:-6px 
   // фон — тот же кусок карты, где стоит уровень
   function backdrop(n) { const w = innerWidth, k = 1.8, u = w * k / P.MAP.W, q = P.spot(n), h = P.MAP.H / P.MAP.TILES, half = (innerHeight / 2 + 30) / u, mid = Math.max(half, Math.min(P.MAP.H - half, q.y)), left = Math.min(0, Math.max(-(w * (k - 1) - 48), w / 2 - q.x * w * k)); let t = ''; for (let i = 0; i < P.MAP.TILES; i++) { const top = innerHeight / 2 + 24 - ((i + 1) * h - mid) * u; if (top < innerHeight + 60 && top + h * u > -60) t += '<i style="left:' + left + 'px;width:' + w * k + 'px;top:' + top + 'px;height:' + (h * u + 1) + 'px;background-image:url(' + I['map' + i] + ')"></i>'; } $('bg').innerHTML = t; }
   async function begin(n, seed) {
-    close(); cur = P.LEVELS[n - 1]; st = P.create(cur, seed); aim = ''; few = false; pts = 0; $('map').hidden = $('mtop').hidden = true; $('play').hidden = false; $('ttl').textContent = n === LAST ? kmOf(n) : kmOf(n) + '. ' + cur.name; $('pts').textContent = '0'; backdrop(n); goalsUI(); movesUI(); helpUI(); V.set(st); layout(); V.start(); hush(); idle = 0; const me = st; await V.drop(); if (st === me && n <= 9) tell(cur.note, 4200);
+    close(); cur = P.LEVELS[n - 1]; st = P.create(cur, seed); aim = ''; few = false; pts = 0; document.body.classList.add('playing'); $('map').hidden = $('mtop').hidden = true; $('play').hidden = false; $('ttl').textContent = n === LAST ? kmOf(n) : kmOf(n) + '. ' + cur.name; $('pts').textContent = '0'; backdrop(n); goalsUI(); movesUI(); helpUI(); V.set(st); layout(); V.start(); hush(); idle = 0; const me = st; await V.drop(); if (st === me && n <= 9) tell(cur.note, 4200);
   }
   async function act(log) { // ход сделан — показать и подвести итог
     if (!log) return; const me = st; idle = 0; hush(); movesUI(); await V.run(log); if (st !== me) return; movesUI(); const nx = queue; queue = null; if (st.over === 'win') return won(); if (st.over === 'lose') return lost(); if (nx) swap(...nx);
@@ -638,6 +638,8 @@ h2 { font-family:var(--dirt); font-weight:400; font-synthesis:none; margin:-6px 
 
   /* ---------- пуск ---------- */
   document.addEventListener('visibilitychange', () => { if (!document.hidden) S.wake(); }); addEventListener('resize', () => { sizeMap(); if (cur) { backdrop(cur.n); layout(); } });
+  // в приложении справа сверху крестик «закрыть»: на карте уступаем ему место, а на уровне он прячется по классу playing
+  try { if (Q.has('app') || G.webkit.messageHandlers.dusty) document.body.classList.add('app'); } catch (e) { /* открыто не в приложении */ }
   V.init($('c'), pad); sndUI(); buildMap(); toMap(); V.load().then(() => { if (st) V.touch(); if (Q.get('level')) begin(Math.max(1, Math.min(LAST, +Q.get('level') || 1)), +Q.get('seed') || undefined); });
   P.UI = { begin, swap, help, state: () => st, save: () => sv, toMap, card, act };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
