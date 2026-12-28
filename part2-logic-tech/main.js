@@ -228,6 +228,13 @@
     for (const a of D.achLive(g, book(), bag().got)) if (!told[a.id]) { told[a.id] = 1; const n = D.say(a.name); D.Msg.toast(('Ачивка: ' + D.say(a.title)).toUpperCase(), 'добеги, и твоя вещь: ' + n[0].toLowerCase() + n.slice(1), 'star'); A.play('bonus'); }
   }
   const showLevel = showMe === 'duck' ? D.LEVEL_MAX : showMe === 'moon' ? MOON : 0;
+  const hello = () => D.Msg.big(D.stageOf(g.level).name.toUpperCase(), D.R.name + ', ' + (g.level === MOON ? 'вне зачёта и притяжения' : g.level < D.LEVEL_MAX ? 'дальше пускает тройка' : 'выше только Кипчоге'));
+  // экран подготовки: пока собираются мир и свет, бегун делает то же, что все в стартовом городке
+  const PREP = ['Завязываем шнурки на два узла', 'Ищем четвёртую булавку для номера', 'Стоим в очереди в синюю кабинку', 'Часы ловят спутники, мы — волну', 'Мажем всё, что может натереть', 'Обещаем себе не стартовать быстро']; let prepT = 0, prepI = 0, prepP = 0, ready = null; // ready — что сказать, когда всё готово
+  function loadUI(p, first) {
+    const el = $('load'); if (first) { prepT = performance.now(); prepI = Math.floor(Math.random() * PREP.length); prepP = 0; $('loadImg').src = trackImg(g.level); $('loadName').textContent = D.R.name; $('loadTxt').textContent = PREP[prepI]; el.classList.add('show'); }
+    prepP = Math.max(prepP, p); $('loadBar').style.setProperty('--p', Math.round(prepP * 100) + '%'); if (performance.now() - prepT > 1500) { prepT = performance.now(); prepI = (prepI + 1) % PREP.length; $('loadTxt').textContent = PREP[prepI]; }
+  }
   function startRun() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: showLevel || prog().sel, route: routeOf(showLevel || prog().sel) }); dress();
@@ -236,12 +243,12 @@
     dropRun();
     paused = false; finishDelay = 0; hudT = 0;
     clearBig();
-    state = 'countdown'; countT = 0; countShown = -1; lastStep = 0;
-    show(null);
+    state = R.load ? 'loading' : 'countdown'; countT = 0; countShown = -1; lastStep = 0;
+    show(null); if (R.load) loadUI(0, true);
     document.body.classList.add('playing');
     buildTrackTicks();
     A.setPaused(false);
-    D.Msg.big(D.stageOf(g.level).name.toUpperCase(), D.R.name + ', ' + (g.level === MOON ? 'вне зачёта и притяжения' : g.level < D.LEVEL_MAX ? 'дальше пускает тройка' : 'выше только Кипчоге'));
+    if (state === 'countdown') hello(); else ready = hello;
     updateHUD(true);
     setTimeout(() => { if (state !== 'menu' && R.disposeHero) R.disposeHero(); }, 400); // заставка на время забега выгружена целиком, в меню соберётся заново
   }
@@ -283,16 +290,16 @@
     // каждый обрыв — на ступень легче графика: если телефону не хватает памяти, повтор вероятно пройдёт
     if (R.startLighter) R.startLighter(resumes);
     paused = false; finishDelay = 0; hudT = 0; clearBig();
-    state = 'countdown'; countT = 0; countShown = -1; lastStep = Math.floor(g.phase / Math.PI);
+    state = R.load ? 'loading' : 'countdown'; countT = 0; countShown = -1; lastStep = Math.floor(g.phase / Math.PI); if (R.load) loadUI(0, true);
     $('finTitle').firstChild.textContent = D.R.finish + ' ';
     show(null); document.body.classList.add('playing'); buildTrackTicks(); updateHUD(true);
-    toast('ПРОДОЛЖАЕМ', 'с ' + D.zToKm(g.pz).toFixed(1).replace('.', ',') + ' км — ничего не потеряно', 'good');
+    { const say = () => toast('ПРОДОЛЖАЕМ', 'с ' + D.zToKm(g.pz).toFixed(1).replace('.', ',') + ' км — ничего не потеряно', 'good'); if (state === 'loading') ready = say; else say(); }
     userPause = !!s.byUser;
     if (age > 60e3 || s.byUser || resumes > 3 || document.hidden) setPause(true);
     return true;
   }
   function setPause(p) {
-    if (state !== 'run' && state !== 'countdown') return;
+    if (state !== 'run' && state !== 'countdown' && state !== 'loading') return;
     paused = p; if (!p) userPause = false;
     bbSave(); saveRun(true);
     A.setPaused(p);
@@ -584,7 +591,10 @@
         if (heroOn) R.drawHero($('heroCanvas'), now / 1000);
         A.roar(0.8); // заставка: ликование толпы
       } else if (g && !paused) {
-        if (state === 'countdown') {
+        if (state === 'loading') { // мир и шейдеры — по частям; экран живой, полоса двигается
+          const p = R.load(g); loadUI(p); A.roar(0.5); last = now;
+          if (p >= 1) { $('load').classList.remove('show'); state = 'countdown'; countT = 0; last = 0; if (ready) ready(); ready = null; R.render(g, 0.001, { musicLevel: 0 }); }
+        } else if (state === 'countdown') {
           countT += dt;
           const n = 3 - Math.floor(countT / 0.6);
           if (n !== countShown) {

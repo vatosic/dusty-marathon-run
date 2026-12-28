@@ -13,7 +13,7 @@
   /* ---------- геометрия: цвет в вершинах, всё склеено — одна модель, один вызов отрисовки ---------- */
   // top — цвет верха (градиент по высоте)
   function paint(geo, color, top) {
-    const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, c = new Float32Array(p.count * 3), a = new THREE.Color(color), b = new THREE.Color(top || color), q = new THREE.Color();
+    const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, c = new Float32Array(p.count * 3), a = new THREE.Color(color), b = new THREE.Color(top || color), q = new THREE.Color(); if (D.Kit && D.Kit.flat) { a.lerp(b, 0.45); b.copy(a); } // flat — запекание с трассировкой: градиент не нужен, свет настоящий
     g.computeBoundingBox(); const y0 = g.boundingBox.min.y, h = Math.max(1e-6, g.boundingBox.max.y - y0);
     for (let i = 0; i < p.count; i++) { q.copy(a).lerp(b, (p.getY(i) - y0) / h); c[i * 3] = q.r; c[i * 3 + 1] = q.g; c[i * 3 + 2] = q.b; }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
@@ -393,15 +393,15 @@
       const g = new THREE.Group(), rr = D.rng(60 + k * 7 + (wide ? 3 : 0)), W = wide ? 1.36 : 0.66, Dp = 0.46, NA = wide ? 40 : 28, NR = 9, ph = rr() * 6;
       const top = wide ? [[-0.66, 0.4, 0.46], [0.08, 0.24, 0.5], [0.72, 0.46, 0.42]] : [[-0.1, 0.46, 0.42], [0.3, 0.26, 0.3]]; // вершины: x, высота, ширина
       const H = (x, z, q) => { let h = 0; for (const t of top) h = Math.max(h, t[1] * Math.exp(-(((x - t[0]) / t[2]) ** 2) - (((z + 0.07) / 0.3) ** 2))); return (h + 0.05 + 0.018 * Math.sin(x * 9 + ph) * Math.sin(z * 11)) * clamp((1 - q) * 3.2, 0, 1) ** 0.6; };
-      const pos = [], col = [], idx = [], lo = new THREE.Color('#5f86c8'), hi = new THREE.Color('#ffffff'), c = new THREE.Color();
+      const pos = [], col = [], idx = [], lo = new THREE.Color('#6f95d6'), hi = new THREE.Color('#ffffff'), c = new THREE.Color();
       for (let i = 0; i <= NR; i++) for (let n = 0; n < NA; n++) { const q = i / NR, a = n / NA * PI * 2, e = 1 + 0.07 * Math.sin(a * 3 + ph) + 0.05 * Math.sin(a * 5 + ph * 2), x = Math.cos(a) * W * q * e, z = Math.sin(a) * Dp * q * e, y = H(x, z, q); pos.push(x, y, z); }
       for (let i = 0; i < NR; i++) for (let n = 0; n < NA; n++) { const a = i * NA + n, b = i * NA + (n + 1) % NA, d = a + NA, e = b + NA; idx.push(a, e, d, a, b, e); }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
       // склон, обращённый к бегуну, — в синей тени, гребень белый: на снегу сугроб читается издалека
       const nr = geo.attributes.normal; for (let i = 0; i < nr.count; i++) { const y = pos[i * 3 + 1]; c.copy(lo).lerp(hi, clamp(0.12 + y / 0.42 * 0.75 + clamp(nr.getY(i) - 0.62, 0, 1) * 0.9 - clamp(nr.getZ(i), 0, 1) * 0.35, 0, 1)); col.push(c.r, c.g, c.b); } geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      const snow = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#8fa6c8', emissiveIntensity: 0.06 })); g.add(snow);
+      const snow = new THREE.Mesh(geo, D.Cine.kind(new THREE.MeshLambertMaterial({ vertexColors: true }), 'snow')); g.add(snow);
       const l = [], px = wide ? 0.7 : -0.1, py = wide ? 0.42 : 0.44; // снежные комья у подножия
-      for (let i = 0; i < (wide ? 7 : 4); i++) { const a = rr() * 6.28, s = 0.035 + rr() * 0.04; l.push(at(ball(s, s * 0.8, s, '#a9c0e4', '#ffffff', 8), Math.cos(a) * W * 1.04, s * 0.5, Math.sin(a) * Dp * 1.06)); }
+      for (let i = 0; i < (wide ? 7 : 4); i++) { const a = rr() * 6.28, s = 0.035 + rr() * 0.04; l.push(at(ball(s, s * 0.8, s, '#d3e0f4', '#ffffff', 8), Math.cos(a) * W * 1.04, s * 0.5, Math.sin(a) * Dp * 1.06)); }
       if (k === 0 || wide) for (const [x, a, h] of [[px - 0.2, 0.35, 0.42], [px - 0.13, -0.25, 0.34], [px - 0.26, 0.7, 0.28]]) l.push(at(cyl(0.01, 0.018, h, 6, '#7a4f33', '#a8764a'), x, 0.3 + h * 0.4, -0.04, 0.12, 0, -a));
       if (k === 1) l.push(at(ball(0.075, 0.1, 0.05, PINK, null, 14), px, py + 0.07, -0.04, 0.2, 0, -0.25), at(ball(0.03, 0.055, 0.03, PINK, null, 10), px + 0.075, py + 0.04, -0.04, 0, 0, -0.8), at(cyl(0.062, 0.062, 0.05, 14, LIME), px - 0.02, py - 0.03, -0.04, 0.2, 0, -0.25));
       if (k === 2) l.push(at(box(0.075, 0.5, 0.022, LIME), px, py + 0.12, -0.05, -0.32, 0, 0.16), at(ball(0.0375, 0.07, 0.013, LIME, null, 12), px - 0.04, py + 0.37, -0.13, -0.6, 0, 0.16), at(box(0.077, 0.06, 0.024, PINK), px - 0.02, py + 0.24, -0.09, -0.32, 0, 0.16));

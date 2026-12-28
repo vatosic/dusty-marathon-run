@@ -11,7 +11,11 @@ t = open('part1-design-graphics/index.template.html').read()
 js = ''.join('<script>\n/* ' + f + ' */\n' + open(f).read() + '\n</script>\n' for f in order)
 # Игра — один файл без обращений к сети (её кладут внутрь приложения iOS): Three.js и шрифты вшиваются сюда же
 import base64
-three = '<script>\n/* three.js r149, MIT — part1-design-graphics/vendor/three.min.js */\n' + open('part1-design-graphics/vendor/three.min.js').read() + '\n</script>'
+lib = open('part1-design-graphics/vendor/three.min.js').read()
+# Одна правка библиотеки: список полей шейдера читается при первой отрисовке, а не сразу после сборки (как в three.js r158) — тогда шейдеры собираются пачкой, браузер делает это параллельно (R.load в render3d.js)
+old = 'const d=h.getUniforms(),m=rs.seqWithValue(d.seq,u);return n.currentProgram=h,n.uniformsList=m,h'; assert lib.count(old) == 1, 'three.js: место правки не найдено'
+lib = lib.replace(old, 'let m;return Object.defineProperty(n,"uniformsList",{configurable:!0,enumerable:!0,get(){return m||(m=rs.seqWithValue(h.getUniforms().seq,u))},set(t){m=t}}),n.currentProgram=h,h')
+three = '<script>\n/* three.js r149, MIT — part1-design-graphics/vendor/three.min.js */\n' + lib + '\n</script>'
 def face(family, weight, file, rng):
     data = base64.b64encode(open('part1-design-graphics/fonts/' + file, 'rb').read()).decode()
     return "@font-face{font-family:'%s';font-style:normal;font-weight:%s;font-display:block;src:url(data:font/woff2;base64,%s) format('woff2');unicode-range:%s}" % (family, weight, data, rng)

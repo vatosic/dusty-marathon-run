@@ -78,6 +78,7 @@
     pads: [[0, 11.2, 0, 1.7, 0.62], [1.35, 10.3, 0.4, 1.15, 0.44], [-1.3, 10.55, -0.5, 1.2, 0.46], [0.2, 12.1, -0.15, 1.3, 0.55], [-0.1, 12.9, 0.05, 0.75, 0.45], [0.9, 9.3, -0.6, 0.8, 0.32]],
     pile: [[0, 0.02, 0, 0.95, 0.24], [0.5, 0, 0.3, 0.6, 0.16], [-0.45, 0, -0.2, 0.6, 0.16]],
     bush: [[0, 0.42, 0, 0.75, 0.5], [0.5, 0.32, 0.2, 0.5, 0.36], [-0.5, 0.34, -0.15, 0.55, 0.38]] };
+  F.BLOB = BLOB;
   const LIMB = [[1.1, 4.1, 0.35, 0.5], [-1.05, 4.2, -0.3, 0.5, 0.5], [0.15, 5.6, -0.1, 0.62], [-0.2, 4.0, 1.0, 0.42, 1], [0.3, 4.1, -1.0, 0.42, 0.8]];
   const MODEL = F.MODEL = {
     linden: { h: 7, tex: 'linden', blobs: 'round', n: 96, size: 1.3, fork: 2.7, r: 0.15, bark: ['#5b4c40', '#6d5c4d'], limbs: LIMB, tints: ['#ffffff', '#f4ffdc', '#e4f2d6', '#fff8cc'] },
@@ -101,6 +102,7 @@
     const limbs = m.limbs ? m.limbs.map((l) => { const y = kk !== 1 ? m.fork + (l[1] - 2.7) * kk : l[1]; return [l[0], y / m.fork, l[2], l[3], l[4]]; }) : [];
     return (built[k] = { near: F.crown(B, o), far: F.crown(B, Object.assign({}, o, { n: Math.round(m.n * 0.3), size: m.size * 1.72, seed: 11 })), trunk: m.fork ? F.trunk({ r: m.r, top: m.top || 0.72, bend: m.bend || 0.06, limbs, col: m.bark }).scale(1, m.fork, 1) : null });
   };
+  F._fresh = (k) => { const w = built[k]; delete built[k]; const g = F.geo(k); if (w) built[k] = w; return g; }; // без общей копии — для запекания картинок (games/tools/trace_kit.js)
   /* посадка: list — [{x, z, y, ry, s, c}], z — вдоль трассы вперёд; s — рост к росту породы (число или [в стороны, вверх]); o.lod — где кончается подробная крона, o.front — докуда видно */
   F.plant = function (root, k, list, o) {
     if (!list.length) return; o = Object.assign({ lod: 58, front: 235, back: 24, cast: true, farCast: true }, o); const m = MODEL[k], g = F.geo(k), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new V3(), s = new V3(), c = new THREE.Color();

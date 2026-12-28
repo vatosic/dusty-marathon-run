@@ -31,6 +31,7 @@
   R.init = function (canvas, overlayCanvas) {
     D.Fx3D.patch(); // до первого шейдера: изгиб мира и цветокоррекция
     renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // сглаживание — в холсте cine3d.js
+    renderer.debug.checkShaderErrors = false; // проверка ждёт каждый шейдер по очереди; ошибки смотрит R.load, когда все готовы
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     D.Fx3D.env = null; C3.init(renderer); // отражения — от посчитанного неба трассы
@@ -341,7 +342,8 @@
   let warm = false, frameN = 0;
   // тень россыпей (InstancedMesh) — своим материалом: на общем three.js пересобирает шейдер всякий раз, когда россыпь сменяет обычный предмет
   const depthI = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  function warmUp(g) {
+  // первая половина: все модели на месте и видимы; возвращает, что вернуть потом
+  function warmA(g) {
     warm = false;
     for (const type in D.ITEMS) for (const v of D.ITEMS[type].variants || [{ id: '' }]) take('item_' + type + v.id, () => makeItem(type, v.id || undefined));
     const skin = D.Skins && D.Skins[g.route]; // у трассы свои препятствия — набережные не готовим
@@ -356,6 +358,10 @@
       was.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; // предметы дальних районов тоже собираем заранее
       onePass(o);
     });
+    return was;
+  }
+  // вторая: два кадра со всем сразу — тени и картинки уходят в видеопамять
+  function warmB(g, was) {
     // все виды шейдера тени: обычный предмет и россыпь, с каждой из трёх сторон — иначе какой-нибудь собирается посреди забега
     const tiny = new THREE.Group(), tg = new THREE.PlaneGeometry(0.01, 0.01); for (const [side, inst, map] of [[0, 0, 0], [0, 1, 0], [1, 0, 0], [1, 1, 0], [2, 0, 0], [2, 1, 0], [0, 0, 1], [0, 1, 0], [2, 0, 1], [0, 1, 0]]) { const m = new THREE.MeshBasicMaterial({ side, map: map ? D.Tex.asphalt() : null }), o = inst ? new THREE.InstancedMesh(tg, m, 1) : new THREE.Mesh(tg, m); o.castShadow = true; o.frustumCulled = false; o.position.set(g.px, -0.5, Z(g.pz)); tiny.add(o); } scene.add(tiny);
     const au = renderer.shadowMap.autoUpdate, sc = sun.castShadow; renderer.shadowMap.autoUpdate = true; sun.castShadow = true; sunFar.shadow.needsUpdate = true; farZ = 1e9; // и тени тоже: их шейдеры иначе собираются на бегу
@@ -363,7 +369,26 @@
     renderer.shadowMap.autoUpdate = au; sun.castShadow = sc;
     scene.remove(tiny); tiny.children.forEach((o) => o.material.dispose()); tg.dispose();
     for (const [o, v, f, n] of was) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; }
+    const l = late; late = null; if (l) l.forEach((m) => m.dispose()); // материалы прошлого мира держали общие шейдеры — теперь можно отпустить
   }
+  // Пока новый мир не готов, материалы прошлого не отпускаем: вместе с последним материалом three.js выбрасывает и шейдер, а он почти всегда нужен снова
+  let late = null; const matDispose = THREE.Material.prototype.dispose; THREE.Material.prototype.dispose = function () { if (late && late.on) late.push(this); else matDispose.call(this); };
+  /* Подготовка забега по частям, чтобы экран не замирал: мир → модели → шейдеры пачками (браузер собирает их параллельно) → прогревочный кадр.
+     Возвращает долю готовности 0…1; main.js зовёт каждый кадр и показывает экран подготовки. all — всё сразу, без ожидания. */
+  let job = null;
+  R.load = function (g, all) {
+    if (!job || job.g !== g) { if (curGame === g && !warm) return 1; job = { g, st: 0, i: 0, t: 0 }; if (!all) return 0.02; }
+    const J = job, gl = renderer.getContext(), P = renderer.info.programs, ext = gl.getExtension('KHR_parallel_shader_compile');
+    if (J.st === 0) { R.prepare(g); J.st = 1; if (!all) return 0.16; }
+    if (J.st === 1) { poolsBegin(); J.was = warmA(g); const seen = new Set(); J.list = []; scene.traverse((o) => { for (const m of Array.isArray(o.material) ? o.material : [o.material]) { if (!m || !m.uuid) continue; const k = m.uuid + (o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0) + (o.isSkinnedMesh ? 's' : ''); if (!seen.has(k)) { seen.add(k); J.list.push(o); } } }); C3.frame(D.R.id || g.route || 'moscow', camera, time, 0); J.st = 2; if (!all) return 0.26; }
+    if (J.st === 2) { // заказываем шейдеры: понемногу за кадр
+      const t0 = performance.now(), n0 = P.length, rt = renderer.getRenderTarget(); renderer.setRenderTarget(C3.target()); let part = null; const proxy = { isScene: true, fog: scene.fog, environment: scene.environment, traverseVisible: (f) => scene.traverseVisible(f), traverse: (f) => part.forEach(f) };
+      while (J.i < J.list.length && (all || (performance.now() - t0 < 12 && P.length - n0 < (ext ? 8 : 2)))) { part = J.list.slice(J.i, J.i + 6); J.i += 6; renderer.compile(proxy, camera); if (!ext && !all) for (let i = J.done || n0; i < P.length; i++) { gl.getProgramParameter(P[i].program, gl.LINK_STATUS); J.done = i + 1; } }
+      renderer.setRenderTarget(rt); if (J.i >= J.list.length) { J.st = 3; J.t = performance.now(); } if (!all) return 0.26 + 0.24 * Math.min(1, J.i / J.list.length); }
+    if (J.st === 3) { let n = 0; if (ext && !all) { for (const p of P) if (gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)) n++; if (n < P.length && performance.now() - J.t < 30000) return 0.5 + 0.42 * n / P.length; } J.st = 4; if (!all) return 0.93; }
+    for (const p of P) if (!p._ok) { p._ok = 1; if (!gl.getProgramParameter(p.program, gl.LINK_STATUS)) console.error('шейдер не собрался: ' + p.name + ' ' + String(gl.getProgramInfoLog(p.program) || gl.getShaderInfoLog(p.fragmentShader) || '').slice(0, 300)); }
+    warmB(g, J.was); job = null; R.loaded = P.length; return 1;
+  };
   // призовые вещи героя: on — что надето (копилка в main.js); на Луне без шлема нельзя
   let trail = null, worn = {};
   R.wear = (on) => { worn = on || {}; if (player) R.dress(); if (R.introWear) R.introWear(worn); };
@@ -371,11 +396,12 @@
   R.dress = () => { if (D.Prizes3D && player) D.Prizes3D.wear(player, worn, curGame && curGame.route === 'moon' ? 'helmet' : null); };
   R.prepare = function (g) {
     if (curGame === g) return;
+    if (!late) late = []; late.on = true;
     if (world) D.World3D.dispose(world, scene);
     if (poolRoute !== g.route) { dropPools(); poolRoute = g.route; }
     crowd.hats = null; world = D.World3D.build(scene, g);
     if (!trail && D.Prizes3D) trail = new D.Prizes3D.Trail(scene);
-    curGame = g; warm = true; R.dress();
+    curGame = g; warm = true; R.dress(); late.on = false;
     camState.x = 0; camState.y = 3.4; camState.back = 6.9;
   };
 
@@ -430,7 +456,7 @@
     l.target.position.copy(sC); l.target.updateMatrixWorld(); l.position.copy(sC).addScaledVector(sd, 130);
   }
   R.render = function (g, dt, state) {
-    R.prepare(g);
+    if (job || curGame !== g) R.load(g, true); // обычно всё готово заранее (R.load); проверки зовут отрисовку сразу
     adapt();
     time += dt;
     const cut = state && state.cut != null && D.Duck ? state.cut : -1; // сценка «Утка-1» после первого места в Бостоне
@@ -459,12 +485,12 @@
     D.World3D.update(world, g, camera, time, km);
     // свет и туман
     const late = clamp((km - 26) / 16, 0, 1);
-    scene.fog.far = D.R.fog ? D.R.fog[2] : 338; scene.fog.near = scene.fog.far * 0.52; // дальше — только воздух: предметы растворяются в небе
+    scene.fog.far = D.R.fog ? D.R.fog[2] : 338; scene.fog.near = scene.fog.far * (D.R.fog ? 0.52 : 0.7); // дальше — только воздух: предметы растворяются в небе
     C3.frame(g.route || 'moscow', camera, time, late); const sd = C3.sunDir();
     aimShadow(sun, sd, g.px * 0.5, g.pz, SH_NEAR);
     if (Math.abs(g.pz - farZ) > 9) { farZ = g.pz; aimShadow(sunFar, sd, 0, g.pz, SH_FAR); sunFar.shadow.needsUpdate = true; }
 
-    if (warm) { poolsBegin(); warmUp(g); }
+    if (warm) { poolsBegin(); warmB(g, warmA(g)); }
     renderer.shadowMap.autoUpdate = QL[qLevel].shadows; if (!QL[qLevel].shadows && ++frameN % 3 === 0) renderer.shadowMap.needsUpdate = true;
     poolsBegin();
     crowd.begin(Z(g.pz)); blobs.begin();

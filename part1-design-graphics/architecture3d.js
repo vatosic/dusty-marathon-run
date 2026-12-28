@@ -130,7 +130,7 @@
       const dark = shade(b.color, -0.2), light = shade(b.color, 0.12);
       switch (b.style) {
         case 'stalin': {
-          plinth.add(cx + 0.08, 0, cz, b.depth + 0.16, 6.8, b.len + 0.2, dark);
+          towers.add(cx + 0.08, 0, cz, b.depth + 0.16, 4.62, b.len + 0.2, dark, 0, 1); cornice.add(cx + 0.14, 4.5, cz, b.depth + 0.28, 0.24, b.len + 0.34, light); // нижний этаж — витрины и руст (шейдер), над ним пояс
           cornice.add(cx + 0.2, b.h - 0.25, cz, b.depth + 0.4, 0.6, b.len + 0.5, light);
           cornice.add(cx, b.h + 0.35, cz, b.depth - 0.8, 1.1, b.len - 0.8, b.color); // аттик
           if (b.tower) {

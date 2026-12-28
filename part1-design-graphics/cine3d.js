@@ -253,7 +253,7 @@
   const img = (src) => { const i = new Image(); i.src = src; return i; };
   const dec = (r, g, b, o, at) => { r = r / 255; g = g / 255; b = b / 255; r *= r; g *= g; b *= b; const k = 1 / Math.max(1 - Math.max(r, g, b), 0.004); o[at] = r * k; o[at + 1] = g * k; o[at + 2] = b * k; };
   C.load = function () { // картинки распаковываются заранее, пока человек на заставке
-    const J = G.DUSTY_SKY; if (!J) return; for (const k in J.r) if (!sky[k]) sky[k] = { info: J.r[k], win: img(J.w[k]), pan: img(J.p[k]) };
+    const J = G.DUSTY_SKY; if (!J) return; for (const k in J.w) if (!sky[k]) sky[k] = { info: J.r[k], win: img(J.w[k]), pan: img(J.p[k]) };
   };
   // панорама → линейные яркости 256×128
   function panLinear(k) {
@@ -456,7 +456,7 @@
   // sunK — сила солнца, sky — сила неба, ground — цвет земли для отсвета, walls — стены по бокам [высота слева, справа в градусах, цвет, огни],
   // haze — [плотность, спад], vol — [плотность лучей, спад, дальность, сила, вытянутость], wet — мокрый асфальт, grade — [выдержка, насыщенность, контраст], tone — [тень, свет]
   Object.assign(RIG, {
-    moscow: { sunK: 1.15, sky: 1.1, ground: [0.16, 0.14, 0.125], walls: [34, 0, [0.42, 0.34, 0.27]], haze: [0.0006, 0.03], vol: [0.010, 0.10, 95, 0.45, 0.62], wet: 0.30, water: 1, grade: [1.08, 1.15, 1.2], tone: [[-0.004, 0.0, 0.016], [0.018, 0.006, -0.014]] },
+    moscow: { sunK: 1.15, sky: 1.1, ground: [0.16, 0.14, 0.125], walls: [34, 0, [0.42, 0.34, 0.27]], haze: [0.0002, 0.03], vol: [0.006, 0.10, 95, 0.40, 0.62], wet: 0.30, water: 1, grade: [1.08, 1.15, 1.2], tone: [[-0.004, 0.0, 0.016], [0.018, 0.006, -0.014]] },
     forest: { sunK: 0.95, sky: 1.0, skyTint: [0.86, 1.0, 1.30], ground: [0.72, 0.76, 0.82], walls: [30, 30, [0.10, 0.13, 0.12]], haze: [0.0022, 0.05], vol: [0.018, 0.09, 95, 1.15, 0.66], wet: 0, water: 1, fill: 0.5, grade: [1.18, 1.12, 1.16], tone: [[-0.006, 0.0, 0.022], [0.02, 0.008, -0.014]] },
     sadovoe: { sun: [0.20, 0.26, 0.42], az: 24, el: 42, sky: 0.8, ground: [0.10, 0.08, 0.07], walls: [46, 44, [0.18, 0.12, 0.13], [0.34, 0.19, 0.08]], haze: [0.0024, 0.03], vol: [0.006, 0.12, 80, 0.6, 0.5], wet: 0.92, disc: 0, fill: 0.8, bloom: 0.12, grade: [1.5, 1.16, 1.14], tone: [[-0.004, 0.0, 0.022], [0.02, 0.006, -0.012]] },
     gory: { sunK: 1.25, sky: 1.15, ground: [0.17, 0.13, 0.08], walls: [22, 4, [0.32, 0.2, 0.07]], haze: [0.0006, 0.03], vol: [0.008, 0.09, 95, 0.4, 0.62], wet: 0.10, water: 1, grade: [1.14, 1.2, 1.2], tone: [[-0.004, 0.0, 0.014], [0.014, 0.006, -0.010]] },
@@ -483,6 +483,7 @@
   C.setLevel = function (l) { level = l; on.ao = l < 4 ? 1 : 0; on.ssr = l < 3 ? 1 : 0; on.vol = l < 2 ? 1 : 0; };
   C.plain = false; // без холстов: сразу на экран (если телефон не умеет холст с глубиной)
   C.lens = { speed: 0 };
+  C.target = () => (C.plain ? null : T.scene); // холст сцены: от него зависит, какой шейдер соберёт three.js
   C.render = function (scene, camera, sun, far) {
     const gl = ren; if (C.plain) { u.uFrame.value.x = 1; gl.setRenderTarget(null); gl.render(scene, camera); return; }
     u.uFrame.value.x = 0; const au = gl.autoClear; gl.setRenderTarget(T.scene); gl.autoClear = true; gl.render(scene, camera); C.info = [gl.info.render.calls, gl.info.render.triangles]; const sa = gl.shadowMap.autoUpdate, nu = gl.shadowMap.needsUpdate; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = false; gl.autoClear = false;
