@@ -1,0 +1,58 @@
+[
+ {
+  "name": "проба luzh",
+  "cmd": "python3 games/tools/bake_fling_scenes.py luzh w=430 spp=12 out=bake_out/try1"
+ },
+ {
+  "name": "проба bitza",
+  "cmd": "python3 games/tools/bake_fling_scenes.py bitza w=430 spp=12 out=bake_out/try1"
+ },
+ {
+  "name": "проба kryl",
+  "cmd": "python3 games/tools/bake_fling_scenes.py kryl w=430 spp=12 out=bake_out/try1"
+ },
+ {
+  "name": "проба vdnh",
+  "cmd": "python3 games/tools/bake_fling_scenes.py vdnh w=430 spp=12 out=bake_out/try1"
+ },
+ {
+  "name": "проба city",
+  "cmd": "python3 games/tools/bake_fling_scenes.py city w=430 spp=12 out=bake_out/try1"
+ },
+ {
+  "name": "проба london",
+  "cmd": "python3 games/tools/bake_fling_scenes.py london w=430 spp=12 out=bake_out/try1"
+ },
+ {
+  "name": "проба berlin",
+  "cmd": "python3 games/tools/bake_fling_scenes.py berlin w=430 spp=12 out=bake_out/try1"
+ },
+ {
+  "name": "проба medoc",
+  "cmd": "python3 games/tools/bake_fling_scenes.py medoc w=430 spp=12 out=bake_out/try1"
+ },
+ {
+  "name": "проба ny",
+  "cmd": "python3 games/tools/bake_fling_scenes.py ny w=430 spp=12 out=bake_out/try1"
+ },
+ {
+  "name": "проба tokyo",
+  "cmd": "python3 games/tools/bake_fling_scenes.py tokyo w=430 spp=12 out=bake_out/try1"
+ },
+ {
+  "name": "проба wall",
+  "cmd": "python3 games/tools/bake_fling_scenes.py wall w=430 spp=12 out=bake_out/try1"
+ },
+ {
+  "name": "проба iten",
+  "cmd": "python3 games/tools/bake_fling_scenes.py iten w=430 spp=12 out=bake_out/try1"
+ },
+ {
+  "name": "проба ice",
+  "cmd": "python3 games/tools/bake_fling_scenes.py ice w=430 spp=12 out=bake_out/try1"
+ },
+ {
+  "name": "проба athens",
+  "cmd": "python3 games/tools/bake_fling_scenes.py athens w=430 spp=12 out=bake_out/try1"
+ }
+]
