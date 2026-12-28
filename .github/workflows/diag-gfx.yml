@@ -1,0 +1,19 @@
+name: Новая картинка в WebKit айфона (симулятор)
+on:
+  push:
+    branches: [diag/gfx-max]
+permissions:
+  contents: read
+concurrency:
+  group: diag-gfx
+  cancel-in-progress: true
+jobs:
+  sim:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash diag/run.sh "/game?route=moscow" "/game?route=forest" "/game?route=sadovoe" "/game?route=gory" "/game?route=boston" "/game?route=moon"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: out }
