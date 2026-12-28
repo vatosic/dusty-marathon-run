@@ -1,6 +1,6 @@
 // Отдаёт сборку игры со скриптом проверки и складывает присланные кадры и журнал в out/
 const http = require('http'), fs = require('fs'), t0 = Date.now(); fs.mkdirSync('out', { recursive: true });
-const files = { '/game': 'dist/index.html', '/fling': 'dist/fling.html', '/pack': 'dist/pack.html', '/merge': 'dist/merge.html' }, probe = fs.readFileSync('diag/probe.js', 'utf8');
+const files = { '/game': 'dist/index.html', '/old': 'dist/old.html', '/fling': 'dist/fling.html', '/pack': 'dist/pack.html', '/merge': 'dist/merge.html' }, probe = fs.readFileSync('diag/probe.js', 'utf8');
 const page = (f) => { const h = fs.readFileSync(f, 'utf8'), i = h.lastIndexOf('</body>'); return h.slice(0, i).replace('<head>', '<head><script>window.__log=[];for(const k of ["error","warn"]){const o=console[k];console[k]=function(){__log.push(k+": "+Array.from(arguments).join(" ").slice(0,900));o.apply(console,arguments)}};addEventListener("error",e=>__log.push("onerror: "+e.message))</script>') + '<script>' + probe + '</script>' + h.slice(i); };
 http.createServer((q, r) => {
   const u = q.url.split('?')[0];
