@@ -10,8 +10,8 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   // ступени качества (см. adapt): предел разрешения, тени толпы, тени вообще
-  const QL = [{ dpr: 9, crowdShadow: true, shadows: true }, { dpr: 1.3, crowdShadow: true, shadows: true }, { dpr: 1.3, crowdShadow: false, shadows: true },
-    { dpr: 1.15, crowdShadow: false, shadows: true }, { dpr: 1.15, crowdShadow: false, shadows: false }];
+  const QL = [{ dpr: 9, crowdShadow: true, shadows: true }, { dpr: 1.3, crowdShadow: true, shadows: true }, { dpr: 1.25, crowdShadow: false, shadows: true },
+    { dpr: 1.1, crowdShadow: false, shadows: true }, { dpr: 1, crowdShadow: false, shadows: false }];
   let qLevel = 0;
   let renderer, scene, camera, overlay, octx, W = 1, H = 1, dpr = 1, odpr = 1, maxDpr = 1, reduced = false, time = 0, pitch = 0.2;
   let hemi, sun, sunFar, farZ = 1e9, bits, blobs, fxLite = false, world = null, crowd = null, crowdFar = null, player = null, curGame = null;
@@ -356,8 +356,12 @@
       was.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; // предметы дальних районов тоже собираем заранее
       onePass(o);
     });
+    // все виды шейдера тени: обычный предмет и россыпь, с каждой из трёх сторон — иначе какой-нибудь собирается посреди забега
+    const tiny = new THREE.Group(), tg = new THREE.PlaneGeometry(0.01, 0.01); for (const [side, inst, map] of [[0, 0, 0], [0, 1, 0], [1, 0, 0], [1, 1, 0], [2, 0, 0], [2, 1, 0], [0, 0, 1], [0, 1, 0], [2, 0, 1], [0, 1, 0]]) { const m = new THREE.MeshBasicMaterial({ side, map: map ? D.Tex.asphalt() : null }), o = inst ? new THREE.InstancedMesh(tg, m, 1) : new THREE.Mesh(tg, m); o.castShadow = true; o.frustumCulled = false; o.position.set(g.px, -0.5, Z(g.pz)); tiny.add(o); } scene.add(tiny);
     const au = renderer.shadowMap.autoUpdate, sc = sun.castShadow; renderer.shadowMap.autoUpdate = true; sun.castShadow = true; sunFar.shadow.needsUpdate = true; farZ = 1e9; // и тени тоже: их шейдеры иначе собираются на бегу
-    C3.render(scene, camera, sun, sunFar); renderer.shadowMap.autoUpdate = au; sun.castShadow = sc;
+    for (let i = 0; i < 2; i++) { sunFar.shadow.needsUpdate = true; C3.render(scene, camera, sun, sunFar); if (!i) scene.traverse((o) => { if (o.customDepthMaterial) o.customDepthMaterial.needsUpdate = true; }); } // дважды: в первом кадре three.js ещё не знает числа источников и для тени собирает другой набор
+    renderer.shadowMap.autoUpdate = au; sun.castShadow = sc;
+    scene.remove(tiny); tiny.children.forEach((o) => o.material.dispose()); tg.dispose();
     for (const [o, v, f, n] of was) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; }
   }
   // призовые вещи героя: on — что надето (копилка в main.js); на Луне без шлема нельзя
