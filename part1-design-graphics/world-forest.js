@@ -164,7 +164,7 @@
     const own = st.own = []; const keep = (t) => { own.push(t); return t; };
     const dist = (z) => D.DISTRICTS[D.findDistrict(clamp(D.zToKm(z), 0, 42.19))];
     const lam = (o) => new THREE.MeshLambertMaterial(o), VC = lam({ vertexColors: true }), VCI = lam({ vertexColors: true }), VC2 = lam({ vertexColors: true, side: THREE.DoubleSide });
-    VC2.shadowSide = THREE.FrontSide;
+    VC2.shadowSide = THREE.FrontSide; const K = D.Cine.kind; // вид материала — см. cine3d.js
     const std = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.7, envMap: D.Fx3D.env || null, envMapIntensity: 0.4 }, o || {}));
     const pond = D.DISTRICTS.find((d) => d.pond), pz0 = kz(pond.from) + 6, pz1 = kz(pond.to) - 6;
 
@@ -177,14 +177,14 @@
         col[i * 3] = a.r; col[i * 3 + 1] = a.g; col[i * 3 + 2] = a.b; uv.setXY(i, p.getX(i) / 9, z / 9);
       }
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      const m = new THREE.Mesh(geo, lam({ vertexColors: true, map: keep(floorTex()) })); m.receiveShadow = true; root.add(m);
+      const m = new THREE.Mesh(geo, K(lam({ vertexColors: true, map: keep(floorTex()) }), 'snow')); m.receiveShadow = true; root.add(m);
     }
     /* тропа: земля, у пруда — деревянный настил */
     {
       const road = (za, zb, mat, rep, x0, x1, u0, u1, y) => { const geo = new THREE.PlaneGeometry(x1 - x0, zb - za, 1, Math.ceil((zb - za) / D.Fx3D.SEG)).rotateX(-PI / 2).translate((x0 + x1) / 2, y, -(za + zb) / 2), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), uv.getY(i) * (zb - za) / rep); const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; root.add(m); };
-      const dirt = lam({ map: keep(trailTex()) }), wood = lam({ map: keep(plankTex()) });
+      const dirt = K(lam({ map: keep(trailTex()) }), 'snow', { refl: 1 }), wood = K(lam({ map: keep(plankTex()) }), 'wood');
       for (const [a, b, m, rep, y] of [[z0, pz0, dirt, 7, 0], [pz0, pz1, wood, 5, 0.03], [pz1, z1, dirt, 7, 0]]) { road(a, b, m, rep, -2.45, 2.45, 0, 1, y); if (g.rivalLane) road(a, b, m, rep, roadL, -2.45, 0.41, 0.59, y); }
-      for (const xx of [roadL - 0.06, 2.51]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, pz1 - pz0, 1, 1, Math.ceil((pz1 - pz0) / D.Fx3D.SEG)), lam({ color: '#f2f8ff' })); e.position.set(xx, 0.02, -(pz0 + pz1) / 2); e.receiveShadow = true; root.add(e); }
+      for (const xx of [roadL - 0.06, 2.51]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, pz1 - pz0, 1, 1, Math.ceil((pz1 - pz0) / D.Fx3D.SEG)), K(lam({ color: '#f2f8ff' }), 'snow')); e.position.set(xx, 0.02, -(pz0 + pz1) / 2); e.receiveShadow = true; root.add(e); }
     }
     /* общий расстановщик: список {x, z, y, ry, s:[…] | число, c} → InstancedMesh */
     const put = (geo, mat, list, o) => {
@@ -208,32 +208,22 @@
         }
       };
       for (const sd of [-1, 1]) { row(sd, 4.9, 7.4, 6.4, first); row(sd, 8, 14, 3.4, near); row(sd, 15, 26, 2.5, far); row(sd, 26, 40, 2.6, far); }
-      const PINE = ['#ffffff', '#f0f8f2', '#e4f0ee', '#ffffff'], BIR = ['#ffffff', '#eef3ff', '#f7f2ff', '#e6f0fb'], PG = '#4f8f5c';
-      const crownB = [[0, 0, 0, 1.25, 0.46], [0.9, -0.55, 0.25, 0.78, 0.32], [-0.85, -0.35, -0.35, 0.82, 0.34], [0.12, 0.46, -0.1, 0.92, 0.4], [-0.05, 0.92, 0.05, 0.5, 0.33]];
-      const hq = foliage(crownB, 4, 2, PG, 1), hq1 = foliage(crownB, 4, 1, PG, 1); // вблизи крона подробная, дальше 60 м — та же, но проще
-      const hi = foliage([[0, 0, 0, 1.3, 0.5], [0.85, -0.55, 0.25, 0.8, 0.34], [-0.8, -0.35, -0.35, 0.85, 0.36], [0.1, 0.5, -0.1, 0.95, 0.42], [-0.05, 0.95, 0.05, 0.5, 0.34]], 4, 1, PG, 0.95);
-      const lo = foliage([[0, 0, 0, 1.35, 0.55], [0.5, -0.5, 0.2, 0.9, 0.36], [-0.1, 0.65, 0, 0.8, 0.45]], 6, 0, PG, 0.95);
-      const cards = (() => { const l = []; for (let i = 0; i < 3; i++) l.push(new THREE.PlaneGeometry(2, 2.3).translate(0, 0.42, 0).rotateY(i * PI / 3)); const pos = [], nor = [], uv = []; for (const q0 of l) { const q = q0.toNonIndexed(); pos.push(...q.attributes.position.array); uv.push(...q.attributes.uv.array); for (let i = 0; i < q.attributes.position.count; i++) nor.push(0, 1, 0); } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return q; })(), frM = new THREE.MeshBasicMaterial({ map: keep(frostTex()), alphaTest: 0.3, side: THREE.DoubleSide, color: '#e9eefa' });
-      const pineTr = paint(new THREE.CylinderGeometry(0.55, 1, 1, 8, 3).translate(0, 0.5, 0), '#6d5140', '#e0935a'), birTr = new THREE.CylinderGeometry(0.6, 1, 1, 9, 1).translate(0, 0.5, 0), sprTr = paint(new THREE.CylinderGeometry(0.5, 1, 1, 7).translate(0, 0.5, 0), '#5a4032', '#6b4c38');
-      const bark = keep(birchTex()); bark.repeat.set(1, 4); const birM = lam({ map: bark });
-      for (const [set, pc, det] of [[first, hq, true], [near, hi, true], [far, lo, false]]) {
-        const sh = set === first;
-        put(pineTr, VC, set.pine.map((t) => ({ x: t.x, z: t.z, ry: t.ry, rz: (t.t - 0.5) * 0.06, s: [0.24 + t.t * 0.08, t.h * 0.86, 0.24 + t.t * 0.08] })), { cast: sh });
-        const crown = set.pine.map((t) => ({ x: t.x - (t.t - 0.5) * 0.06 * t.h * 0.86, z: t.z, y: t.h * 0.86, ry: t.ry, s: [1.7 + t.t * 0.7, 1.9 + t.t * 0.6, 1.7 + t.t * 0.7], c: PINE[Math.floor(t.t * 3.99)] }));
-        if (sh) { put(hq, VC, crown, { win: { back: 24, front: 60, step: 6 } }); put(hq1, VC, crown, { win: { back: -60, front: 235, step: 6 } }); } else put(pc, VC, crown); if (sh) put(lo.clone(), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), crown.map((q) => Object.assign({}, q, { c: null })), { cast: true });
-        put(birTr, birM, set.birch.map((t) => ({ x: t.x, z: t.z, ry: t.ry, rz: (t.t - 0.5) * 0.1, s: [0.17, t.h * 0.8, 0.17] })), { cast: sh });
-        put(cards, frM, set.birch.map((t) => ({ x: t.x - (t.t - 0.5) * 0.1 * t.h * 0.6, z: t.z, y: t.h * 0.5, ry: t.ry, s: [2 + t.t * 0.8, 2.5 + t.t * 0.9, 2 + t.t * 0.8], c: BIR[Math.floor(t.t * 3.99)] })), { cast: false });
-        put(sprTr, VC, set.spruce.map((t) => ({ x: t.x, z: t.z, s: [0.24, 2.4, 0.24] })), { cast: false });
-        put(det ? spruceGeo(6, 8) : spruceGeo(4, 5), VC, set.spruce.map((t) => ({ x: t.x, z: t.z, y: 1.1, ry: t.ry, s: [2 + t.t * 0.8, t.h * 0.85, 2 + t.t * 0.8], c: ['#ffffff', '#eef6ff', '#e2f0f0'][Math.floor(t.t * 2.99)] })), { cast: sh });
+      // сосны, берёзы в инее и ели из настоящих веток (flora3d.js); вдали — облегчённые
+      for (const [set, o] of [[first, { lod: 62 }], [near, { lod: 26, farCast: true }], [far, { lod: 0, farCast: false }]]) {
+        D.Flora.plant(root, 'pine', set.pine.map((t) => ({ x: t.x, z: t.z, ry: t.ry, rz: (t.t - 0.5) * 0.05, s: [(0.9 + t.t * 0.35) * t.h / 13, t.h / 13], t: t.t })), o);
+        D.Flora.plant(root, 'frost', set.birch.map((t) => ({ x: t.x, z: t.z, ry: t.ry, rz: (t.t - 0.5) * 0.08, s: [(0.85 + t.t * 0.3) * t.h / 11.5, t.h / 11.5], t: t.t })), o);
+        D.Flora.plant(root, 'spruce', set.spruce.map((t) => ({ x: t.x, z: t.z, y: -0.15, ry: t.ry, s: [(0.8 + t.t * 0.35) * t.h / 11, t.h / 10], t: t.t })), o);
       }
       // подлесок: кусты, папоротники, трава у кромки, цветы, мухоморы, пни, валуны
       for (let z = -20; z < L + 120; z += 3.2 + r() * 4.5) { const sd = r() < 0.5 ? -1 : 1, x = sd > 0 ? 4.6 + r() * 6 : -5.6 - r() * 6; if (!inPond(z, x)) bush.push({ x, z, y: 0.35, ry: r() * 6, s: [0.55 + r() * 0.5, 0.5 + r() * 0.35, 0.55 + r() * 0.5], c: ['#ffffff', '#eef4ff', '#f4f0ff'][Math.floor(r() * 3)] }); }
-      put(foliage([[0, 0, 0, 1, 0.8], [0.7, -0.1, 0.2, 0.65, 0.55], [-0.65, -0.12, -0.1, 0.7, 0.55]], 11, 1, '#a8b6c8', 1), VC, bush, { cast: true });
+      D.Flora.plant(root, 'snowbush', bush.map((t) => ({ x: t.x, z: t.z, y: -0.05, ry: t.ry, s: [t.s[0] * 1.7, t.s[1] * 1.9] })), { lod: 40, front: 150 });
       // сугробы по кромке, сухие травинки, рябина со снегирями, снеговики, пни и валуны в шапках
       const drift = [], dry = [], rr = D.rng(3), tuft = [];
       for (let z = -30; z < L + 80; z += 1.7) for (const sd of [-1, 1]) { const x = sd > 0 ? 2.95 + r() * 0.35 : roadL - 0.5 - r() * 0.35; if (z > pz0 && z < pz1 && sd > 0) continue; drift.push({ x, z: z + r() * 0.6, y: -0.05, ry: (r() - 0.5) * 0.3, s: [0.75 + r() * 0.45, 0.16 + r() * 0.2, 1.5 + r() * 1.3] }); }
       for (let z = -30; z < L + 80; z += 2.6) { const sd = r() < 0.5 ? -1 : 1, x = sd > 0 ? 4 + r() * 5 : roadL - 1.6 - r() * 5; if (!inPond(z, x)) drift.push({ x, z, y: -0.1, ry: r() * 6, s: [1.4 + r() * 1.6, 0.22 + r() * 0.4, 1.6 + r() * 2] }); }
-      put(paint(new THREE.SphereGeometry(1, 9, 4, 0, PI * 2, 0, PI / 2), '#e2ecf9', '#ffffff'), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#8fa6c8', emissiveIntensity: 0.22 }), drift, { recv: true });
+      { // сугроб: пологий, с неровным краем
+        const g2 = new THREE.SphereGeometry(1, 20, 8, 0, PI * 2, 0, PI / 2), p2 = g2.attributes.position, v2 = new THREE.Vector3(); for (let i = 0; i < p2.count; i++) { v2.fromBufferAttribute(p2, i); const a = Math.atan2(v2.z, v2.x), k2 = 1 + 0.10 * Math.sin(a * 3 + 1) + 0.06 * Math.sin(a * 7) , h2 = Math.pow(v2.y, 1.35) * (1 + 0.12 * Math.sin(a * 2 + v2.y * 5)); p2.setXYZ(i, v2.x * k2, h2, v2.z * k2); } g2.computeVertexNormals();
+        put(paint(g2, '#f4f8ff', '#ffffff'), K(lam({ vertexColors: true }), 'snow'), drift, { recv: true, cast: true }); }
       for (let i = 0; i < 8; i++) tuft.push([rr() * 6.28, 0.42 + rr() * 0.4, 0.014, 0.08 + rr() * 0.2, (rr() - 0.5) * 0.3, (rr() - 0.5) * 0.3]);
       for (let z = -20; z < L + 60; z += 1.9) { const x = r() < 0.5 ? 3.4 + r() * 3 : roadL - 1 - r() * 3; if (!inPond(z, x)) dry.push({ x, z, ry: r() * 6, s: 0.8 + r() * 0.7 }); }
       put(blades(tuft, '#a07a48', '#f0dcae'), VC2, dry);

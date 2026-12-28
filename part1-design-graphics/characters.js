@@ -178,8 +178,11 @@
   /* Шейдер одежды. instanced: поза и цвета — из строки float-текстуры; иначе цвета — uniform, скиннинг — обычный. */
   const KIT_FRAG = `
     float dAA(float f) { float w = fwidth(f) * 0.75 + 1e-5; return smoothstep(-w, w, f); }
+    float dMt = 0.0; // 0 кожа, 1 ткань, 2 волосы, 3 кроссовок, 4 подошва, 5 гладкое
+    #define vBy vBp.y
     vec3 dKit() {
-      if (vPart > 0.5) return dKC(7 + int(vPart + 0.5)).rgb;
+      if (vPart > 0.5) { dMt = vPart < 1.5 ? 3.0 : vPart < 2.5 ? 4.0 : vPart > 3.5 && vPart < 4.5 ? 2.0 : 5.0; return dKC(7 + int(vPart + 0.5)).rgb; }
+      dMt = max(max(step(0.0, vKit.z), step(0.0, vKit.y)), step(0.0, vKit.x) * max(dKC(5).a, step(0.0, vKit2.x))); if (dKC(3).a < 0.75) dMt = 1.0; if (vKit.w > 0.0) dMt = 2.0; if (vKit2.w > 0.0 && dKC(10).a > 0.5) dMt = 1.0;
       vec3 c = dKC(0).rgb;
       c = mix(c, dKC(3).rgb, dAA(vKit.z));
       c = mix(c, mix(dKC(2).rgb, dKC(7).rgb, dAA(vKit2.z)), dAA(vKit.y));
@@ -191,7 +194,19 @@
       vec4 cp = dKC(10); c = mix(c, cp.rgb, dAA(vKit2.w) * cp.a);
       return c;
     }`;
-  const RIM_GLSL = '  { float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0); gl_FragColor.rgb += vec3(1.0, 0.93, 0.88) * fr * 0.34; }';
+  // поверхность тела: кожа с лёгкой неровностью, ткань со складками, пряди, протектор
+  const BODY_GLSL = `
+#ifdef USE_FOG
+    void cBody(inout vec3 alb, inout vec3 n, inout float rough, inout float metal, inout float ao) {
+      float far = smoothstep(9.0, 30.0, vFogDepth); vec3 bn = abs(cross(dFdx(vBp), dFdy(vBp))); vec2 uv = bn.x > bn.z && bn.x > bn.y ? vBp.zy : bn.z > bn.y ? vBp.xy : vBp.xz; vec4 e = cDet(7.0, uv * 1.3);
+      if (dMt < 0.5) { vec4 p = cDet(1.0, uv * 5.0); alb *= (0.88 + 0.24 * e.r) * mix(vec3(1.0), vec3(1.08, 0.93, 0.90), e.a * 0.7); rough = 0.44 + 0.2 * p.a; n = cBump(n, uv, (p.gb - 0.5) * 0.16 * (1.0 - far)); cSkin = 1.0; }
+      else if (dMt < 1.5) { vec4 a = cDet(4.0, uv * vec2(1.35, 1.05) + 0.17), b = cDet(4.0, uv.yx * 2.7 + 0.4); n = cBump(n, uv, ((a.gb - 0.5) * 2.3 + (b.bg - 0.5) * 1.0) * (1.0 - far)); rough = 0.9; alb *= 0.90 + 0.2 * a.r; ao *= 0.82 + 0.36 * a.r - 0.18 * a.r; cSheen = 1.0; }
+      else if (dMt < 2.5) { vec4 h = cDet(2.0, uv.yx * vec2(0.6, 2.4)); alb *= 0.45 + 1.1 * h.r; rough = 0.46; n = cBump(n, uv, (h.gb - 0.5) * 1.1 * (1.0 - far)); }
+      else if (dMt < 3.5) { vec4 a = cDet(1.0, uv * 3.0); alb *= 0.84 + 0.2 * a.r; rough = 0.62; n = cBump(n, uv, (a.gb - 0.5) * 0.4 * (1.0 - far)); }
+      else if (dMt < 4.5) { if (vBp.y < 0.010) { float t = step(0.42, fract(vBp.z * 30.0 + abs(fract(vBp.x * 14.0) - 0.5) * 1.4)); alb = mix(vec3(0.018, 0.018, 0.022), mix(vec3(0.05, 0.05, 0.056), vec3(0.42, 0.62, 0.03), step(0.55, fract(vBp.z * 3.1 + 0.3))), t); rough = 0.85; } else rough = 0.6; }
+      else rough = 0.16; }
+#endif`;
+  const RIM_GLSL = '\n#ifndef USE_FOG\n  { float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0); gl_FragColor.rgb += vec3(1.0, 0.93, 0.88) * fr * 0.34; }\n#endif\n';
   const SKIN_VERT = `
     uniform highp sampler2D dPose; attribute vec4 dBone; attribute vec4 dWgt;
     mat4 dBoneM(float b) { int x = int(b + 0.5) * 3; return transpose(mat4(texelFetch(dPose, ivec2(x, gl_InstanceID), 0), texelFetch(dPose, ivec2(x + 1, gl_InstanceID), 0), texelFetch(dPose, ivec2(x + 2, gl_InstanceID), 0), vec4(0.0, 0.0, 0.0, 1.0))); }
@@ -200,17 +215,19 @@
   function kitMaterial(instanced, uniforms) {
     const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72, metalness: 0 });
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, uniforms);
+      Object.assign(sh.uniforms, uniforms); if (D.Cine) D.Cine.attach(sh, m);
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 kit; attribute vec4 kit2; attribute float part; varying vec4 vKit; varying vec4 vKit2; varying float vPart; varying float vBy; varying vec2 vShUv;\n' +
+        .replace('#include <common>', '#include <common>\nattribute vec4 kit; attribute vec4 kit2; attribute float part; varying vec4 vKit; varying vec4 vKit2; varying float vPart; varying vec3 vBp; varying vec2 vShUv;\n' +
           (instanced ? 'flat varying int vInst;' + SKIN_VERT : 'uniform vec4 dCols[16]; vec4 dKC(int k) { return dCols[k]; }'))
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + (instanced ? 'mat4 dS = dSkinM(); objectNormal = mat3(dS) * objectNormal;' : ''))
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (instanced ? 'transformed = (dS * vec4(transformed, 1.0)).xyz; vInst = gl_InstanceID;' : '') + ' vKit = kit; vKit2 = kit2; vPart = part; vBy = position.y; vShUv = uv;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (instanced ? 'transformed = (dS * vec4(transformed, 1.0)).xyz; vInst = gl_InstanceID;' : '') + ' vKit = kit; vKit2 = kit2; vPart = part; vBp = position; vShUv = uv;')
         .replace('#include <project_vertex>', '#include <project_vertex>\n if (part > 0.5 && dKC(7 + int(part + 0.5)).a < 0.5) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec4 vKit; varying vec4 vKit2; varying float vPart; varying float vBy; varying vec2 vShUv;\n' +
+        .replace('#include <common>', '#include <common>\nvarying vec4 vKit; varying vec4 vKit2; varying float vPart; varying vec3 vBp; varying vec2 vShUv;\n' +
           (instanced ? 'flat varying int vInst; uniform highp sampler2D dPose; vec4 dKC(int k) { return texelFetch(dPose, ivec2(' + (NB * 3) + ' + k, vInst), 0); } vec3 dShirtTex() { return vec3(1.0); }'
             : 'uniform vec4 dCols[16]; uniform sampler2D dShirtMap; vec4 dKC(int k) { return dCols[k]; } vec3 dShirtTex() { return texture2D(dShirtMap, vShUv).rgb; }') + KIT_FRAG)
+        .replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n' + BODY_GLSL)
+        .replace('#include <lights_physical_fragment>', THREE.ShaderChunk.lights_physical_fragment.replace('cSurf(', 'cBody('))
         .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= dKit();')
         .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n' + RIM_GLSL);
     };
@@ -401,7 +418,7 @@
   };
 
   // Мягкий свет по контуру, как в Zwift: фигуры отделяются от фона, не меняя освещение сцены
-  const RIM = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n' + RIM_GLSL); };
+  const RIM = function (sh) { if (D.Cine) D.Cine.attach(sh, this); sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n' + RIM_GLSL); };
   C.rim = (m) => { m.onBeforeCompile = RIM; return m; };
 
   /* ---------- одиночная фигура (герой): подробная сетка, обычный скиннинг, майка с рисунком ---------- */

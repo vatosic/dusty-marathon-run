@@ -9,6 +9,7 @@
   const Z = (z) => -z; // мировая координата → Three.js (вперёд = −z)
 
   function std(color, extra) { return new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.85, metalness: 0 }, extra || {})); }
+  const K = (m, k, o) => (D.Cine ? D.Cine.kind(m, k, o) : m); // вид материала — см. cine3d.js
   function lambert(color, extra) { return new THREE.MeshLambertMaterial(Object.assign({ color }, extra || {})); }
 
   function boxAt(geo, mat, x0, x1, y0, y1, z0, z1) {
@@ -43,7 +44,7 @@
         colors.set([c.r, c.g, c.b], i * 3);
       }
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      const m = new THREE.Mesh(geo, lambert('#ffffff', { vertexColors: true }));
+      const m = new THREE.Mesh(geo, K(lambert('#ffffff', { vertexColors: true }), 'grass'));
       m.receiveShadow = true; root.add(m);
     }
     const strip = (x0, x1, y, mat, rep) => {
@@ -53,8 +54,8 @@
     };
     // слева от трёх полос игрока — дорожка соперников (игрок тоже может по ней бежать), тротуар уже
     const RL = !!g.rivalLane, roadL = RL ? D.RIVAL_LANE.left : -2.45;
-    strip(-7.5, roadL - 0.3, 0.06, lambert('#ffffff', { map: T.tiles('#e2c9ae', 'rgba(120,80,90,0.30)') }), [(roadL - 0.3 + 7.5) / 1.6, len / 1.6]);
-    strip(2.75, 6.2, 0.06, lambert('#ffffff', { map: T.tiles('#dcbfae', 'rgba(110,70,90,0.30)') }), [2, len / 1.6]);
+    strip(-7.5, roadL - 0.3, 0.06, K(lambert('#ffffff', { map: T.tiles('#e2c9ae', 'rgba(120,80,90,0.30)') }), 'stone'), [(roadL - 0.3 + 7.5) / 1.6, len / 1.6]);
+    strip(2.75, 6.2, 0.06, K(lambert('#ffffff', { map: T.tiles('#dcbfae', 'rgba(110,70,90,0.30)') }), 'stone'), [2, len / 1.6]);
     // дорога: асфальт до Лужников и после, между ними — беговое покрытие (куски встык, без наложения)
     {
       const ta = D.kmToZ(D.TRACK_KM[0]), tb = D.kmToZ(D.TRACK_KM[1]);
@@ -64,7 +65,7 @@
         const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), uv.getY(i) * repY);
         const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; root.add(m);
       };
-      const asph = lambert('#ffffff', { map: T.asphalt() }), tart = lambert('#ffffff', { map: T.tartan() });
+      const asph = K(lambert('#ffffff', { map: T.asphalt() }), 'asphalt'), tart = K(lambert('#ffffff', { map: T.tartan() }), 'tartan');
       const lanes = (x0, x1, u0, u1) => {
         road(z0, ta, asph, (ta - z0) / 8, x0, x1, u0, u1); road(tb, z1, asph, (z1 - tb) / 8, x0, x1, u0, u1);
         road(ta, tb, tart, (tb - ta) / 6, x0, x1, u0, u1);
@@ -76,7 +77,7 @@
     }
     // бордюр как на гоночной трассе: розово-белый, по 2 метра
     const curbT = T.curb().clone(); curbT.needsUpdate = true; curbT.repeat.set(1, len / 4);
-    const curbMat = lambert('#ffffff', { map: curbT }), curbSide = lambert('#d9c9d6');
+    const curbMat = K(lambert('#ffffff', { map: curbT }), 'stone'), curbSide = K(lambert('#d9c9d6'), 'stone');
     for (const [a, b] of [[roadL - 0.3, roadL], [2.45, 2.75]]) { const m = boxAt(longBox, [curbSide, curbSide, curbMat, curbSide, curbSide, curbSide], a, b, 0, 0.14, z0, z1); m.receiveShadow = true; root.add(m); }
     if (RL) {
       // разделитель: прерывистая белая линия — через неё можно перебегать (штрих 3 м, просвет 3 м)
@@ -88,9 +89,9 @@
     // гранитный парапет
     {
       const gt = T.granite().clone(); gt.needsUpdate = true; gt.repeat.set(len / 4, 1);
-      const m = boxAt(longBox, lambert('#ffffff', { map: gt }), 6.2, 6.9, 0, 1.0, z0, z1); m.castShadow = true; m.receiveShadow = true; root.add(m);
-      const top = boxAt(longBox, lambert('#f0dfcf'), 6.15, 6.95, 1.0, 1.08, z0, z1); root.add(top);
-      const posts = new THREE.InstancedMesh(unitBox, lambert('#9b8f86'), sc.posts.length);
+      const m = boxAt(longBox, K(lambert('#ffffff', { map: gt }), 'stone'), 6.2, 6.9, 0, 1.0, z0, z1); m.castShadow = true; m.receiveShadow = true; root.add(m);
+      const top = boxAt(longBox, K(lambert('#f0dfcf'), 'stone'), 6.15, 6.95, 1.0, 1.08, z0, z1); root.add(top);
+      const posts = new THREE.InstancedMesh(unitBox, K(lambert('#9b8f86'), 'stone'), sc.posts.length);
       const mt = new THREE.Matrix4();
       sc.posts.forEach((p, i) => { mt.compose(new THREE.Vector3(6.55, 0, Z(p.z)), new THREE.Quaternion(), new THREE.Vector3(0.42, 1.32, 0.42)); posts.setMatrixAt(i, mt); });
       posts.frustumCulled = false; posts.castShadow = true; root.add(posts);
@@ -99,10 +100,10 @@
     {
       const wt = T.water().clone(); wt.needsUpdate = true; wt.repeat.set(10, len / 26);
       const geo = new THREE.PlaneGeometry(260, len, 1, SEG).rotateX(-PI / 2).translate(6.9 + 130, -2.3, -(z0 + len / 2));
-      const mat = new THREE.MeshPhongMaterial({ color: '#5cc3e0', map: wt, shininess: 90, specular: '#e0f6ff' });
+      const mat = K(new THREE.MeshPhongMaterial({ color: '#5cc3e0', map: D.Cine ? null : wt, shininess: 90, specular: '#e0f6ff' }), 'water');
       root.add(new THREE.Mesh(geo, mat));
       state.water = wt;
-      const wall = boxAt(longBox, lambert('#a08a86'), 6.9, 7.1, -2.3, 1.0, z0, z1); root.add(wall);
+      const wall = boxAt(longBox, K(lambert('#a08a86'), 'stone'), 6.9, 7.1, -2.3, 1.0, z0, z1); root.add(wall);
     }
 
     /* ---- здания: стили по районам, две линии застройки; том берег ---- */
@@ -122,9 +123,9 @@
       }
       far.build(root, true);
       // Воробьёвы горы напротив Лужников
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, PI * 2, 0, PI / 2), lambert('#6fae58'));
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, PI * 2, 0, PI / 2), K(lambert('#6fae58'), 'grass'));
       hill.scale.set(60, 26, 380); hill.position.set(110, -2.3, Z(D.kmToZ(25.2))); root.add(hill);
-      const bank = boxAt(longBox, lambert('#86b06a'), 74, 300, -2.3, -1.4, z0, z1); root.add(bank);
+      const bank = boxAt(longBox, K(lambert('#86b06a'), 'grass'), 74, 300, -2.3, -1.4, z0, z1); root.add(bank);
     }
     // Кремлёвская стена
     {
@@ -159,24 +160,11 @@
 
     /* ---- деревья и фонари ---- */
     {
-      const n = sc.trees.length;
-      const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.18, 1, 6).translate(0, 0.5, 0), lambert('#5a4030'), n);
-      const crownMat = new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true });
-      const rounds = sc.trees.filter((t) => t.kind !== 'poplar'), tall = sc.trees.filter((t) => t.kind === 'poplar');
-      const crownA = new THREE.InstancedMesh(D.Fx3D.crown(5, false), crownMat, Math.max(1, rounds.length)), crownB = new THREE.InstancedMesh(D.Fx3D.crown(8, true), crownMat, Math.max(1, tall.length));
-      crownA.count = rounds.length; crownB.count = tall.length;
-      const mt = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), v = new THREE.Vector3(), s = new THREE.Vector3();
-      sc.trees.forEach((t, i) => {
-        const h = t.h;
-        mt.compose(v.set(t.x, 0, Z(t.z)), q, s.set(1, h * 0.5, 1)); trunk.setMatrixAt(i, mt);
-      });
-      const GREEN = ['#58b83e', '#74cc3f', '#3fa650', '#93d343'], up = new THREE.Vector3(0, 1, 0), tq = new THREE.Quaternion();
-      rounds.forEach((t, i) => { tq.setFromAxisAngle(up, t.tone * 6.28); const k = 1.55 + t.tone * 0.35; mt.compose(v.set(t.x - 0.25, t.h * 0.72, Z(t.z)), tq, s.set(k, t.h * 0.3, k)); crownA.setMatrixAt(i, mt); crownA.setColorAt(i, c.set(GREEN[Math.floor(t.tone * 3.99)])); });
-      tall.forEach((t, i) => { tq.setFromAxisAngle(up, t.tone * 6.28); mt.compose(v.set(t.x, t.h * 0.66, Z(t.z)), tq, s.set(1.15, t.h * 0.36, 1.15)); crownB.setMatrixAt(i, mt); crownB.setColorAt(i, c.set(GREEN[Math.floor(t.tone * 3.99)])); });
-      for (const im of [trunk, crownA, crownB]) { im.frustumCulled = false; root.add(im); }
-      trunk.castShadow = crownA.castShadow = true;
+      const mt = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();
+      const T1 = (t, h) => ({ x: t.x - 0.25, z: t.z, ry: t.tone * 40, s: [(0.92 + t.tone * 0.3) * (t.h / h) * 1.08, t.h / h * 1.18], t: t.tone });
+      D.Flora.plant(root, 'linden', sc.trees.filter((t) => t.kind !== 'poplar').map((t) => T1(t, 7)), { front: 330 }); D.Flora.plant(root, 'poplar', sc.trees.filter((t) => t.kind === 'poplar').map((t) => T1(t, 7.4)), { front: 330 });
       const ln = sc.lamps.length;
-      const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.09, 1, 6).translate(0, 0.5, 0), lambert('#2d2f38'), ln);
+      const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.09, 1, 6).translate(0, 0.5, 0), K(lambert('#2d2f38', { roughness: 0.42, metalness: 0.6 }), 'metal'), ln);
       const arm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.07, 0.07).translate(-0.45, 0, 0), lambert('#2d2f38'), ln);
       const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 12, 8).scale(1.3, 0.6, 1), new THREE.MeshBasicMaterial({ color: '#fff4cf' }), ln);
       const qq = new THREE.Quaternion();
@@ -439,6 +427,9 @@
   /* ---- небо, солнце, облака, дальние силуэты (общие для всех трасс) ---- */
   W3.sky = function (scene, state) {
     const T = D.Tex;
+    // небо, солнце и облака теперь рисует cine3d.js; здесь остаются только дальние силуэты
+    if (D.Cine) { state.sky = new THREE.Object3D(); state.sun = new THREE.Object3D(); state.sun.material = { color: new THREE.Color() }; state.clouds = []; }
+    else {
       const skyMat = new THREE.ShaderMaterial({
         uniforms: { top: { value: new THREE.Color('#1f7df0') }, mid: { value: new THREE.Color('#6cc3ff') }, hor: { value: new THREE.Color('#d6f0ff') } },
         vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -455,6 +446,7 @@
         cl.scale.set(90 + i * 12, 40 + i * 4, 1); scene.add(cl);
         state.clouds.push({ s: cl, a: -0.9 + i * 0.32, h: 70 + (i % 3) * 30 });
       }
+    }
       state.backdrops = {};
       for (const k of ['city', 'mgu', 'kremlin']) {
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.backdrop(k), fog: false, depthWrite: false, transparent: true, opacity: 0 }));
@@ -466,6 +458,7 @@
   const SKY = { a: new THREE.Color('#5b4be8'), b: new THREE.Color('#ff93c0'), c: new THREE.Color('#ffd0b4') }; // золотой час к финишу
   W3.skyUpdate = function (st, cam, t, km) {
     // небо: летний день → золотой час к финишу
+    if (D.Cine) { st.sunDir = D.Cine.sunDir(); return; }
     const late = D.clamp((km - 26) / 16, 0, 1);
     const u = st.sky.material.uniforms;
     u.top.value.set(D.R.sky ? D.R.sky[0] : '#1f7df0').lerp(DUSK(0), late);

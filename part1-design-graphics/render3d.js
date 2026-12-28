@@ -14,11 +14,11 @@
     { dpr: 1.15, crowdShadow: false, shadows: true }, { dpr: 1.15, crowdShadow: false, shadows: false }];
   let qLevel = 0;
   let renderer, scene, camera, overlay, octx, W = 1, H = 1, dpr = 1, odpr = 1, maxDpr = 1, reduced = false, time = 0, pitch = 0.2;
-  let hemi, sun, bits, blobs, fxLite = false, world = null, crowd = null, crowdFar = null, player = null, curGame = null;
+  let hemi, sun, sunFar, farZ = 1e9, bits, blobs, fxLite = false, world = null, crowd = null, crowdFar = null, player = null, curGame = null;
   const camState = { x: 0, y: 3.4, back: 6.9 };
   const pools = {};
   const speedLines = [];
-  const v3 = new THREE.Vector3();
+  const v3 = new THREE.Vector3(), C3 = D.Cine;
 
   R.supported = function () {
     try {
@@ -30,25 +30,27 @@
 
   R.init = function (canvas, overlayCanvas) {
     D.Fx3D.patch(); // до первого шейдера: изгиб мира и цветокоррекция
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // сглаживание — в холсте cine3d.js
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    D.Fx3D.env = D.Fx3D.envMap(renderer);
+    D.Fx3D.env = null; C3.init(renderer); // отражения — от посчитанного неба трассы
     overlay = overlayCanvas; octx = overlay.getContext('2d');
     reduced = !!(G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches);
     scene = new THREE.Scene();
     scene.fog = new THREE.Fog('#d6f0ff', 110, 330);
     camera = new THREE.PerspectiveCamera(65, 1, 0.3, 600);
     camera.rotation.order = 'YXZ';
-    hemi = new THREE.HemisphereLight('#d9ecff', '#a5809a', 0.66); scene.add(hemi);
-    const fill = new THREE.DirectionalLight('#ffe6f2', 0.25); fill.position.set(-4, 3, 6); scene.add(fill);
+    hemi = new THREE.HemisphereLight('#d9ecff', '#a5809a', 0.66); // рассеянный свет считает cine3d.js
     sun = new THREE.DirectionalLight('#ffedc4', 0.95);
     sun.castShadow = true;
     const coarse = G.matchMedia && G.matchMedia('(pointer: coarse)').matches;
     sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
     const sc = sun.shadow.camera; sc.left = -16; sc.right = 16; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 140;
-    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+    sun.shadow.bias = -0.00012; sun.shadow.normalBias = 0.03;
     scene.add(sun); scene.add(sun.target);
+    // дальняя тень: дома и деревья до 170 единиц вперёд; обновляется раз в несколько метров пути
+    sunFar = new THREE.DirectionalLight('#000000', 0); sunFar.castShadow = true; sunFar.shadow.mapSize.set(1024, 1024); sunFar.shadow.bias = -0.0006; sunFar.shadow.normalBias = 0.12; sunFar.shadow.autoUpdate = false; scene.add(sunFar); scene.add(sunFar.target);
+    C3.addSky(scene);
     crowd = new D.Chars.Crowd(scene, 130);
     // танцпол Лужников и рейв-точек — отдельная толпа без теней: там до сотни человек разом, и на iPhone именно эта зона
     // просаживала кадры (тень — второй проход по всем фигурам)
@@ -74,7 +76,7 @@
     maxDpr = Math.min(G.devicePixelRatio || 1, coarse ? 1.5 : 2); // при сглаживании ×4 разницы с 1,75 почти не видно, точек на треть меньше
     dpr = Math.min(maxDpr, QL[qLevel].dpr);
     W = G.innerWidth; H = G.innerHeight;
-    renderer.setPixelRatio(dpr); renderer.setSize(W, H, false);
+    renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); C3.resize(W * dpr, H * dpr);
     // слой с именами и линиями скорости — в своём разрешении: оно не меняется, когда 3D-картинку огрубляем ради скорости
     // (иначе имена уезжают от бегунов, а незатёртая часть слоя копит «шлейфы» — так было на iPhone 09.12.2026)
     odpr = Math.min(G.devicePixelRatio || 1, 1.75);
@@ -185,24 +187,23 @@
   }
   function makeObstacle(type) {
     const grp = new THREE.Group();
+    // сырое пятно вокруг лужи: край растворяется
+    const damp = (w, l) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-PI / 2), std('#121116', { roughness: 0.3, transparent: true, opacity: 0.7, depthWrite: false, map: D.Tex.radial('rgba(255,255,255,1)', 'rgba(255,255,255,0)') })); o.position.y = 0.009; grp.add(o); };
     if (type === 'widepuddle') {
       // одна большая лужа на две полосы: свой вытянутый контур, вода, блики, круги
       const pts = (k) => { const sh = new THREE.Shape(); for (let i = 0; i <= 64; i++) { const a = i / 64 * PI * 2, q = 1 + 0.07 * Math.sin(a * 3 + 1.1) + 0.06 * Math.sin(a * 5 + 0.4) + 0.03 * Math.sin(a * 9); const x = Math.cos(a) * (1.3 * q + k), y = Math.sin(a) * (0.44 * q + k * 0.7); if (i) sh.lineTo(x, y); else sh.moveTo(x, y); } return new THREE.ShapeGeometry(sh).rotateX(-PI / 2); };
       const layer = (k, y, m) => { const o = new THREE.Mesh(pts(k), m); o.position.y = y; grp.add(o); };
-      layer(0.12, 0.016, new THREE.MeshBasicMaterial({ color: '#4d4a6b', transparent: true, opacity: 0.55, depthWrite: false }));
-      layer(0.04, 0.02, new THREE.MeshBasicMaterial({ color: '#d8f6ff' }));
-      layer(0, 0.026, std('#27b3f2', { roughness: 0.06, metalness: 0.25, envMapIntensity: 1.1 }));
-      for (const [x, z, l] of [[-0.62, -0.17, 0.34], [0.5, -0.2, 0.22], [0.82, 0.06, 0.12]]) { const hl = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, l, 4, 8).rotateZ(PI / 2).scale(1, 0.05, 1), new THREE.MeshBasicMaterial({ color: '#ffffff' })); hl.position.set(x, 0.034, z); grp.add(hl); }
+      damp(3.5, 1.45); layer(0.05, 0.013, std('#17161c', { roughness: 0.25, transparent: true, opacity: 0.5, depthWrite: false }));
+      layer(0, 0.020, C3.kind(std('#0a0d10', { roughness: 0.03 }), 'puddle'));
+      for (const [x, z, l] of []) { const hl = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, l, 4, 8).rotateZ(PI / 2).scale(1, 0.05, 1), new THREE.MeshBasicMaterial({ color: '#ffffff' })); hl.position.set(x, 0.034, z); grp.add(hl); }
       const r = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, depthWrite: false }));
       r.position.set(0.3, 0.036, 0.05); grp.add(r); grp.userData.ripple = r;
     } else if (type === 'puddle') {
       // лужа: неровный край, глянцевая вода с отражением неба, светлая кромка, круги
       const pts = (k) => { const sh = new THREE.Shape(); for (let i = 0; i <= 40; i++) { const a = i / 40 * PI * 2, r = k * (1 + 0.1 * Math.sin(a * 3 + 0.6) + 0.07 * Math.sin(a * 5 + 2)); const x = Math.cos(a) * r * 0.68, y = Math.sin(a) * r * 0.42; i ? sh.lineTo(x, y) : sh.moveTo(x, y); } return new THREE.ShapeGeometry(sh, 1).rotateX(-PI / 2); };
       const layer = (k, y, m) => { const o = new THREE.Mesh(pts(k), m); o.position.y = y; grp.add(o); return o; };
-      layer(1.12, 0.012, new THREE.MeshBasicMaterial({ color: '#4d4a6b', transparent: true, opacity: 0.55, depthWrite: false }));
-      layer(1.0, 0.018, new THREE.MeshBasicMaterial({ color: '#d8f6ff' }));
-      layer(0.92, 0.024, std('#27b3f2', { roughness: 0.06, metalness: 0.25, envMapIntensity: 1.1 }));
-      const hl = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.24, 4, 8).rotateZ(PI / 2).scale(1, 0.05, 1), new THREE.MeshBasicMaterial({ color: '#ffffff' })); hl.position.set(-0.22, 0.03, -0.16); grp.add(hl);
+      damp(1.95, 1.3); layer(1.04, 0.013, std('#17161c', { roughness: 0.25, transparent: true, opacity: 0.5, depthWrite: false }));
+      layer(0.96, 0.020, C3.kind(std('#0a0d10', { roughness: 0.03 }), 'puddle'));
       const r = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, depthWrite: false }));
       r.position.y = 0.032; grp.add(r); grp.userData.ripple = r;
     } else if (type.indexOf('fanbarrier') === 0) {
@@ -354,8 +355,8 @@
       was.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; // предметы дальних районов тоже собираем заранее
       onePass(o);
     });
-    const au = renderer.shadowMap.autoUpdate, sc = sun.castShadow; renderer.shadowMap.autoUpdate = true; sun.castShadow = true; // и тени тоже: их шейдеры иначе собираются на бегу
-    renderer.render(scene, camera); renderer.shadowMap.autoUpdate = au; sun.castShadow = sc;
+    const au = renderer.shadowMap.autoUpdate, sc = sun.castShadow; renderer.shadowMap.autoUpdate = true; sun.castShadow = true; sunFar.shadow.needsUpdate = true; farZ = 1e9; // и тени тоже: их шейдеры иначе собираются на бегу
+    C3.render(scene, camera, sun, sunFar); renderer.shadowMap.autoUpdate = au; sun.castShadow = sc;
     for (const [o, v, f, n] of was) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; }
   }
   // призовые вещи героя: on — что надето (копилка в main.js); на Луне без шлема нельзя
@@ -384,7 +385,8 @@
   function setQuality(l) {
     const q = QL[l]; qLevel = l;
     const nd = Math.min(maxDpr, q.dpr);
-    if (nd !== dpr) { dpr = nd; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); }
+    if (nd !== dpr) { dpr = nd; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); C3.resize(W * dpr, H * dpr); }
+    C3.setLevel(l);
     if (crowd && crowd.setShadow) crowd.setShadow(q.crowdShadow);
     // Тени целиком НЕ выключаем: это пересборка всех шейдеров разом — на iPhone игра замирала (27.12.2026, Лужники).
     // На самой лёгкой ступени карта теней просто обновляется через два кадра на третий (см. R.render)
@@ -411,6 +413,17 @@
   R._setQuality = (l) => { qLock = true; setQuality(Math.max(0, Math.min(QL.length - 1, l))); }; // для проверок в браузере
   D._scene = () => scene; R._renderer = () => renderer; // для проверок
   R.quality = () => ({ level: qLevel, ft: ftAvg });
+  // карта тени по участку дороги: [влево, вправо, назад, вперёд, высота предметов]; сетка привязана к своим точкам — край тени не дрожит на бегу
+  const SH_NEAR = [-8.5, 8.5, 4, 30, 2.6], SH_FAR = [-34, 34, -14, 185, 16], sR = new THREE.Vector3(), sU = new THREE.Vector3(), sC = new THREE.Vector3();
+  function aimShadow(l, sd, px, pz, b) {
+    sR.set(0, 1, 0).cross(sd).normalize(); sU.copy(sd).cross(sR).normalize(); let r0 = 1e9, r1 = -1e9, u0 = 1e9, u1 = -1e9;
+    for (let i = 0; i < 8; i++) { sC.set(b[i & 1], i & 2 ? b[4] : 0, i & 4 ? b[2] : -b[3]); const r = sC.dot(sR), v = sC.dot(sU); r0 = Math.min(r0, r); r1 = Math.max(r1, r); u0 = Math.min(u0, v); u1 = Math.max(u1, v); }
+    const cam = l.shadow.camera, w = (r1 - r0) / 2, h = (u1 - u0) / 2, n = l.shadow.mapSize.x, tr = 2 * w / n, tu = 2 * h / n;
+    if (cam.right !== w || cam.top !== h) { cam.left = -w; cam.right = w; cam.top = h; cam.bottom = -h; cam.near = 1; cam.far = 260; cam.updateProjectionMatrix(); }
+    sC.set(px, 0, Z(pz)).addScaledVector(sR, (r0 + r1) / 2).addScaledVector(sU, (u0 + u1) / 2);
+    const a = sC.dot(sR), c = sC.dot(sU); sC.addScaledVector(sR, Math.round(a / tr) * tr - a).addScaledVector(sU, Math.round(c / tu) * tu - c);
+    l.target.position.copy(sC); l.target.updateMatrixWorld(); l.position.copy(sC).addScaledVector(sd, 130);
+  }
   R.render = function (g, dt, state) {
     R.prepare(g);
     adapt();
@@ -441,13 +454,10 @@
     D.World3D.update(world, g, camera, time, km);
     // свет и туман
     const late = clamp((km - 26) / 16, 0, 1);
-    scene.fog.color.set(D.R.fog ? D.R.fog[0] : '#d6f0ff').lerp(D.R.late ? LATE2.set(D.R.late) : LATE_FOG, late); scene.fog.near = D.R.fog ? D.R.fog[1] : 110; scene.fog.far = D.R.fog ? D.R.fog[2] : 330;
-    sun.color.set(D.R.sun || '#ffedc4').lerp(D.R.sun ? LATE2.set(D.R.sun) : LATE_SUN, late);
-    if (D.R.light) { sun.intensity = D.R.light[0]; hemi.intensity = D.R.light[1]; hemi.color.set(D.R.light[2]); hemi.groundColor.set(D.R.light[3]); } else if (sun.intensity !== 0.95) { sun.intensity = 0.95; hemi.intensity = 0.66; hemi.color.set('#d9ecff'); hemi.groundColor.set('#a5809a'); }
-    const sd = world.sunDir || v3.set(0.45, 0.42, -1).normalize();
-    sun.position.set(g.px + sd.x * 60, sd.y * 60 + 6, Z(g.pz) + sd.z * 60);
-    sun.target.position.set(g.px, 0, Z(g.pz + 8));
-    sun.target.updateMatrixWorld();
+    scene.fog.near = D.R.fog ? D.R.fog[1] : 110; scene.fog.far = D.R.fog ? D.R.fog[2] : 330;
+    C3.frame(g.route || 'moscow', camera, time, late); const sd = C3.sunDir();
+    aimShadow(sun, sd, g.px * 0.5, g.pz, SH_NEAR);
+    if (Math.abs(g.pz - farZ) > 9) { farZ = g.pz; aimShadow(sunFar, sd, 0, g.pz, SH_FAR); sunFar.shadow.needsUpdate = true; }
 
     if (warm) { poolsBegin(); warmUp(g); }
     renderer.shadowMap.autoUpdate = QL[qLevel].shadows; if (!QL[qLevel].shadows && ++frameN % 3 === 0) renderer.shadowMap.needsUpdate = true;
@@ -647,7 +657,7 @@
     poolsEnd();
     crowd.end(renderer); blobs.end(); bits.update(dt);
 
-    renderer.render(scene, camera);
+    C3.lens.speed = reduced ? 0 : clamp((g.speed - 15) / 12, 0, 1) * 0.55 + (g.boostT > 0 ? 0.45 : 0); C3.render(scene, camera, sun, sunFar);
     if (cut >= 0) { cutOverlay(cut, dt); return; }
     drawOverlay(g, dt, labels);
     D.Msg.draw(octx, W, H, dt);

@@ -10,53 +10,51 @@
   const std = (color, extra) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.8 }, extra || {}));
   const shade = (hex, k) => { const c = new THREE.Color(hex); c.r = Math.min(1, c.r * (1 + k)); c.g = Math.min(1, c.g * (1 + k)); c.b = Math.min(1, c.b * (1 + k)); return '#' + c.getHexString(); };
 
-  /* Фасады: окна, руст, наличники, кирпич и стекло считаются в шейдере по мировым координатам; стиль — атрибут aStyle */
-  const FACADE_GLSL = `
-    float st = floor(vStyle + 0.5);
-    vec3 base = diffuseColor.rgb;
-    if (vWN.y > 0.5) { diffuseColor.rgb *= 0.62; }
-    else if (vWN.y > -0.5) {
-      float u = abs(vWN.x) > 0.5 ? vWPos.z : vWPos.x;
-      float y = vWPos.y;
-      if (st > 3.5 && st < 4.5) {
-        // стекло: витраж с перекрытиями и импостами, в нём отражается небо
-        float fv = fract(y / 3.6), fu = fract(u / 1.6);
-        vec3 sky = mix(vec3(0.55, 0.7, 0.86), vec3(0.86, 0.92, 0.98), clamp(y / 70.0, 0.0, 1.0));
-        vec3 glass = mix(winColor * 1.6, sky, 0.55 + 0.2 * sin(u * 0.13 + y * 0.05));
-        diffuseColor.rgb = mix(glass, base * 0.8, max(step(fv, 0.1), step(fu, 0.05)));
-      } else if (st > 2.5 && st < 3.5) {
-        // кирпич: перевязка рядов, светлые швы, высокие арочные окна
-        float row = floor(y / 0.3);
-        float bu = fract((u + mod(row, 2.0) * 0.4) / 0.8), bv = fract(y / 0.3);
-        float tone = 0.9 + 0.1 * fract(sin(floor((u + mod(row, 2.0) * 0.4) / 0.8) * 17.13 + row * 3.7) * 4375.85);
-        diffuseColor.rgb = mix(base * tone, vec3(0.83, 0.77, 0.7), max(step(bu, 0.05), step(bv, 0.09)) * 0.5);
-        float cu = (fract(u / 3.8) - 0.5) * 3.8, fy = mod(y, 4.4);
-        float win = step(abs(cu), 0.85) * step(1.0, fy) * step(fy, 3.2) + step(length(vec2(cu, fy - 3.2)), 0.85) * step(3.2, fy);
-        diffuseColor.rgb = mix(diffuseColor.rgb, winColor * 0.85, clamp(win, 0.0, 1.0) * step(4.4, y) * 0.9);
-      } else {
-        bool stalin = st > 0.5 && st < 1.5, classic = st > 1.5 && st < 2.5, sport = st > 4.5;
-        float sx = stalin ? 2.7 : (classic ? 3.0 : 3.1);
-        float fu = fract(u / sx), fv = fract(y / 3.4);
-        float x0 = stalin ? 0.3 : 0.25, x1 = stalin ? 0.7 : 0.72, y0 = stalin ? 0.18 : 0.26, y1 = stalin ? 0.86 : 0.8;
-        float win = step(x0, fu) * step(fu, x1) * step(y0, fv) * step(fv, y1) * step(3.4, y);
-        if (classic) {
-          // белые наличники и сандрики
-          float fr = step(x0 - 0.07, fu) * step(fu, x1 + 0.07) * step(y0 - 0.06, fv) * step(fv, y1 + 0.12) * step(3.4, y);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.95, 0.9), fr * 0.85);
-        }
-        if (stalin) diffuseColor.rgb = mix(diffuseColor.rgb, base * 1.12, step(fract(u / (sx * 2.0)), 0.07) * step(6.8, y)); // пилястры
-        float glassN = 0.5 + 0.5 * fract(sin(floor(u / sx) * 12.9898 + floor(y / 3.4) * 78.233) * 43758.5453);
-        diffuseColor.rgb = mix(diffuseColor.rgb, winColor * (0.75 + 0.5 * glassN), win * 0.88);
-        if (sport) diffuseColor.rgb = mix(diffuseColor.rgb, mix(winColor * 1.5, vec3(0.75, 0.85, 0.95), 0.5), step(1.2, y) * step(y, 4.6) * 0.9);
-        if (y < 3.2) diffuseColor.rgb *= 0.72;
-        if (stalin && y < 6.8) diffuseColor.rgb *= 0.88 - 0.12 * step(fract(y / 0.6), 0.1); // руст цоколя
-        diffuseColor.rgb *= 0.92 + 0.08 * step(0.5, fv);
-      }
-    }`;
+  /* Фасады: окна, стены и витрины считаются по мировым координатам; стиль — атрибут aStyle.
+     Окно утоплено в стену (параллакс и откосы), в стекле — небо и берег, за ним шторы и глубина комнаты; стены — кирпич, руст, штукатурка со швами и подтёками. */
+  const FACADE_PARS = `
+    uniform vec3 winColor; varying float vStyle; varying vec3 vWPos; varying vec3 vWN;
+    float fB(float v, float a, float b, float w) { return smoothstep(a - w, a + w, v) * (1.0 - smoothstep(b - w, b + w, v)); }
+    float fH(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+    // что за стеклом: шторы по краям, тёмная комната, кое-где свет
+    vec3 fRoom(vec2 q, vec4 W, vec2 id, inout float lit) { float h = fH(id + 3.7), g = fH(id + 11.3), x = (q.x - W.x) / (W.y - W.x), y = (q.y - W.z) / (W.w - W.z); vec3 c = winColor * winColor * 0.05 + vec3(0.006, 0.007, 0.009); c *= 0.6 + 0.9 * (1.0 - y);
+      float cu = h < 0.62 ? smoothstep(0.0, 0.03, abs(x - 0.5) - (0.18 + 0.24 * g)) : h < 0.80 ? step(1.0 - g * 0.7, y) : 0.0; vec3 cl = mix(vec3(0.36, 0.33, 0.28), mix(vec3(0.30, 0.20, 0.14), vec3(0.24, 0.28, 0.30), g), step(0.55, fract(g * 7.0))); cl *= 0.55 + 0.45 * sin(x * 60.0 + g * 9.0) * sin(x * 60.0 + g * 9.0); lit = step(1.0 - uNight.x, fH(id + 21.9)); return mix(c, cl * 0.42, cu); }
+    void cFacade(inout vec3 alb, inout vec3 n, inout float rough, inout float metal, inout float ao) {
+      float st = floor(vStyle + 0.5), dist = vFogDepth, far = smoothstep(18.0, 80.0, dist); vec3 wall = alb * alb * 0.25 + alb * 0.72; float y = vWPos.y;
+      if (abs(vWN.y) > 0.5) { vec4 d = cDet(1.0, vWPos.xz * 0.4), e = cDet(7.0, vWPos.xz * 0.06); alb = wall * (0.55 + 0.3 * d.r) * (0.7 + 0.5 * e.r); rough = 0.8; return; }
+      bool sd = abs(vWN.x) > 0.5; vec3 N = sd ? vec3(sign(vWN.x), 0.0, 0.0) : vec3(0.0, 0.0, sign(vWN.z)), T = sd ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0); float u = sd ? vWPos.z : vWPos.x;
+      vec3 V = normalize(vWPos - cameraPosition); vec2 vt = vec2(dot(V, T), V.y) / max(-dot(V, N), 0.06); vt = clamp(vt, -4.0, 4.0); vec2 fw = clamp(fwidth(vec2(u, y)), vec2(0.004), vec2(2.0));
+      bool stalin = st > 0.5 && st < 1.5, classic = st > 1.5 && st < 2.5, brick = st > 2.5 && st < 3.5, modern = st > 3.5 && st < 4.5, sport = st > 4.5;
+      float gh = stalin ? 4.4 : brick ? 4.4 : classic ? 3.8 : 3.4, sx = stalin ? 2.7 : classic ? 3.0 : brick ? 3.8 : modern ? 1.6 : 3.1, sy = brick ? 4.4 : modern ? 3.6 : 3.4, dep = brick ? 0.30 : modern ? 0.05 : stalin ? 0.26 : 0.18; bool gr = y < gh && !modern;
+      if (modern) gh = 0.0; vec2 c = vec2(floor(u / sx), floor((y - gh) / sy)), f = vec2(u - c.x * sx, y - gh - c.y * sy); vec4 W = stalin ? vec4(0.80, 1.90, 0.62, 2.72) : classic ? vec4(0.95, 2.05, 0.85, 2.65) : brick ? vec4(1.05, 2.75, 0.90, 3.55) : modern ? vec4(0.05, 1.55, 0.55, 3.50) : vec4(0.75, 2.30, 0.95, 2.45);
+      if (gr) { sx = stalin ? 5.4 : classic ? 3.0 : brick ? 3.8 : 6.2; c = vec2(floor(u / sx), -1.0); f = vec2(u - c.x * sx, y); bool shop = fH(c + st) < (stalin ? 0.7 : 0.35); W = shop ? vec4(0.55, sx - 0.55, 0.45, gh - 0.95) : vec4(sx * 0.5 - 0.6, sx * 0.5 + 0.6, 1.0, gh - 1.1); if (sport) W = vec4(0.15, sx - 0.15, 0.4, gh - 0.4); dep = 0.35; }
+      // стена
+      vec4 dA = cDet(1.0, vec2(u, y) * 0.5), dB = cDet(7.0, vec2(u, y) * 0.07), dC = cDet(7.0, vec2(u * 0.6, y * 0.07) + 0.3); vec3 w = wall * (0.80 + 0.36 * dA.r) * (0.80 + 0.36 * dB.r); float r = 0.86, a = 1.0; vec3 nn = cBump(N, vec2(u, y), (dA.gb - 0.5) * 0.45 * (1.0 - far));
+      float over = f.x > W.x - 0.1 && f.x < W.y + 0.1 ? 1.0 : 0.4; w *= 1.0 - 0.34 * smoothstep(0.52, 0.85, dC.a) * over * step(f.y, W.z) ; // подтёки под окнами
+      if (brick) { float row = floor(y / 0.077), bx = u / 0.26 + mod(row, 2.0) * 0.5; vec2 b = vec2(fract(bx), fract(y / 0.077)), bw = fw / vec2(0.26, 0.077); float fade = 1.0 - smoothstep(0.35, 1.1, max(bw.x, bw.y)); float m = fB(b.x, 0.03, 0.97, bw.x * 0.7) * fB(b.y, 0.09, 0.91, bw.y * 0.7), id = fH(vec2(floor(bx), row)); vec3 bc = w * mix(0.95, 0.58 + 0.8 * id, fade); bc = mix(bc, bc * vec3(0.55, 0.5, 0.52), step(0.90, id) * fade); w = mix(bc, mix(vec3(0.30, 0.27, 0.235), bc, m), fade * 0.9 + 0.0); nn = normalize(nn + (T * (smoothstep(0.90, 1.0, b.x) - smoothstep(0.10, 0.0, b.x)) + vec3(0.0, 1.0, 0.0) * (smoothstep(0.8, 1.0, b.y) - smoothstep(0.2, 0.0, b.y))) * 0.35 * fade); if (gr) w *= 0.8; }
+      else if (modern) { w = vec3(0.10, 0.11, 0.12); r = 0.35; metal = 0.6; }
+      else if (stalin && (gr || y < gh + sy)) { vec2 bs = vec2(1.35, 0.55); float row = floor(y / bs.y); vec2 b = vec2(fract(u / bs.x + mod(row, 2.0) * 0.5), fract(y / bs.y)), bw = fw / bs; float j = fB(b.x, 0.025, 0.975, bw.x) * fB(b.y, 0.055, 0.945, bw.y); w *= mix(0.42, 1.0, j) * (0.86 + 0.24 * fH(vec2(floor(u / bs.x + mod(row, 2.0) * 0.5), row))); nn = normalize(nn + (T * (smoothstep(0.93, 1.0, b.x) - smoothstep(0.07, 0.0, b.x)) + vec3(0.0, 1.0, 0.0) * (smoothstep(0.86, 1.0, b.y) - smoothstep(0.14, 0.0, b.y))) * 0.6 * (1.0 - far)); if (gr) w *= 0.78; }
+      else if (!gr && !classic && !stalin && !sport) { float jx = fB(fract(u / sx), 0.0, 0.012, fw.x / sx) + fB(fract((y - gh) / sy), 0.0, 0.012, fw.y / sy); w *= 1.0 - 0.45 * min(jx, 1.0); w *= 0.92 + 0.12 * fH(c + 0.5); } // стыки панелей
+      if (!gr && (stalin || classic)) { // пояс между этажами и наличники
+        float bd = fB(f.y, 0.0, 0.16, fw.y), sh = fB(f.y, -0.02, 0.0, 0.10) + smoothstep(sy - 0.20, sy, f.y); w *= 1.0 + 0.16 * bd; w *= 1.0 - 0.35 * clamp(sh, 0.0, 1.0) * (1.0 - bd); vec2 o = vec2(0.17, 0.15); float fr = fB(f.x, W.x - o.x, W.y + o.x, fw.x) * fB(f.y, W.z - o.y, W.w + o.y * 1.6, fw.y); vec3 fc = classic ? vec3(0.62, 0.60, 0.55) : w * 1.16; w = mix(w, fc * (0.85 + 0.2 * dA.r), fr); float hd = fB(f.x, W.x - 0.32, W.y + 0.32, fw.x) * fB(f.y, W.w + 0.26, W.w + 0.40, fw.y); w = mix(w, fc * 1.1, hd); w *= 1.0 - 0.45 * fB(f.x, W.x - 0.28, W.y + 0.28, 0.06) * fB(f.y, W.w + 0.10, W.w + 0.26, 0.05) * (1.0 - fr * 0.6); float sl = fB(f.x, W.x - 0.24, W.y + 0.24, fw.x) * fB(f.y, W.z - 0.24, W.z - 0.13, fw.y); w = mix(w, fc * 1.12, sl);
+        if (stalin) { float pu = mod(u, sx * 2.0), pl = fB(pu, -0.02, 0.46, fw.x) * step(gh + sy, y); w *= 1.0 + 0.12 * pl; nn = normalize(nn + T * pl * (smoothstep(0.34, 0.46, pu) - smoothstep(0.10, 0.0, pu)) * 0.8 * (1.0 - far)); } }
+      if (gr) { float bl = smoothstep(0.75, 0.0, y); w *= 1.0 - 0.35 * bl * (0.5 + 0.8 * dC.r); a *= 0.62 + 0.38 * smoothstep(0.0, 1.4, y); }
+      // окно: проём, откосы, рама, стекло
+      float inX = fB(f.x, W.x, W.y, fw.x * 0.6), inY = fB(f.y, W.z, W.w, fw.y * 0.6); if (brick && !gr) { float ar = length(vec2((f.x - (W.x + W.y) * 0.5) / ((W.y - W.x) * 0.5), max(0.0, f.y - (W.w - 0.55)) / 0.55)); inY = fB(f.y, W.z, W.w + 0.2, fw.y * 0.6) * (1.0 - smoothstep(1.0 - fw.x, 1.0 + fw.x, ar)); } float win = inX * inY * step(gr ? 0.0 : gh, y);
+      if (win > 0.003) { vec2 q = f + vt * dep; float tx = vt.x > 0.0 ? (W.y - f.x) / vt.x : (W.x - f.x) / min(vt.x, -1.0e-4), ty = vt.y > 0.0 ? (W.w - f.y) / vt.y : (W.z - f.y) / min(vt.y, -1.0e-4), t = min(tx, ty); vec3 gc, gn; float gr2, ga = 1.0, gm = 0.0;
+        if (t < dep && far < 0.98) { gn = tx < ty ? T * -sign(vt.x) : vec3(0.0, -sign(vt.y), 0.0); gc = (classic ? vec3(0.60, 0.58, 0.54) : wall) * 0.95; gr2 = 0.85; ga = 0.62; }
+        else { q = clamp(q, vec2(W.x, W.z), vec2(W.y, W.w)); float bw = brick ? 0.035 : modern ? 0.03 : 0.065, lx = min(q.x - W.x, W.y - q.x), ly = min(q.y - W.z, W.w - q.y), e = min(lx, ly), mx = 1.0; vec2 k = brick ? vec2(0.425, 0.53) : vec2(1.0e3); 
+          if (gr) { mx = min(abs(mod(q.x - W.x, 1.45) - 0.0), abs(q.y - (W.w - 0.55))); } else if (brick) { vec2 z = abs(fract((q - W.xz) / k + 0.5) - 0.5) * k; mx = min(z.x, z.y); } else if (modern) mx = 1.0; else if (classic || stalin) mx = min(abs(q.x - (W.x + W.y) * 0.5), abs(q.y - mix(W.z, W.w, 0.70))); else mx = abs(q.x - mix(W.x, W.y, 0.36));
+          float fr = 1.0 - smoothstep(bw - fw.x * 0.5, bw + fw.x * 0.5, min(e, mx + bw * 0.45)); fr = mix(fr, 0.22, smoothstep(0.05, 0.16, fw.x)); vec2 id = c + vec2(gr ? 50.0 : 0.0, floor(vWPos.x * 0.02) + floor(vWPos.z * 0.004)); float lit = 0.0; vec3 room = fRoom(q, W, id, lit); if (gr) room = mix(room, vec3(0.05, 0.045, 0.04), 0.5);
+          vec3 fc = brick ? vec3(0.03, 0.032, 0.035) : modern ? vec3(0.08) : gr ? vec3(0.035, 0.032, 0.03) : fH(c + 40.0) < 0.78 ? vec3(0.58, 0.57, 0.54) : vec3(0.16, 0.09, 0.05); gc = mix(room, fc, fr); gr2 = mix(0.05, 0.5, fr); vec2 wv = (vec2(fH(id + 1.1), fH(id + 5.3)) - 0.5) * (modern ? 0.030 : 0.016) + (dB.gb - 0.5) * 0.03; gn = normalize(N + T * wv.x + vec3(0.0, wv.y, 0.0)); ga = 0.9;
+          if (modern) { float sp = 1.0 - fB(f.y, 0.55, 3.55, fw.y); gc = mix(gc, vec3(0.06, 0.075, 0.09), sp); }
+          cGlow += mix(vec3(1.0, 0.62, 0.30), vec3(0.95, 0.80, 0.60), fH(id + 9.0)) * (1.0 - fr) * (lit * (0.35 + 0.65 * fH(id + 2.0)) * uNight.y + (gr ? uNight.z : 0.0)) * (0.45 + 0.9 * smoothstep(W.z, W.w, q.y)) * win * (0.35 + 4.0 * room.g / 0.14 * 0.35); }
+        w = mix(w, gc, win); r = mix(r, gr2, win); nn = normalize(mix(nn, gn, win)); a = mix(a, ga, win); metal *= 1.0 - win; }
+      alb = w; rough = r; n = nn; ao = a; }`;
   A3.facade = function (winColor, color) {
     const m = new THREE.MeshLambertMaterial({ color: color || '#ffffff' });
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.winColor = { value: new THREE.Color(winColor) };
+      sh.uniforms.winColor = { value: new THREE.Color(winColor) }; if (D.Cine) D.Cine.attach(sh, m);
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aStyle; varying float vStyle; varying vec3 vWPos; varying vec3 vWN;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -66,9 +64,8 @@
             wp = instanceMatrix * wp; wn = mat3(instanceMatrix) * wn;
           #endif
           wp = modelMatrix * wp; vWPos = wp.xyz; vWN = normalize(mat3(modelMatrix) * wn); vStyle = aStyle;`);
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vStyle; varying vec3 vWPos; varying vec3 vWN; uniform vec3 winColor;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\n' + FACADE_GLSL);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\n#ifdef USE_FOG\n' + FACADE_PARS + '\n#endif')
+        .replace('#include <lights_physical_fragment>', THREE.ShaderChunk.lights_physical_fragment.replace('cSurf(', 'cFacade('));
     };
     return m;
   };
@@ -147,7 +144,6 @@
           break;
         }
         case 'classic': {
-          plinth.add(cx + 0.05, 0, cz, b.depth + 0.1, 3.4, b.len + 0.1, light);
           cornice.add(cx + 0.15, b.h - 0.2, cz, b.depth + 0.3, 0.5, b.len + 0.4, '#f4efe4');
           if (b.portico) {
             // портик: колонны, антаблемент и фронтон к дороге

@@ -34,6 +34,7 @@
         dC = mix(vec3(dL), dC, 1.24); dC += vec3(0.020, 0.0, 0.035) * (1.0 - smoothstep(0.0, 0.45, dL)) + vec3(0.03, 0.018, -0.012) * smoothstep(0.5, 1.0, dL);
         gl_FragColor.rgb = clamp(dC, 0.0, 1.0); }
     #endif`;
+    if (D.Cine) D.Cine.patch(); // киношная картинка (cine3d.js) заменяет и туман, и старую цветокоррекцию
   };
   // боковой изгиб s: −1…1; звать после updateProjectionMatrix
   X.setBend = function (camera, s) { X.side = s; camera.projectionMatrix.elements[15] = B.unit * (2 + s); };
@@ -171,7 +172,7 @@
 
   /* ---------- мягкая тень-пятно под людьми: держит фигуру на земле и там, куда настоящая тень не достаёт ---------- */
   X.Blobs = function (scene, n) {
-    const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: D.Tex.radial('rgba(30,14,46,0.55)', 'rgba(30,14,46,0)'), transparent: true, depthWrite: false }), n);
+    const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: D.Tex.radial('rgba(16,14,20,0.42)', 'rgba(16,14,20,0)'), transparent: true, depthWrite: false }), n);
     im.frustumCulled = false; im.renderOrder = 1; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im);
     const m = new THREE.Matrix4(); let k = 0;
     this.begin = () => { k = 0; };
