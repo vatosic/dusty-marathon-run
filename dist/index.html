@@ -6676,7 +6676,7 @@ body.cut #hud, body.cut #controls { display: none !important; }
   W3.sky = function (scene, state) {
     const T = D.Tex;
     // небо, солнце и облака теперь рисует cine3d.js; здесь остаются только дальние силуэты
-    if (D.Cine) { state.sky = new THREE.Object3D(); state.sun = new THREE.Object3D(); state.sun.material = { color: new THREE.Color() }; state.clouds = []; }
+    if (D.Cine) { state.sky = new THREE.Object3D(); state.sun = new THREE.Object3D(); state.sun.material = { color: new THREE.Color(), dispose() {} }; state.clouds = []; }
     else {
       const skyMat = new THREE.ShaderMaterial({
         uniforms: { top: { value: new THREE.Color('#1f7df0') }, mid: { value: new THREE.Color('#6cc3ff') }, hor: { value: new THREE.Color('#d6f0ff') } },
