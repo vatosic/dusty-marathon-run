@@ -125,7 +125,7 @@
     /* тарелки селенитов летают над холмами, спутник ползёт по небу */
     for (let i = 0; i < 7; i++) { const m = make.saucer([PINK, LIME, TEAL][i % 3]); m.scale.setScalar(1.8 + r()); root.add(m); st.ships.push({ m, z: 60 + (i + r() * 0.5) * (L / 7), x: (i % 2 ? 1 : -1) * (12 + r() * 8), y: 8 + r() * 7, p: r() * 6 }); }
     W3.sky(scene, st); st.clouds.forEach((c) => { c.s.visible = false; }); for (const k in st.backdrops) st.backdrops[k].visible = false; st.sun.scale.set(58, 58, 1);
-    st.stars = V.stars(900, 440, true); root.add(st.stars); st.earth = new THREE.Sprite(K(new THREE.SpriteMaterial({ map: G.DUSTY_EARTH ? keep((() => { const t = new THREE.Texture(), i = new Image(); i.onload = () => { t.image = i; t.needsUpdate = true; }; i.src = G.DUSTY_EARTH; return t; })()) : keep(earthTex()), fog: false, depthWrite: false, transparent: true }), 'plain', { glow: 1.5 })); st.earth.scale.set(126, 126, 1); st.earth.renderOrder = -8; root.add(st.earth);
+    st.stars = V.stars(900, 440, true); root.add(st.stars); st.earth = new THREE.Sprite(K(new THREE.SpriteMaterial({ map: G.DUSTY_EARTH ? keep((() => { const t = new THREE.Texture(), i = new Image(); i.onload = () => { t.image = i; t.needsUpdate = true; }; i.src = G.DUSTY_EARTH; return t; })()) : keep(earthTex()), fog: false, depthWrite: false, transparent: true }), 'plain', { glow: 0.95 })); st.earth.scale.set(126, 126, 1); st.earth.renderOrder = -8; root.add(st.earth);
     st.windows = root.children.filter((o) => o.isInstancedMesh && !o.userData.live && o.count > 12).map((o) => new D.Fx3D.Windowed(o, o.userData.win || { back: 24, front: 270, step: 12 }));
 
     /* население: болельщики — селениты, соперники — в шлемах */

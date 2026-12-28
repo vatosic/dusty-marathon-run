@@ -459,7 +459,7 @@
     D.World3D.update(world, g, camera, time, km);
     // свет и туман
     const late = clamp((km - 26) / 16, 0, 1);
-    scene.fog.near = D.R.fog ? D.R.fog[1] : 110; scene.fog.far = D.R.fog ? D.R.fog[2] : 330;
+    scene.fog.far = D.R.fog ? D.R.fog[2] : 338; scene.fog.near = scene.fog.far * 0.52; // дальше — только воздух: предметы растворяются в небе
     C3.frame(g.route || 'moscow', camera, time, late); const sd = C3.sunDir();
     aimShadow(sun, sd, g.px * 0.5, g.pz, SH_NEAR);
     if (Math.abs(g.pz - farZ) > 9) { farZ = g.pz; aimShadow(sunFar, sd, 0, g.pz, SH_FAR); sunFar.shadow.needsUpdate = true; }

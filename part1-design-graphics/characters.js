@@ -181,7 +181,11 @@
     float dMt = 0.0; // 0 кожа, 1 ткань, 2 волосы, 3 кроссовок, 4 подошва, 5 гладкое
     #define vBy vBp.y
     vec3 dKit() {
-      if (vPart > 0.5) { dMt = vPart < 1.5 ? 3.0 : vPart < 2.5 ? 4.0 : vPart > 3.5 && vPart < 4.5 ? 2.0 : 5.0; return dKC(7 + int(vPart + 0.5)).rgb; }
+      if (vPart > 0.5) { dMt = vPart < 1.5 ? 3.0 : vPart < 2.5 ? 4.0 : vPart > 3.5 && vPart < 4.5 ? 2.0 : 5.0; 
+#ifndef USE_FOG
+        if (dMt > 3.5 && dMt < 4.5 && vBp.y < 0.010) return step(0.42, fract(vBp.z * 30.0 + abs(fract(vBp.x * 14.0) - 0.5) * 1.4)) > 0.5 ? vec3(0.27, 0.26, 0.32) : vec3(0.11, 0.10, 0.14);
+#endif
+        return dKC(7 + int(vPart + 0.5)).rgb; }
       dMt = max(max(step(0.0, vKit.z), step(0.0, vKit.y)), step(0.0, vKit.x) * max(dKC(5).a, step(0.0, vKit2.x))); if (dKC(3).a < 0.75) dMt = 1.0; if (vKit.w > 0.0) dMt = 2.0; if (vKit2.w > 0.0 && dKC(10).a > 0.5) dMt = 1.0;
       vec3 c = dKC(0).rgb;
       c = mix(c, dKC(3).rgb, dAA(vKit.z));

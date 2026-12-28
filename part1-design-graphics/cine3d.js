@@ -90,7 +90,7 @@
       float paint = smoothstep(0.42, 0.56, lum + ((a.a - 0.78) * 0.34 * (1.0 - far) + (e.a - 0.52) * 0.24) * smoothstep(0.3, 0.5, lum));
       vec3 st = mix(vec3(0.068, 0.069, 0.075), vec3(0.270, 0.264, 0.256), a.r); st *= 0.70 + 0.42 * b.r + 0.30 * (c.r - 0.5); vec2 cl = floor(vec2(q.x / 2.6 + 0.5, q.y / 19.0)); float hp = cRnd(cl), gl = 0.0;
       { vec2 f = vec2(fract(q.x / 2.6 + 0.5) * 2.6, fract(q.y / 19.0) * 19.0), s = vec2(1.3 + 1.1 * cRnd(cl + 7.0), 2.0 + 5.0 * cRnd(cl + 9.0)), o = vec2(0.1, 3.0 + 6.0 * cRnd(cl + 5.0)); vec2 e = min(f - o, o + s - f); float m = min(e.x, e.y) + (e2(a.a)) * 0.02, on = step(0.80, hp); float in1 = on * smoothstep(0.0, 0.03, m), seam = on * smoothstep(0.034, 0.012, abs(m)); st *= mix(1.0, 0.62 + 0.5 * cRnd(cl + 3.0), in1); st = mix(st, vec3(0.020), seam * 0.6); gl = seam * 0.3; }
-      { vec2 k = q * 0.23 + (vec2(b.g, b.b) - 0.5) * 0.55; vec2 i = floor(k), f = k - i; float d1 = 9.0, d2 = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + 0.15 + 0.7 * vec2(cRnd(i + g), cRnd(i + g + 31.0)) - f; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } float ed = sqrt(d2) - sqrt(d1), cr = smoothstep(0.030, 0.006, ed + (e2(a.r)) * 0.012) * smoothstep(0.60, 0.80, e.r) * (1.0 - far); st = mix(st, vec3(0.016), cr * 0.8); }
+      { vec2 k = q * 0.23 + (vec2(b.g, b.b) - 0.5) * 0.55; float ed = cDet(8.0, k * 0.25).r * 0.25, cr = smoothstep(0.030, 0.006, ed + (e2(a.r)) * 0.012) * smoothstep(0.60, 0.80, e.r) * (1.0 - far); st = mix(st, vec3(0.016), cr * 0.8); }
       float tr = 0.0; for (int i = -1; i <= 1; i++) { float x = q.x - float(i) * 1.45; tr += smoothstep(0.24, 0.05, abs(abs(x) - 0.38)); } st *= 1.0 - 0.10 * tr * (0.5 + c.r); st = mix(st, vec3(0.17, 0.155, 0.13), smoothstep(1.95, 2.55, abs(q.x)) * smoothstep(0.35, 0.75, e.a) * 0.45);
       vec3 pc = alb / max(lum, 1.0e-3) * (0.66 + 0.2 * e.r) * (0.76 + 0.34 * a.r); alb = mix(st, pc, paint);
       rough = mix(0.72 + 0.22 * a.a, 0.55, paint) - gl; n = cBump(n, q, (a.gb - 0.5) * (1.45 - 0.9 * paint) * (1.0 - far * 0.85));
@@ -295,7 +295,7 @@
   }
 
   /* ---------- текстуры поверхностей: считаются один раз на видеокарте ----------
-     Восемь слоёв 512×512, все стыкуются. R — светлее/темнее, GB — наклон, A — шероховатость или высота. */
+     Девять слоёв 512×512, все стыкуются. R — светлее/темнее, GB — наклон, A — шероховатость или высота. */
   const DET = `
     precision highp float; precision highp int; uniform int uL; varying vec2 vUv;
     float h1(ivec2 p, int s) { uint n = uint(p.x) * 73856093u ^ uint(p.y) * 19349663u ^ uint(s) * 83492791u; n ^= n >> 16; n *= 0x7feb352du; n ^= n >> 15; n *= 0x846ca68bu; n ^= n >> 16; return float(n) / 4294967296.0; }
@@ -322,6 +322,7 @@
         float f = fbm(u, ivec2(4, 7), 6, 2), g = vn(u * 256.0, ivec2(256), 5), g2 = vn(u * 128.0, ivec2(128), 6); return vec3(f * 1.7 + g * 0.30 + g2 * 0.26, 0.45 + 0.5 * f + 0.2 * (g - 0.5), 0.35 + 0.55 * g); }
       if (uL == 6) { // трава и опад: короткие штрихи в разные стороны, несколько слоёв
         float h = 0.0, c = 0.3; for (int i = 0; i < 5; i++) { float a = float(i) * 1.25 + 0.4; ivec2 m = ivec2(i % 2 == 0 ? 26 : 90, i % 2 == 0 ? 90 : 26); vec2 q = u + 0.02 * (vec2(fbm(u, ivec2(6), 2, 50 + i), fbm(u, ivec2(6), 2, 60 + i)) - 0.5) + float(i) * 0.171; vec3 w = wo(q, m, 100 + i * 7); float k = smoothstep(0.55, 0.12, w.x); if (k * (0.4 + 0.6 * w.z) > h) { h = k * (0.4 + 0.6 * w.z); c = 0.25 + 0.75 * w.z; } } float f = fbm(u, ivec2(5), 5, 5); return vec3(h * 1.6 + f * 0.5, c * (0.35 + 0.75 * h) * (0.6 + 0.8 * f), h); }
+      if (uL == 8) { vec3 a = wo(u, ivec2(4), 131); return vec3(0.0, (a.y - a.x) * 4.0, a.z); } // трещины: расстояние до края ячейки — линия остаётся резкой при любом увеличении
       // общий шум: R — крупные разводы, GB — наклон ряби, A — пятна погуще
       float a = fbm(u, ivec2(3), 7, 200), b = fbm(u + 0.37, ivec2(5), 6, 220); return vec3(a * 2.2, smoothstep(0.25, 0.75, a), smoothstep(0.28, 0.72, b)); }
     void main() { float e = 1.0 / 512.0; vec3 c = S(vUv); float hx = S(vUv + vec2(e, 0.0)).x - S(vUv - vec2(e, 0.0)).x, hy = S(vUv + vec2(0.0, e)).x - S(vUv - vec2(0.0, e)).x; float k = uL == 7 ? 7.0 : uL == 5 ? 2.2 : uL == 4 ? 7.0 : uL == 6 ? 0.8 : uL == 3 ? 1.6 : uL == 0 ? 0.62 : 2.0; vec2 n = -vec2(hx, hy) * k;
@@ -334,8 +335,8 @@
   const quad = (m, rt, layer) => { fsMesh.material = m; ren.setRenderTarget(rt || null, layer); ren.render(fsScene, fsCam); };
   const pass = (frag, uniforms, extra) => new THREE.ShaderMaterial(Object.assign({ uniforms, vertexShader: VS, fragmentShader: frag, depthTest: false, depthWrite: false }, extra || {}));
   function makeDetail() {
-    const n = 512, rt = new THREE.WebGLArrayRenderTarget(n, n, 8); rt.texture.format = THREE.RGBAFormat; rt.texture.type = THREE.UnsignedByteType; rt.depthBuffer = false; rt.texture.wrapS = rt.texture.wrapT = THREE.RepeatWrapping; rt.texture.magFilter = THREE.LinearFilter; rt.texture.minFilter = THREE.LinearFilter; rt.texture.generateMipmaps = false; rt.texture.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy());
-    const m = pass(DET, { uL: { value: 0 } }); for (let i = 0; i < 8; i++) { m.uniforms.uL.value = i; m.uniformsNeedUpdate = true; quad(m, rt, i); } ren.setRenderTarget(null); m.dispose();
+    const n = 512, rt = new THREE.WebGLArrayRenderTarget(n, n, 9); rt.texture.format = THREE.RGBAFormat; rt.texture.type = THREE.UnsignedByteType; rt.depthBuffer = false; rt.texture.wrapS = rt.texture.wrapT = THREE.RepeatWrapping; rt.texture.magFilter = THREE.LinearFilter; rt.texture.minFilter = THREE.LinearFilter; rt.texture.generateMipmaps = false; rt.texture.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy());
+    const m = pass(DET, { uL: { value: 0 } }); for (let i = 0; i < 9; i++) { m.uniforms.uL.value = i; m.uniformsNeedUpdate = true; quad(m, rt, i); } ren.setRenderTarget(null); m.dispose();
     // ступени уменьшения для слоёв three r149 сам не строит
     const gl = ren.getContext(), t = ren.properties.get(rt.texture).__webglTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); ren.resetState(); C.detRT = rt; u.uDet.value = rt.texture;
   }
@@ -411,9 +412,9 @@
       vec3 o = cTone(c); float gn = fract(sin(dot(gl_FragCoord.xy + fract(uTime * 7.0) * 61.7, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; o += gn * uLens.y * (1.0 - 0.5 * o.g); gl_FragColor = vec4(o, 1.0); }`;
   // небо: окно впереди в полном качестве, по краям — панорама; рисуется после непрозрачного, только там, где пусто
   const SKY_V = 'varying vec3 vD; uniform mat4 uCamW; uniform vec4 uProj; void main() { vD = (uCamW * vec4(position.xy * uProj.xy, -1.0, 0.0)).xyz; gl_Position = vec4(position.xy, 1.0, 1.0); }';
-  const SKY_F = `precision highp float; varying vec3 vD; ${C.glslCodec} uniform sampler2D tW; uniform sampler2D uPan; uniform vec4 uWin; uniform vec3 uSunW; uniform vec4 uSunD; uniform vec3 uTint; uniform vec4 uFrame; uniform vec4 uGr; uniform vec3 uGrS; uniform vec3 uGrH; ${C.glslTone}
+  const SKY_F = `precision highp float; varying vec3 vD; ${C.glslCodec} uniform sampler2D tW; uniform sampler2D uPan; uniform vec4 uWin; uniform vec3 uSunW; uniform vec4 uSunD; uniform vec3 uTint; uniform float uFly; uniform vec4 uFrame; uniform vec4 uGr; uniform vec3 uGrS; uniform vec3 uGrH; ${C.glslTone}
     void main() { vec3 d = normalize(vD); float az = atan(d.x, -d.z), el = asin(d.y); vec2 q = vec2((az + uWin.x) / (2.0 * uWin.x), (el - uWin.y) / (uWin.z - uWin.y)); float k = uWin.w * smoothstep(0.0, 0.06, q.x) * smoothstep(1.0, 0.94, q.x) * smoothstep(1.0, 0.92, q.y);
-      vec3 c = cDecP(textureLod(uPan, cOct(vec3(d.x, max(d.y, 0.035), d.z)), 0.6).rgb); if (k > 0.0) { q.y = clamp(q.y, 0.075, 1.0); c = mix(c, cDecP(textureLod(tW, q, 0.0).rgb) * uTint, k); } float hz = smoothstep(0.075, 0.0, d.y); c = mix(c, cDecP(textureLod(uPan, cOct(normalize(vec3(d.x, 0.035, d.z))), 1.7).rgb), hz * 0.85);
+      vec3 c = cDecP(textureLod(uPan, cOct(vec3(d.x, max(d.y, 0.035), d.z)), 0.6).rgb); if (k > 0.0) { q.y = clamp(q.y, 0.075, 1.0); c = mix(c, cDecP(textureLod(tW, q, 0.0).rgb) * uTint, k); } if (uFly > 0.0 && d.y < 0.05) { vec2 qm = vec2((az * 0.8 + uWin.x) / (2.0 * uWin.x), clamp((-el * 0.55 + 0.05 - uWin.y) / (uWin.z - uWin.y), 0.12, 0.98)); vec3 cm = mix(c, cDecP(textureLod(tW, vec2(fract(qm.x), qm.y), 0.0).rgb), uWin.w); c = mix(c, cm * 0.8 + 0.12, uFly * smoothstep(0.05, -0.10, d.y)); } float hz = smoothstep(0.075, 0.0, d.y) * (1.0 - uFly * step(d.y, 0.0)); c = mix(c, cDecP(textureLod(uPan, cOct(normalize(vec3(d.x, 0.035, d.z))), 1.7).rgb), hz * 0.85);
       float m = dot(d, uSunW); c += uSunD.rgb * (smoothstep(0.99990, 0.99996, m) * uSunD.w + pow(max(m, 0.0), 900.0) * 0.35 + pow(max(m, 0.0), 90.0) * 0.05); c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.004; gl_FragColor = vec4(uFrame.x > 0.5 ? cTone(c) : cEnc(c), 1.0); }`;
 
   const T = {}, P = {}; let W = 0, H = 0, skyMesh = null, winTex = null, on = { ao: 1, ssr: 1, vol: 1, bloom: 1 }, level = 0; C.T = T; C.P = P;
@@ -431,7 +432,7 @@
     P.ssr = pass(SSR_F, Object.assign(head(), { tC: U(T.scene.texture), tB0: U(T.d0.texture), tB1: U(T.d1.texture), uView: g.uView, uTime: u.uTime, uRip: U(new V4(0.006, 1.4, 1, 0)) })); P.ssrb = pass(SSRB_F, { tA: U(T.ref.texture), tC: U(T.scene.texture), uPx: U(new V2()), uDir: U(new V2(0, 2.4)) });
     P.fin = pass(FIN_F, Object.assign(head(), { tC: U(T.scene.texture), tAO: U(T.aob.texture), tVol: U(T.volb.texture), tR: U(T.ref2.texture), tBl: U(T.u0.texture), uPan: u.uPan, uView: g.uView, uPrj: g.uPrj, uTime: u.uTime, uGr: u.uGr, uGrS: u.uGrS, uGrH: u.uGrH, uOn: U(new V4(1, 1, 1, 0.1)), uLens: U(new V4(0.26, 0.026, 0, 0)), uVolC: U(new V3()), uVolP: U(new V4(0.6, 0.02, 0, 0)), uSunW: u.uSunW, uHalf: U(new V2()), uQuart: U(new V2()), uRip: U(new V4(0.006, 1.4, 1, 0)) }));
     const wt = winTex = new THREE.Texture(); wt.minFilter = wt.magFilter = THREE.LinearFilter; wt.generateMipmaps = false;
-    P.sky = new THREE.ShaderMaterial({ uniforms: { tW: U(wt), uPan: u.uPan, uWin: U(new V4(1, 0, 1, 0)), uSunW: u.uSunW, uSunD: U(new V4(3, 2.6, 2, 30)), uTint: U(new V3(1, 1, 1)), uFrame: u.uFrame, uGr: u.uGr, uGrS: u.uGrS, uGrH: u.uGrH, uCamW: g.uCamW, uProj: g.uProj }, vertexShader: SKY_V, fragmentShader: SKY_F, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth });
+    P.sky = new THREE.ShaderMaterial({ uniforms: { tW: U(wt), uPan: u.uPan, uWin: U(new V4(1, 0, 1, 0)), uSunW: u.uSunW, uSunD: U(new V4(3, 2.6, 2, 30)), uTint: U(new V3(1, 1, 1)), uFly: U(0), uFrame: u.uFrame, uGr: u.uGr, uGrS: u.uGrS, uGrH: u.uGrH, uCamW: g.uCamW, uProj: g.uProj }, vertexShader: SKY_V, fragmentShader: SKY_F, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth });
     C.check();
   };
   /* проба холста: рисуем клетку известного цвета и глубины и читаем обратно. Не сошлась глубина — без контактных теней, отражений и лучей;
@@ -468,7 +469,7 @@
     const s = sky[route], ready = !!(s && s.pan.complete && s.pan.naturalWidth), key = route + (ready ? 1 : 0); if (key !== curKey) { curKey = key; buildLight(route); C.applyRig(route); }
     u.uTime.value = time; const g = C.g, tY = Math.tan(camera.fov * PI / 360), pe = camera.projectionMatrix.elements; g.uProj.value.set(tY * camera.aspect, tY, camera.near, camera.far); const B = D.Fx3D.BEND; g.uBend.value.set(B.down, B.side * D.Fx3D.side, B.from, 0);
     camera.updateMatrixWorld(); g.uCamW.value.copy(camera.matrixWorld); g.uCamP.value.setFromMatrixPosition(camera.matrixWorld); g.uView.value.copy(camera.matrixWorldInverse); g.uPrj.value.copy(camera.projectionMatrix); void pe;
-    u.uSunV.value.copy(u.uSunW.value).transformDirection(camera.matrixWorldInverse);
+    u.uSunV.value.copy(u.uSunW.value).transformDirection(camera.matrixWorldInverse); P.sky.uniforms.uFly.value = clamp((camera.position.y - 7) / 9, 0, 1);
   };
   C.applyRig = function (route) {
     const q = C.rig, r = q.r, f = P.fin.uniforms, sk = sky[route]; u.uSunW.value.copy(q.sun); u.uSunE.value.set(q.E[0], q.E[1], q.E[2]); u.uFrame.value.z = Math.max(0.25, q.lit); u.uFrame.value.w = r.wet; u.uHaze.value.set(0, 0, r.haze[0], r.haze[1]);
