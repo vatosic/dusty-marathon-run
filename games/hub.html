@@ -29,12 +29,13 @@ footer { border-top:5px solid #fff; height:calc(env(safe-area-inset-bottom,0px) 
 <main>
   <a class="lane play" href="index.html?hub=1"><img alt="" src="<!--IMG:marathon-->"><div class="num">1</div><div class="cap"><div><b>Марафон</b><span>Пять трасс: от зимней Мещеры до Бостона</span></div><div class="go">Бежать</div></div></a>
   <a class="lane play" href="merge.html"><img alt="" src="<!--IMG:merge-->"><div class="num">2</div><div class="cap"><div><b>Собери гантель</b><span id="mb">Соединяй одинаковые шарики</span></div><div class="go">Играть</div></div></a>
-  <div class="lane soon"><div class="num">3</div><div><b>Стадион</b><span>интервалы под прожекторами</span></div><i>Скоро</i></div>
-  <div class="lane soon"><div class="num">4</div><div><b>Лонг</b><span>длинный бег в компании клуба</span></div><i>Скоро</i></div>
-  <div class="lane soon"><div class="num">5</div><div><b>Лесная тропа</b><span>корни, грязь и спуски</span></div><i>Скоро</i></div>
+  <a class="lane play" href="pack.html"><img alt="" src="<!--IMG:pack-->"><div class="num">3</div><div class="cap"><div><b>Стартовый пакет</b><span id="pk">Три в ряд на 42 километра и 195 метров</span></div><div class="go">Играть</div></div></a>
+  <div class="lane soon"><div class="num">4</div><div><b>Стадион</b><span>интервалы под прожекторами</span></div><i>Скоро</i></div>
+  <div class="lane soon"><div class="num">5</div><div><b>Лонг</b><span>длинный бег в компании клуба</span></div><i>Скоро</i></div>
+  <div class="lane soon"><div class="num">6</div><div><b>Лесная тропа</b><span>корни, грязь и спуски</span></div><i>Скоро</i></div>
 </main>
 <footer></footer>
-<script>try { const b = +localStorage.getItem('dusty_merge_best'); if (b) document.getElementById('mb').textContent = 'Твой рекорд — ' + b.toLocaleString('ru-RU'); } catch (e) { /* хранилище недоступно */ }</script>
-<script>/* кто бежит (?sex=F из приложения) — передаём играм */(function(){var m=/[?&]sex=([fm])/i.exec(location.search);if(m)document.querySelectorAll('a[href*="index.html"]').forEach(function(a){a.href+=(a.getAttribute('href').indexOf('?')<0?'?':'&')+'sex='+m[1]})})()</script>
+<script>try { const b = +localStorage.getItem('dusty_merge_best'); if (b) document.getElementById('mb').textContent = 'Твой рекорд — ' + b.toLocaleString('ru-RU'); const p = JSON.parse(localStorage.getItem('dusty_pack') || '{}').st, n = p ? Object.keys(p).length : 0; if (n) document.getElementById('pk').textContent = n > 42 ? 'Марафон закрыт: 42 км 195 м' : 'Пройдено ' + n + ' из 42 км'; } catch (e) { /* хранилище недоступно */ }</script>
+<script>/* кто бежит (?sex=F из приложения) — передаём играм */(function(){var m=/[?&]sex=([fm])/i.exec(location.search);if(m)document.querySelectorAll('a[href*="index.html"],a[href="pack.html"]').forEach(function(a){a.href+=(a.getAttribute('href').indexOf('?')<0?'?':'&')+'sex='+m[1]})})()</script>
 </body>
 </html>

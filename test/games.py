@@ -17,4 +17,22 @@ with sync_playwright() as p:
     pg.click('#shake'); time.sleep(.5)
     pg.evaluate("() => { const g = DustyMerge._game(); for (const q of g.balls) { q.y = 10; q.high = 2.19; q.age = 5; } }"); time.sleep(1.6); pg.screenshot(path=f'shots/{w}_merge_end.png'); assert pg.is_visible('#end')
     pg.click('#end a'); time.sleep(.4); assert 'games.html' in pg.url and 'рекорд' in pg.inner_text('#mb'); pg.click('text=Марафон'); time.sleep(1.5); pg.screenshot(path=f'shots/{w}_mar.png'); pg.click('.to-hub'); time.sleep(.4); assert 'games.html' in pg.url
+    # «Стартовый пакет»: из меню на карту, уровень настоящими касаниями, победа, запись, перезагрузка
+    pg.goto('file://' + ROOT + '/dist/games.html'); time.sleep(.3); pg.click('text=Стартовый пакет'); time.sleep(1.2); pg.screenshot(path=f'shots/{w}_pack_map.png'); assert pg.locator('.node').count() == 43
+    pg.evaluate("() => document.querySelectorAll('.node')[4].click()"); time.sleep(.2); assert not pg.is_visible('#win'), 'закрытый уровень открылся'
+    pg.click('.node.now', force=True); time.sleep(.5); pg.click('#go'); time.sleep(1.5); cdp = c.new_cdp_session(pg)
+    def drag(m):
+        a, b2 = m; tp = lambda t, x, y: cdp.send('Input.dispatchTouchEvent', {'type': t, 'touchPoints': [] if t == 'touchEnd' else [{'x': x, 'y': y}]}); tp('touchStart', *a); tp('touchMove', (a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2); tp('touchMove', *b2); tp('touchEnd', *b2)
+    best = "() => { const P = DustyPack, st = P.UI.state(), m = P.best(st), q = P.View.box(), f = (i) => [q.ox + (i % st.W + .5) * q.cell, q.oy + (Math.floor(i / st.W) + .5) * q.cell]; return m.map(f); }"; free = "() => !DustyPack.View.busy"
+    m0 = pg.evaluate("() => DustyPack.UI.state().moves")
+    for i in range(3):
+        if pg.evaluate("() => !!DustyPack.UI.state().over"): break
+        drag(pg.evaluate(best)); time.sleep(.1); pg.wait_for_function(free, timeout=9000)
+    assert pg.evaluate("() => DustyPack.UI.state().moves") == m0 - i - 1 or pg.evaluate("() => DustyPack.UI.state().over") == 'win', 'касания не дошли'; pg.screenshot(path=f'shots/{w}_pack.png')
+    for i in range(14):
+        if pg.is_visible('#win'): break
+        if not pg.evaluate("() => !!DustyPack.UI.state().over") and pg.evaluate(free): drag(pg.evaluate(best))
+        time.sleep(.8)
+    pg.wait_for_selector('#next', timeout=15000); time.sleep(1.2); pg.screenshot(path=f'shots/{w}_pack_win.png'); pg.reload(); time.sleep(1); assert pg.inner_text('.node.now').startswith('2'), 'прогресс не сохранился'; pg.click('#mtop a'); time.sleep(.4); assert 'Пройдено 1' in pg.inner_text('#pk'); pg.screenshot(path=f'shots/{w}_hub2.png', full_page=True)
+    assert not errs, errs
     print('OK', n, s, s2, 'ошибки:', errs); b.close()

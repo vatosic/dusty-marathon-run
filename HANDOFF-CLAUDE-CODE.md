@@ -5,12 +5,13 @@
 
 ## Состояние на 28.12.2026 — начать отсюда
 - Задача: вставить игры в DDApp (вкладка «Игра») и собрать в TestFlight (отправка — только с «да» Вадима). Файлы игр — `dist/index.html` (марафон, ~5 МБ),
-  `dist/merge.html`, `dist/games.html`. В `main` — пять трасс, призы за места, пасхалка с Луной, парень и девушка; в ветке `achievements` — ещё 15 ачивок
-  с вещами. Брать `main`, если `achievements` уже влита (`git log origin/main`), иначе спросить Вадима.
+  `dist/merge.html`, `dist/pack.html`, `dist/games.html` (класть в одну папку). В `main` — пять трасс, призы за места, пасхалка с Луной, парень и девушка;
+  в ветке `achievements` — ещё 15 ачивок с вещами; в `start-pack` (поверх `achievements`) — третья игра «Стартовый пакет», три в ряд на 43 уровня.
+  Брать `main`, если нужная ветка уже влита (`git log origin/main`), иначе спросить Вадима.
 - Готовая вставка: `app/ios/DustyGamesView.swift` (как подключить — в начале файла). Пол из профиля: `DustyGamesView(sex: user.gender)` — у девушек сразу бежит девушка.
   Проверка — ветка `app-embed`, `app/test/run.sh` + workflow на macOS. Подтверждено на симуляторе 27.12: собирается, меню и страница марафона открываются.
 - **Проверить первым делом:** сохраняются ли данные игры после полного закрытия приложения. Уровни, призы, ачивки и надетые вещи лежат в localStorage
-  (`dusty_stage`, `dusty_week`, `dusty_prizes`, `dusty_ach`, `dusty_sex`); запуск 52131625819 оборвался на шаге `level-read`, причину не разбирали.
+  (`dusty_stage`, `dusty_week`, `dusty_prizes`, `dusty_ach`, `dusty_sex`, `dusty_pack`, `dusty_merge`); запуск 52131625819 оборвался на шаге `level-read`, причину не разбирали.
   Не сохраняются — отдавать их приложению через `webkit.messageHandlers.dusty` и возвращать при открытии.
 - Доступ: `git.testvbi.ru` из этого чата закрыт сетью (403, проверено 28.12). Вадим — администратор, адрес добавляет в настройках организации, раздел Capabilities;
   проверить в новом чате `git ls-remote https://git.testvbi.ru/products/ddapp.git`. Запасной путь — импорт в приватный `vatosic/ddapp` на GitHub.
@@ -23,7 +24,7 @@
 - ТЗ и дизайн приложения: репозиторий `vatosic/dusty-dumbbells-site`, ветка `main-neet56`: `docs/app-ios/TZ.md` (вкладка «Игра» — 5.8a,
   объединение с DDApp — 13), `docs/app-ios/design/CONCEPT.md`, `docs/app-ios/API.md`. Правило: приложение не меняет сам сайт.
 - Веб-игры: этот репозиторий: `dist/index.html` — марафон, `dist/merge.html` —
-  «Собери гантель», `dist/games.html` — меню. Правила — `CLAUDE.md` и `part*/CLAUDE.md`.
+  «Собери гантель», `dist/pack.html` — «Стартовый пакет», `dist/games.html` — меню. Правила — `CLAUDE.md` и `part*/CLAUDE.md`.
 
 ## Вылеты марафона: причина измерена
 Симулятор iPhone (iOS 26.5) в GitHub Actions, автопилот, память процесса страницы (WebKit.WebContent):

@@ -34,9 +34,11 @@ js = lambda *f: ''.join('<script>\n' + open('games/' + n).read() + '\n</script>\
 def img(m):
     f = 'games/img/' + m.group(1) + '.jpg'
     return 'data:image/jpeg;base64,' + base64.b64encode(open(f, 'rb').read()).decode() if os.path.exists(f) else ''
-for name, src, code in [('merge', 'merge.html', js('merge-core.js', 'merge-art.js', 'merge-ui.js')), ('games', 'hub.html', '')]:
+# картинки «Стартового пакета» запекают games/tools/bake_pack.py, bake_pack_hero.py и bake_map.py
+pack = '<script>window.PACK_IMG=' + json.dumps({f[:-5]: 'data:image/webp;base64,' + base64.b64encode(open('games/pack/' + f, 'rb').read()).decode() for f in sorted(os.listdir('games/pack')) if f.endswith('.webp')}) + '</script>\n'
+for name, src, code in [('merge', 'merge.html', js('merge-core.js', 'merge-art.js', 'merge-ui.js')), ('pack', 'pack.html', pack + js('pack-core.js', 'pack-levels.js', 'pack-sound.js', 'pack-view.js', 'pack-ui.js')), ('games', 'hub.html', '')]:
     page = re.sub(r'<!--IMG:(\w+)-->', img, open('games/' + src).read()).replace('<!--FONTS-->', fonts).replace('<!--SCRIPTS-->', code)
     assert 'https://' not in page.replace('http://www.w3.org', ''), name + ': внешние ссылки'
     open('dist/' + name + '.html', 'w').write(page)
 PY
-echo built dist/index.html dist/games.html dist/merge.html
+echo built dist/index.html dist/games.html dist/merge.html dist/pack.html
