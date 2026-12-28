@@ -1,7 +1,7 @@
 //  DustyGamesView.swift — «Dusty Игры» внутри приложения. Интернет не нужен: игры лежат в самом приложении.
 //
 //  Как подключить:
-//  1. Папку DustyGames (games.html, index.html, merge.html, pack.html) перетащить в проект как «folder reference» (синяя папка),
+//  1. Папку DustyGames (games.html, index.html, merge.html, pack.html, fling.html) перетащить в проект как «folder reference» (синяя папка),
 //     галочка Target Membership — у приложения.
 //  2. Добавить этот файл в проект.
 //  3. Там, где кнопка или вкладка «Игра»:
@@ -15,7 +15,7 @@ import WebKit
 import AVFoundation
 
 public struct DustyGamesView: View {
-    public enum Page: String { case menu = "games.html", marathon = "index.html", merge = "merge.html", pack = "pack.html" }
+    public enum Page: String { case menu = "games.html", marathon = "index.html", merge = "merge.html", pack = "pack.html", fling = "fling.html" }
 
     private let page: Page
     private let sex: String?

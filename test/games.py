@@ -41,13 +41,12 @@ with sync_playwright() as p:
         import math
         q = 2.1 / .86 * w / 12 * k; x, y = w * .6, h * .5; tp = lambda t, X, Y: cdp.send('Input.dispatchTouchEvent', {'type': t, 'touchPoints': [] if t == 'touchEnd' else [{'x': X, 'y': Y}]}); tp('touchStart', x, y); tp('touchMove', x - math.cos(a) * q * .5, y + math.sin(a) * q * .5); tp('touchMove', x - math.cos(a) * q, y + math.sin(a) * q); time.sleep(.15); tp('touchEnd', 0, 0)
     f0 = pg.evaluate("() => DustyFling.UI.state().team.length"); shot(.16); time.sleep(.5); assert pg.evaluate("() => DustyFling.UI.state().team.length") == f0 - 1, 'бросок не дошёл'; pg.screenshot(path=f'shots/{w}_fling.png')
-    for a in (.32, .1, .3, .2, .4, .14):
-        for _ in range(60):
-            if pg.is_visible('#win') or pg.evaluate("() => DustyPhys && DustyFling.ready(DustyFling.UI.state())"): break
-            time.sleep(.2)
+    aim = "() => { const F = DustyFling, st = F.UI.state(); let m = [99, .2]; for (let a = .02; a < 1.2; a += .04) { const q = F.clone(st); F.launch(q, Math.cos(a) * F.SLING.v, Math.sin(a) * F.SLING.v); for (let i = 0; i < 600; i++) F.step(q); if (q.foes < m[0]) m = [q.foes, a]; } return m[1]; }"
+    for _ in range(90):
         if pg.is_visible('#next'): break
         if pg.is_visible('#again'): pg.click('#again'); time.sleep(1)
-        shot(a); time.sleep(.4)
+        if pg.evaluate("() => DustyFling.ready(DustyFling.UI.state())"): shot(pg.evaluate(aim))
+        time.sleep(.4)
     pg.wait_for_selector('#next', timeout=25000); time.sleep(1.2); pg.screenshot(path=f'shots/{w}_fling_win.png'); pg.reload(); time.sleep(1); assert pg.inner_text('.run.now').startswith('2'), 'прогресс не сохранился'; pg.click('#htop a'); time.sleep(.4); assert 'Очищено стартов: 1' in pg.inner_text('#fl'); pg.screenshot(path=f'shots/{w}_hub3.png', full_page=True)
     assert not errs, errs
     print('OK', n, s, s2, 'ошибки:', errs); b.close()
