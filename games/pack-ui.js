@@ -39,7 +39,7 @@
   }
   const look = (t, soft) => { const y = posOf(t)[1]; $('map').scrollTo({ top: y - innerHeight * 0.56, behavior: soft ? 'smooth' : 'auto' }); };
   function toMap(from) { // from — уровень, который только что пройден: бегун бежит к следующему
-    close(); V.stop(); $('play').hidden = true; $('map').hidden = $('mtop').hidden = false; cur = null; drawMap(); $('meI').src = hero('run'); const to = open(); if (!from || from >= to || sv.st[from + 1]) { place(to); look(to); return; }
+    close(); V.stop(); document.body.classList.remove('playing'); $('play').hidden = true; $('map').hidden = $('mtop').hidden = false; cur = null; drawMap(); $('meI').src = hero('run'); const to = open(); if (!from || from >= to || sv.st[from + 1]) { place(to); look(to); return; }
     place(from); look(from); $('me').classList.add('run'); const t0 = performance.now(), D = 1000; let foot = 0; const go = (t) => { const k = Math.min(1, (t - t0) / D), e = k * k * (3 - 2 * k), y = place(from + (to - from) * e); $('map').scrollTop = y - innerHeight * 0.56; if (t - foot > 150) { foot = t; S.step(); } if (k < 1) requestAnimationFrame(go); else { $('me').classList.remove('run'); if (!$('play').hidden || !$('win').hidden) return; card(to); } }; requestAnimationFrame(go);
   }
   let toastT = 0; const toast = (t) => { let e = $('toast'); if (!e) { e = document.createElement('div'); e.id = 'toast'; e.style.cssText = 'position:fixed;z-index:8;left:50%;bottom:calc(var(--b) + 28px);transform:translateX(-50%);background:var(--ink);color:var(--paper);font-weight:700;font-size:17px;padding:12px 18px;border-radius:15px;white-space:nowrap'; document.body.appendChild(e); } e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { e.hidden = true; }, 1500); };
@@ -62,7 +62,7 @@
   // фон — тот же кусок карты, где стоит уровень
   function backdrop(n) { const w = innerWidth, k = 1.8, u = w * k / P.MAP.W, q = P.spot(n), h = P.MAP.H / P.MAP.TILES, half = (innerHeight / 2 + 30) / u, mid = Math.max(half, Math.min(P.MAP.H - half, q.y)), left = Math.min(0, Math.max(-(w * (k - 1) - 48), w / 2 - q.x * w * k)); let t = ''; for (let i = 0; i < P.MAP.TILES; i++) { const top = innerHeight / 2 + 24 - ((i + 1) * h - mid) * u; if (top < innerHeight + 60 && top + h * u > -60) t += '<i style="left:' + left + 'px;width:' + w * k + 'px;top:' + top + 'px;height:' + (h * u + 1) + 'px;background-image:url(' + I['map' + i] + ')"></i>'; } $('bg').innerHTML = t; }
   async function begin(n, seed) {
-    close(); cur = P.LEVELS[n - 1]; st = P.create(cur, seed); aim = ''; few = false; pts = 0; $('map').hidden = $('mtop').hidden = true; $('play').hidden = false; $('ttl').textContent = n === LAST ? kmOf(n) : kmOf(n) + '. ' + cur.name; $('pts').textContent = '0'; backdrop(n); goalsUI(); movesUI(); helpUI(); V.set(st); layout(); V.start(); hush(); idle = 0; const me = st; await V.drop(); if (st === me && n <= 9) tell(cur.note, 4200);
+    close(); cur = P.LEVELS[n - 1]; st = P.create(cur, seed); aim = ''; few = false; pts = 0; document.body.classList.add('playing'); $('map').hidden = $('mtop').hidden = true; $('play').hidden = false; $('ttl').textContent = n === LAST ? kmOf(n) : kmOf(n) + '. ' + cur.name; $('pts').textContent = '0'; backdrop(n); goalsUI(); movesUI(); helpUI(); V.set(st); layout(); V.start(); hush(); idle = 0; const me = st; await V.drop(); if (st === me && n <= 9) tell(cur.note, 4200);
   }
   async function act(log) { // ход сделан — показать и подвести итог
     if (!log) return; const me = st; idle = 0; hush(); movesUI(); await V.run(log); if (st !== me) return; movesUI(); const nx = queue; queue = null; if (st.over === 'win') return won(); if (st.over === 'lose') return lost(); if (nx) swap(...nx);
@@ -101,6 +101,8 @@
 
   /* ---------- пуск ---------- */
   document.addEventListener('visibilitychange', () => { if (!document.hidden) S.wake(); }); addEventListener('resize', () => { sizeMap(); if (cur) { backdrop(cur.n); layout(); } });
+  // в приложении справа сверху крестик «закрыть»: на карте уступаем ему место, а на уровне он прячется по классу playing
+  try { if (Q.has('app') || G.webkit.messageHandlers.dusty) document.body.classList.add('app'); } catch (e) { /* открыто не в приложении */ }
   V.init($('c'), pad); sndUI(); buildMap(); toMap(); V.load().then(() => { if (st) V.touch(); if (Q.get('level')) begin(Math.max(1, Math.min(LAST, +Q.get('level') || 1)), +Q.get('seed') || undefined); });
   P.UI = { begin, swap, help, state: () => st, save: () => sv, toMap, card, act };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

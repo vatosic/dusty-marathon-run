@@ -23,7 +23,7 @@ with sync_playwright() as p:
     pg.click('.node.now', force=True); time.sleep(.5); pg.click('#go'); time.sleep(1.5); cdp = c.new_cdp_session(pg)
     def drag(m):
         a, b2 = m; tp = lambda t, x, y: cdp.send('Input.dispatchTouchEvent', {'type': t, 'touchPoints': [] if t == 'touchEnd' else [{'x': x, 'y': y}]}); tp('touchStart', *a); tp('touchMove', (a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2); tp('touchMove', *b2); tp('touchEnd', *b2)
-    best = "() => { const P = DustyPack, st = P.UI.state(), m = P.best(st), q = P.View.box(), f = (i) => [q.ox + (i % st.W + .5) * q.cell, q.oy + (Math.floor(i / st.W) + .5) * q.cell]; return m.map(f); }"; free = "() => !DustyPack.View.busy"
+    best = "() => { const P = DustyPack, st = P.UI.state(), m = P.best(st), q = P.View.box(), f = (i) => [q.ox + (i % st.W + .5) * q.cell, q.oy + (Math.floor(i / st.W) + .5) * q.cell]; return m.map(f); }"; free = "() => !DustyPack.View.busy || !!DustyPack.UI.state().over"
     m0 = pg.evaluate("() => DustyPack.UI.state().moves")
     for i in range(3):
         if pg.evaluate("() => !!DustyPack.UI.state().over"): break
