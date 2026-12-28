@@ -6,7 +6,7 @@
   const PI = Math.PI;
   const Z = (z) => -z; // мировая координата → Three.js (вперёд = −z)
   const STYLE_ID = { panel: 0, stalin: 1, classic: 2, merchant: 2, brick: 3, modern: 4, sport: 5 };
-  const lam = (color, extra) => new THREE.MeshLambertMaterial(Object.assign({ color }, extra || {}));
+  const lam = (color, extra) => { const m = new THREE.MeshLambertMaterial(Object.assign({ color }, extra || {})); return D.Cine ? D.Cine.kind(m, extra && extra.flatShading ? 'roof' : 'stone') : m; };
   const std = (color, extra) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.8 }, extra || {}));
   const shade = (hex, k) => { const c = new THREE.Color(hex); c.r = Math.min(1, c.r * (1 + k)); c.g = Math.min(1, c.g * (1 + k)); c.b = Math.min(1, c.b * (1 + k)); return '#' + c.getHexString(); };
 

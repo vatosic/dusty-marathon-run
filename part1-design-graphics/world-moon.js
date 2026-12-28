@@ -47,7 +47,7 @@
     const L = D.WORLD_LEN, z0 = -80, z1 = L + 380, len = z1 - z0, sc = g.scenery, r = D.rng(g.seed ^ 0x4d33), SEG = Math.ceil(len / D.Fx3D.SEG), roadL = g.rivalLane ? D.RIVAL_LANE.left : -2.45, kz = D.kmToZ;
     const st = { root, landmarks: [], raves: [], windows: [], figures: [], ships: [], roadL }, own = st.own = [], keep = (t) => { own.push(t); return t; };
     const dist = (z) => D.DISTRICTS[D.findDistrict(clamp(D.zToKm(z), 0, 42.19))], one = (k) => D.DISTRICTS.find((d) => d[k]), mix = (z, k) => ((dist(z - 16)[k] || 0) + (dist(z + 16)[k] || 0)) / 2;
-    const lam = (o) => new THREE.MeshLambertMaterial(o), VC = lam({ vertexColors: true }), VCI = lam({ vertexColors: true }), GL = new THREE.MeshBasicMaterial({ vertexColors: true }), GLI = new THREE.MeshBasicMaterial({ vertexColors: true });
+    const lam = (o) => new THREE.MeshLambertMaterial(o), K = D.Cine.kind, VC = K(lam({ vertexColors: true }), 'auto'), VCI = K(lam({ vertexColors: true }), 'auto'), GL = new THREE.MeshBasicMaterial({ vertexColors: true }), GLI = new THREE.MeshBasicMaterial({ vertexColors: true });
     const add = (m, z, x, y, ry) => { m.position.set(x || 0, y || 0, Z(z)); m.rotation.y = ry || 0; root.add(m); st.landmarks.push({ mesh: m, z }); return m; }, mesh = (list, mat) => { const m = new THREE.Mesh(merge(list), mat || VC); m.castShadow = !mat; return m; };
     const sg = (grp, text, o, w, h, x, y, z) => { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: T.text(text, Object.assign({ w: 768, h: Math.round(768 * h / w) }, o)) })); f.position.set(x, y, z); grp.add(f); return f; };
     const put = (geo, mat, list, o) => {
@@ -62,9 +62,9 @@
     {
       const XS = [-150, -96, -70, -54, -43, -34, -27, -21, -16.5, -13, -10.5, -8.4, -6.6, 0, 5.6, 7.4, 9.6, 12.4, 16, 21, 28, 37, 50, 72, 150], geo = new THREE.PlaneGeometry(300, len, 24, SEG).rotateX(-PI / 2).translate(0, -0.05, -(z0 + len / 2)), p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3), a = new THREE.Color(), b = new THREE.Color();
       for (let i = 0; i < p.count; i++) { const z = -p.getZ(i), x = XS[i % 25]; p.setX(i, x); p.setY(i, -0.05 + hillY(x, z)); uv.setXY(i, x / 15, z / 15); a.set(dist(z - 14).ground); b.set(dist(z + 14).ground); a.lerp(b, 0.5).multiplyScalar(0.94 + 0.1 * Math.sin(x * 0.31 + z * 0.05) * Math.sin(z * 0.11)); col[i * 3] = a.r; col[i * 3 + 1] = a.g; col[i * 3 + 2] = a.b; }
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, lam({ vertexColors: true, map: keep(soilTex()) })); m.receiveShadow = true; root.add(m);
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, K(lam({ vertexColors: true, map: keep(soilTex()) }), 'dust')); m.receiveShadow = true; root.add(m);
       const strip = (mat, rep, x0, x1, u0, u1, y) => { const q = new THREE.PlaneGeometry(x1 - x0, len, 1, SEG).rotateX(-PI / 2).translate((x0 + x1) / 2, y, -(z0 + len / 2)), w = q.attributes.uv; for (let i = 0; i < w.count; i++) w.setXY(i, u0 + w.getX(i) * (u1 - u0), w.getY(i) * len / rep); const o = new THREE.Mesh(q, mat); o.receiveShadow = true; root.add(o); };
-      const road = lam({ map: keep(roadTex()) }); strip(road, 10, -2.45, 2.45, 0, 1, 0); if (g.rivalLane) strip(road, 10, roadL, -2.45, 0.4, 0.6, 0);
+      const road = K(lam({ map: keep(roadTex()) }), 'dust', { refl: 1 }); strip(road, 10, -2.45, 2.45, 0, 1, 0); if (g.rivalLane) strip(road, 10, roadL, -2.45, 0.4, 0.6, 0);
       // кромка светится: розовая справа, лаймовая слева
       const lc = (c) => new THREE.MeshBasicMaterial({ color: c }); strip(lc(PINK), 5, 2.45, 2.58, 0, 1, 0.09); strip(lc(LIME), 5, roadL - 0.13, roadL, 0, 1, 0.09); strip(lam({ color: '#eeeef0' }), 5, 2.58, 3.05, 0, 1, 0.07); strip(lam({ color: '#eeeef0' }), 5, roadL - 0.6, roadL - 0.13, 0, 1, 0.07);
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(2.45 - roadL, 3.4).rotateX(-PI / 2), lam({ map: T.text('ПРИЛУНИЛСЯ', { bg: PINK, fg: '#ffffff', stripe: LIME, w: 768, h: 384 }) })); add(fl, L - 0.4, (2.45 + roadL) / 2, 0.02); fl.receiveShadow = true;
@@ -125,7 +125,7 @@
     /* тарелки селенитов летают над холмами, спутник ползёт по небу */
     for (let i = 0; i < 7; i++) { const m = make.saucer([PINK, LIME, TEAL][i % 3]); m.scale.setScalar(1.8 + r()); root.add(m); st.ships.push({ m, z: 60 + (i + r() * 0.5) * (L / 7), x: (i % 2 ? 1 : -1) * (12 + r() * 8), y: 8 + r() * 7, p: r() * 6 }); }
     W3.sky(scene, st); st.clouds.forEach((c) => { c.s.visible = false; }); for (const k in st.backdrops) st.backdrops[k].visible = false; st.sun.scale.set(58, 58, 1);
-    st.stars = V.stars(900, 440, true); root.add(st.stars); st.earth = new THREE.Sprite(new THREE.SpriteMaterial({ map: keep(earthTex()), fog: false, depthWrite: false, transparent: true })); st.earth.scale.set(126, 126, 1); st.earth.renderOrder = -8; root.add(st.earth);
+    st.stars = V.stars(900, 440, true); root.add(st.stars); st.earth = new THREE.Sprite(K(new THREE.SpriteMaterial({ map: G.DUSTY_EARTH ? keep((() => { const t = new THREE.Texture(), i = new Image(); i.onload = () => { t.image = i; t.needsUpdate = true; }; i.src = G.DUSTY_EARTH; return t; })()) : keep(earthTex()), fog: false, depthWrite: false, transparent: true }), 'plain', { glow: 1.5 })); st.earth.scale.set(126, 126, 1); st.earth.renderOrder = -8; root.add(st.earth);
     st.windows = root.children.filter((o) => o.isInstancedMesh && !o.userData.live && o.count > 12).map((o) => new D.Fx3D.Windowed(o, o.userData.win || { back: 24, front: 270, step: 12 }));
 
     /* население: болельщики — селениты, соперники — в шлемах */

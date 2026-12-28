@@ -296,6 +296,7 @@
       fl.position.y = 1.3; grp.add(fl);
     }
     for (const k of ['lamps', 'flash', 'ripple', 'plane', 'cloth', 'fans']) if (grp.userData[k]) [].concat(grp.userData[k]).forEach((o) => { o.userData.keep = true; });
+    if (type === 'sign' || type === 'flag' || type === 'pflag') grp.traverse((c) => { c.userData.noShadow = true; }); // тень плаката на дороге читалась как яма
     if (type !== 'dog' && type !== 'dog1') { D.Fx3D.fuse(grp); if (grp.userData.body) D.Fx3D.fuse(grp.userData.body); }
     grp.traverse((c) => { if (c.isMesh && type.indexOf('puddle') < 0 && !c.userData.noShadow) c.castShadow = true; });
     return grp;

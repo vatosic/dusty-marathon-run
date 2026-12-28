@@ -163,7 +163,7 @@
     const st = { root, forest: true, landmarks: [], boats: [], dynamic: [], raves: [], windows: [] };
     const own = st.own = []; const keep = (t) => { own.push(t); return t; };
     const dist = (z) => D.DISTRICTS[D.findDistrict(clamp(D.zToKm(z), 0, 42.19))];
-    const lam = (o) => new THREE.MeshLambertMaterial(o), VC = lam({ vertexColors: true }), VCI = lam({ vertexColors: true }), VC2 = lam({ vertexColors: true, side: THREE.DoubleSide });
+    const lam = (o) => new THREE.MeshLambertMaterial(o), VC = D.Cine.kind(lam({ vertexColors: true }), 'auto'), VCI = D.Cine.kind(lam({ vertexColors: true }), 'auto'), VC2 = lam({ vertexColors: true, side: THREE.DoubleSide });
     VC2.shadowSide = THREE.FrontSide; const K = D.Cine.kind; // вид материала — см. cine3d.js
     const std = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.7, envMap: D.Fx3D.env || null, envMapIntensity: 0.4 }, o || {}));
     const pond = D.DISTRICTS.find((d) => d.pond), pz0 = kz(pond.from) + 6, pz1 = kz(pond.to) - 6;

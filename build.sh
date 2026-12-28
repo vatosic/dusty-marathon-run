@@ -27,6 +27,7 @@ prizes = {f[:-5]: 'data:image/webp;base64,' + base64.b64encode(open('part1-desig
 # небо трасс (tools/cine/bake_sky.py): r — солнце и границы окна, w — окно впереди, p — вся сфера
 uri = lambda f, t: 'data:image/' + t + ';base64,' + base64.b64encode(open('part1-design-graphics/cine/' + f, 'rb').read()).decode()
 sky = json.load(open('part1-design-graphics/cine/sky.json')); sk = [k for k in sky if k != '_']
+js = '<script>window.DUSTY_EARTH=' + json.dumps(uri('earth.webp', 'webp')) + '</script>\n' + js
 js = '<script>window.DUSTY_SKY=' + json.dumps({'r': sky, 'w': {k: uri('sky-' + k + '.jpg', 'jpeg') for k in sk}, 'p': {k: uri('pan-' + k + '.webp', 'webp') for k in sk}}) + ';window.DUSTY_LEAF=' + json.dumps({f[5:-5]: uri(f, 'webp') for f in sorted(os.listdir('part1-design-graphics/cine')) if f.startswith('leaf-')}) + '</script>\n' + js
 js = '<script>window.DUSTY_TRACKS=' + json.dumps(tracks) + ';window.DUSTY_PRIZES=' + json.dumps(prizes) + '</script>\n' + js
 html = t.replace('<!--FONTS-->', fonts).replace('<!--THREE-->', three).replace('<!--SCRIPTS-->', js)

@@ -130,7 +130,7 @@
     // Кремлёвская стена
     {
       const kb = sc.buildings.filter((b) => b.kremlin);
-      const red = lambert('#b23a2c');
+      const red = K(lambert('#b23a2c'), 'brick');
       const im = new THREE.InstancedMesh(unitBox, red, kb.length);
       const mt = new THREE.Matrix4(), q = new THREE.Quaternion();
       kb.forEach((b, i) => { mt.compose(new THREE.Vector3(b.xf - 3, 0, Z(b.z + b.len / 2)), q, new THREE.Vector3(6, 7, b.len + 0.05)); im.setMatrixAt(i, mt); });
@@ -145,7 +145,7 @@
       const towerBody = new THREE.BoxGeometry(5.2, 1, 5.2).translate(0, 0.5, 0);
       const roof = new THREE.ConeGeometry(3.3, 9, 4).rotateY(PI / 4).translate(0, 4.5, 0);
       const star = new THREE.OctahedronGeometry(0.9);
-      const green = lambert('#2f6a46'), starM = new THREE.MeshBasicMaterial({ color: '#ff3b2e' }), white = lambert('#f2ece2');
+      const green = K(lambert('#2f6a46'), 'roof'), starM = K(new THREE.MeshBasicMaterial({ color: '#ff3b2e' }), 'glow', { glow: 2.2 }), white = K(lambert('#f2ece2'), 'stone');
       for (const t of sc.towers) {
         const h = t.tall ? 20 : 14;
         const grp = new THREE.Group(); grp.position.set(t.x - 2, 0, Z(t.z));
@@ -191,7 +191,7 @@
       const archGeo = new THREE.ExtrudeGeometry(shape, { depth: 9, bevelEnabled: false });
       const cols = ['#9aa3ad', '#c4ae94', '#7d978d'];
       for (const b of sc.bridges) {
-        const mat = lambert(cols[b.variant]), dark = lambert(new THREE.Color(cols[b.variant]).multiplyScalar(0.7));
+        const mat = K(lambert(cols[b.variant]), 'stone'), dark = K(lambert(new THREE.Color(cols[b.variant]).multiplyScalar(0.7)), 'stone');
         const grp = new THREE.Group(); grp.position.z = Z(b.z + 9);
         const arches = new THREE.Mesh(archGeo, mat); grp.add(arches);
         const deck = boxAt(unitBox, dark, -14, 80, 5.6, 7.8, 0, 9); deck.position.z = -4.5 * -1 + 0; deck.position.z = 4.5; deck.castShadow = true; grp.add(deck);
