@@ -1,0 +1,6 @@
+312s {"ev":"start","route":"moscow","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1","dpr":3,"w":402,"h":714,"note":""}
+/game?route=moscow память: Footprint: 12 MB
+/game?route=forest память: 
+/game?route=sadovoe память: 
+/game?route=gory память: 
+/game?route=boston память: 
