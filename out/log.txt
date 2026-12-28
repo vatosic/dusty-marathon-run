@@ -1,0 +1,11 @@
+229s {"ev":"start","route":"moscow","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1","dpr":3,"w":402,"h":714,"note":""}
+262s {"ev":"ready","firstMs":29216,"ms":5719,"probe":[159,128,64],"noDepth":false,"plain":false,"programs":74,"err":0,"gpu":"Apple GPU","maxSamples":4,"log":[]}
+264s {"ev":"shot","route":"moscow","km":3,"lv":0,"ms":15.7,"err":0,"size":[603,1071]}
+264s {"ev":"shot","route":"moscow","km":12,"lv":0,"ms":22.5,"err":0,"size":[603,1071]}
+265s {"ev":"shot","route":"moscow","km":24.5,"lv":0,"ms":21.2,"err":0,"size":[603,1071]}
+266s {"ev":"shot","route":"moscow","km":38,"lv":0,"ms":15.2,"err":0,"size":[603,1071]}
+266s {"ev":"shot","route":"moscow","km":12,"lv":2,"ms":10.9,"err":0,"size":[502,892]}
+267s {"ev":"shot","route":"moscow","km":12,"lv":4,"ms":14.4,"err":0,"size":[402,714]}
+267s {"ev":"end","route":"moscow","log":[],"programs":74}
+267s {"ev":"done"}
+/game?route=moscow память: Footprint: 214 MB
