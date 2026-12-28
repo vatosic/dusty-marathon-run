@@ -34,5 +34,20 @@ with sync_playwright() as p:
         if not pg.evaluate("() => !!DustyPack.UI.state().over") and pg.evaluate(free): drag(pg.evaluate(best))
         time.sleep(.8)
     pg.wait_for_selector('#next', timeout=15000); time.sleep(1.2); pg.screenshot(path=f'shots/{w}_pack_win.png'); pg.reload(); time.sleep(1); assert pg.inner_text('.node.now').startswith('2'), 'прогресс не сохранился'; pg.click('#mtop a'); time.sleep(.4); assert 'Пройдено 1' in pg.inner_text('#pk'); pg.screenshot(path=f'shots/{w}_hub2.png', full_page=True)
+    # «Улёт со старта»: бросок пальцем, счётчик, победа, запись, перезагрузка
+    pg.goto('file://' + ROOT + '/dist/games.html'); time.sleep(.3); pg.click('text=Улёт со старта'); time.sleep(1.2); pg.screenshot(path=f'shots/{w}_fling_home.png'); assert pg.locator('.run').count() == 42
+    pg.click('.run.now', force=True); time.sleep(1.1)
+    def shot(a, k=1.0):
+        import math
+        q = 2.1 / .86 * w / 12 * k; x, y = w * .6, h * .5; tp = lambda t, X, Y: cdp.send('Input.dispatchTouchEvent', {'type': t, 'touchPoints': [] if t == 'touchEnd' else [{'x': X, 'y': Y}]}); tp('touchStart', x, y); tp('touchMove', x - math.cos(a) * q * .5, y + math.sin(a) * q * .5); tp('touchMove', x - math.cos(a) * q, y + math.sin(a) * q); time.sleep(.15); tp('touchEnd', 0, 0)
+    f0 = pg.evaluate("() => DustyFling.UI.state().team.length"); shot(.16); time.sleep(.5); assert pg.evaluate("() => DustyFling.UI.state().team.length") == f0 - 1, 'бросок не дошёл'; pg.screenshot(path=f'shots/{w}_fling.png')
+    for a in (.32, .1, .3, .2, .4, .14):
+        for _ in range(60):
+            if pg.is_visible('#win') or pg.evaluate("() => DustyPhys && DustyFling.ready(DustyFling.UI.state())"): break
+            time.sleep(.2)
+        if pg.is_visible('#next'): break
+        if pg.is_visible('#again'): pg.click('#again'); time.sleep(1)
+        shot(a); time.sleep(.4)
+    pg.wait_for_selector('#next', timeout=25000); time.sleep(1.2); pg.screenshot(path=f'shots/{w}_fling_win.png'); pg.reload(); time.sleep(1); assert pg.inner_text('.run.now').startswith('2'), 'прогресс не сохранился'; pg.click('#htop a'); time.sleep(.4); assert 'Очищено стартов: 1' in pg.inner_text('#fl'); pg.screenshot(path=f'shots/{w}_hub3.png', full_page=True)
     assert not errs, errs
     print('OK', n, s, s2, 'ошибки:', errs); b.close()

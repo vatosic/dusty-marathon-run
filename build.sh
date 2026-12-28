@@ -36,9 +36,14 @@ def img(m):
     return 'data:image/jpeg;base64,' + base64.b64encode(open(f, 'rb').read()).decode() if os.path.exists(f) else ''
 # картинки «Стартового пакета» запекают games/tools/bake_pack.py, bake_pack_hero.py и bake_map.py
 pack = '<script>window.PACK_IMG=' + json.dumps({f[:-5]: 'data:image/webp;base64,' + base64.b64encode(open('games/pack/' + f, 'rb').read()).decode() for f in sorted(os.listdir('games/pack')) if f.endswith('.webp')}) + '</script>\n'
-for name, src, code in [('merge', 'merge.html', js('merge-core.js', 'merge-art.js', 'merge-ui.js')), ('pack', 'pack.html', pack + js('pack-core.js', 'pack-levels.js', 'pack-sound.js', 'pack-view.js', 'pack-ui.js')), ('games', 'hub.html', '')]:
+# «Улёт со старта»: команда, Отмазки, фоны мест; герой и золотая гантель — общие со «Стартовым пакетом»
+webp = lambda f: 'data:image/webp;base64,' + base64.b64encode(open(f, 'rb').read()).decode()
+fl = {f[:-5]: webp('games/fling/' + f) for f in sorted(os.listdir('games/fling')) if f.endswith('.webp')}
+fl.update({k: webp('games/pack/' + k + '.webp') for k in ('star', 'hero-m-win', 'hero-f-win')})
+fling = '<script>window.FLING_IMG=' + json.dumps(fl) + ';window.FLING_SIZE=' + open('games/fling/size.json').read() + '</script>\n'
+for name, src, code in [('fling', 'fling.html', fling + js('fling-phys.js', 'fling-core.js', 'fling-levels.js', 'fling-sound.js', 'fling-view.js', 'fling-ui.js')), ('merge', 'merge.html', js('merge-core.js', 'merge-art.js', 'merge-ui.js')), ('pack', 'pack.html', pack + js('pack-core.js', 'pack-levels.js', 'pack-sound.js', 'pack-view.js', 'pack-ui.js')), ('games', 'hub.html', '')]:
     page = re.sub(r'<!--IMG:(\w+)-->', img, open('games/' + src).read()).replace('<!--FONTS-->', fonts).replace('<!--SCRIPTS-->', code)
     assert 'https://' not in page.replace('http://www.w3.org', ''), name + ': внешние ссылки'
     open('dist/' + name + '.html', 'w').write(page)
 PY
-echo built dist/index.html dist/games.html dist/merge.html dist/pack.html
+echo built dist/index.html dist/games.html dist/merge.html dist/pack.html dist/fling.html
