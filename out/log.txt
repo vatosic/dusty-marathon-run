@@ -1,0 +1,11 @@
+268s {"ev":"start","route":"moon","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1","dpr":3,"w":402,"h":714,"note":""}
+295s {"ev":"ready","firstMs":17348,"ms":7383,"probe":[159,128,64],"noDepth":false,"plain":false,"programs":61,"err":0,"gpu":"Apple GPU","maxSamples":4,"log":[]}
+303s {"ev":"shot","route":"moon","km":3,"lv":0,"ms":15.6,"err":0,"size":[603,1071]}
+304s {"ev":"shot","route":"moon","km":12,"lv":0,"ms":12.2,"err":0,"size":[603,1071]}
+305s {"ev":"shot","route":"moon","km":24.5,"lv":0,"ms":19.1,"err":0,"size":[603,1071]}
+305s {"ev":"shot","route":"moon","km":38,"lv":0,"ms":8.2,"err":0,"size":[603,1071]}
+306s {"ev":"shot","route":"moon","km":12,"lv":2,"ms":8.1,"err":0,"size":[502,892]}
+306s {"ev":"shot","route":"moon","km":12,"lv":4,"ms":8.5,"err":0,"size":[402,714]}
+306s {"ev":"end","route":"moon","log":[],"programs":61}
+307s {"ev":"done"}
+/game?route=moon память: Footprint: 274 MB
