@@ -1,0 +1,11 @@
+196s {"ev":"start","route":"forest","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1","dpr":3,"w":402,"h":714,"note":""}
+227s {"ev":"ready","firstMs":25225,"ms":5891,"probe":[159,128,64],"noDepth":false,"plain":false,"programs":65,"err":0,"gpu":"Apple GPU","maxSamples":4,"log":[]}
+228s {"ev":"shot","route":"forest","km":3,"lv":0,"ms":14.4,"err":0,"size":[603,1071]}
+229s {"ev":"shot","route":"forest","km":12,"lv":0,"ms":7.6,"err":0,"size":[603,1071]}
+230s {"ev":"shot","route":"forest","km":24.5,"lv":0,"ms":12.9,"err":0,"size":[603,1071]}
+230s {"ev":"shot","route":"forest","km":38,"lv":0,"ms":11.8,"err":0,"size":[603,1071]}
+230s {"ev":"shot","route":"forest","km":12,"lv":2,"ms":6.4,"err":0,"size":[502,892]}
+231s {"ev":"shot","route":"forest","km":12,"lv":4,"ms":6.8,"err":0,"size":[402,714]}
+231s {"ev":"end","route":"forest","log":[],"programs":65}
+231s {"ev":"done"}
+/game?route=forest память: Footprint: 254 MB
