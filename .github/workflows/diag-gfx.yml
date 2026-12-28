@@ -10,12 +10,16 @@ concurrency:
 jobs:
   sim:
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [moscow, forest, sadovoe, gory, boston, moon]
     steps:
       - uses: actions/checkout@v7
-      - run: bash diag/run.sh "/game?route=moscow" "/game?route=forest" "/game?route=sadovoe" "/game?route=gory" "/game?route=boston" "/game?route=moon"
+      - run: bash diag/run.sh "/game?route=${{ matrix.route }}"
       - name: Кадры — в отдельную ветку
         if: always()
         run: |
           mkdir -p /tmp/shots && cp -R out/. /tmp/shots/ && git config user.name diag && git config user.email diag@localhost
-          git checkout --orphan shots && git rm -rfq . && rm -rf out && mkdir out && cp -R /tmp/shots/. out/ && git add -f out && git commit -qm "Кадры из симулятора" && git push -qf origin HEAD:refs/heads/diag/gfx-shots
+          git checkout --orphan shots && git rm -rfq . && rm -rf out && mkdir out && cp -R /tmp/shots/. out/ && git add -f out && git commit -qm "Кадры из симулятора" && git push -qf origin HEAD:refs/heads/diag/gfx-shots-${{ matrix.route }}
