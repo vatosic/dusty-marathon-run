@@ -18,7 +18,7 @@ SC = dict(
     tokyo=dict(sun=(116, 20), cover=.32, seed=75, cirrus=.35, k=1.4, fog=.0014),
     wall=dict(sun=(-112, 27), cover=.38, seed=84, cirrus=.2, haze=1.4, k=1.36, fog=.0026),
     iten=dict(sun=(26, 14), cover=.30, seed=94, cirrus=.25, k=1.55, fog=.0014, vol=.0014),
-    ice=dict(sun=(-64, 15), cover=.30, seed=103, cirrus=.35, k=1.2, fog=.0012, sat=1.05),
+    ice=dict(sun=(-64, 15), cover=.30, seed=103, cirrus=.35, k=1.4, fog=.0012, sat=1.05),
     athens=dict(sun=(-68, 13), cover=.28, seed=116, cirrus=.4, k=1.5, fog=.0014))
 OUT = os.path.join(ROOT, 'games/fling'); D34 = 34.
 def window(c, W, H, exp):
@@ -28,7 +28,7 @@ def window(c, W, H, exp):
 def bake(T, i, W=860, spp=16, ss=1.5, dn=3):
     """ss — во сколько раз крупнее считаем и чистим от шума, потом уменьшаем: края ровные, фактура не смазана"""
     c = SC[i]; H = round(W * 1864 / 860); W0, H0 = W, H; W, H = round(W * ss), round(H * ss); t = time.time(); d = T.dump('(i) => flingScene(i)', i); exp = .16; S = sky(c['sun'], c['cover'], c['seed'], c.get('haze', 1.1), c.get('cirrus', .3), c.get('scale', .6), exp); S['sune'] = [v * c.get('sune', 1) for v in S['sune']]
-    k = 1 / D34; im = shot(d, w=W, h=H, spp=spp, cam=(7, 2.6, D34), x0=-7 * k, x1=7 * k, y0=-7.6 * k, y1=(14 * H / W - 7.6) * k, aperture=c.get('ap', .05), focus=D34, fog=c['fog'], fogh=.02, vol=c.get('vol', 0), volg=c.get('volg', .5), bounces=4, clamp=5, ground=c.get('ground', (.12, .11, .09)), alpha=1, dn=dn, dk=.6, **S); os.remove(d); os.remove(S['env'])
+    k = 1 / D34; im = shot(d, w=W, h=H, spp=spp, cam=(7, 2.6, D34), x0=-7 * k, x1=7 * k, y0=-7.6 * k, y1=(14 * H / W - 7.6) * k, aperture=c.get('ap', .05), focus=D34, fog=c['fog'], fogh=.02, vol=c.get('vol', 0), volg=c.get('volg', .5), bounces=4, clamp=3, ground=c.get('ground', (.12, .11, .09)), alpha=1, dn=dn, dk=.6, **S); os.remove(d); os.remove(S['env'])
     im = cv2.resize(np.concatenate([im[..., :3] * im[..., 3:4], im[..., 3:4]], -1), (W0, H0), interpolation=cv2.INTER_AREA); W, H = W0, H0; full = im[..., :3] + window(c, W, H, exp) * (1 - im[..., 3:4])
     # свечение ярких мест, как у настоящего объектива
     b = cv2.GaussianBlur(np.minimum(full, 6), (0, 0), W * .012) * .6 + cv2.GaussianBlur(np.minimum(full, 6), (0, 0), W * .04) * .4; full = full * .94 + b * .06
