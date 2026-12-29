@@ -1,0 +1,14 @@
+182s {"ev":"start","route":"moscow","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1","dpr":3,"w":402,"h":714,"note":""}
+197s {"ev":"live","route":"moscow","ok":true,"ms":24892,"gap":1473,"gapAt":"21676 мс","programs":74,"err":0,"steps":[[0.27,11532,9],[0.35,14910,10],[0.41,15660,8],[0.52,16343,10],[0.6,17194,3],[0.7,18210,0],[0.8,18493,1],[0.85,19010,1193],[0.87,21239,437],[0.89,22136,234],[0.9,22593,190],[0.91,22998,281],[0.93,23529,217],[0.94,23944,163],[0.96,24232,104],[0.97,24496,82],[1,24730,0]],"probe":[159,128,64],"log":[]}
+202s {"ev":"fps","fps":26.2,"gap":113,"q":{"level":0,"ft":16}}
+203s {"ev":"end","log":[]}
+203s {"ev":"done"}
+/game?route=moscow&live=1 память: Footprint: 221 MB
+278s {"ev":"start","route":"moon","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1","dpr":3,"w":402,"h":714,"note":""}
+285s {"ev":"live","route":"moon","ok":true,"ms":10594,"gap":1097,"gapAt":"7873 мс","programs":62,"err":0,"steps":[[0.29,4552,0],[0.32,5485,5],[0.41,5652,12],[0.6,5986,8],[0.7,6185,0],[0.8,6301,1],[0.85,6351,425],[0.87,7776,97],[0.9,8484,155],[0.91,8930,97],[0.94,9228,195],[0.96,9621,176],[0.99,10180,62],[1,10364,0]],"probe":[159,128,64],"log":[]}
+291s {"ev":"fps","fps":26.7,"gap":92,"q":{"level":0,"ft":16}}
+294s {"ev":"go","ms":2965,"gap":760,"over":false,"programs":62,"err":0}
+299s {"ev":"race","fps":26.5,"gap":181,"q":{"level":1,"ft":37.32100168058908}}
+300s {"ev":"end","log":[]}
+300s {"ev":"done"}
+/game?route=moon&live=1&go=1 память: Footprint: 350 MB
