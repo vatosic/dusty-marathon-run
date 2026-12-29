@@ -9,7 +9,7 @@ with sync_playwright() as p:
     pg.goto('file://' + ROOT + '/dist/index.html'); time.sleep(3); shot('start'); pg.tap('.stage-btn'); time.sleep(.6); shot('list0'); pg.tap('#stageSheet [data-close]'); time.sleep(.3); pg.tap('#btnStart', force=True)
     want = ['forest', 'moscow', 'sadovoe', 'gory', 'boston']; mem = []
     for i, r in enumerate(want):
-        pg.wait_for_function(f'()=>DUSTY._game()&&DUSTY._game().level==={i + 1}&&!DUSTY._game().finished'); time.sleep(1.2); shot(f'run{i + 1}')
+        pg.wait_for_function(f'()=>DUSTY._game()&&DUSTY._game().level==={i + 1}&&!DUSTY._game().finished&&DUSTY._game().t>0.05'); time.sleep(1.2); shot(f'run{i + 1}')  # считаем после подготовки забега
         q = pg.evaluate("()=>{const D=DUSTY,g=D._game(),m=D.Render3D._renderer().info.memory;return {route:g.route,skin:D.R.id,geo:m.geometries,tex:m.textures,heap:Math.round(performance.memory.usedJSHeapSize/1048576),label:document.getElementById('hDistrict').textContent}}"); mem.append(q); print(i + 1, q)
         assert q['route'] == r and q['skin'] == r, (q, r)
         pg.wait_for_function('()=>DUSTY._game().t>0.3'); pg.evaluate("()=>{const g=DUSTY._game();g.pz=DUSTY.WORLD_LEN-6;g.t=118;g.bonus=600;g.penalty=0}"); pg.wait_for_selector('#finish.show'); time.sleep(.8); shot(f'fin{i + 1}')
