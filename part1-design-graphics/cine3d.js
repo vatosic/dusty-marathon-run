@@ -483,6 +483,8 @@
   C.setLevel = function (l) { level = l; on.ao = l < 4 ? 1 : 0; on.ssr = l < 3 ? 1 : 0; on.vol = l < 2 ? 1 : 0; };
   C.plain = false; // без холстов: сразу на экран (если телефон не умеет холст с глубиной)
   C.lens = { speed: 0 };
+  // шейдеры проходов заказываем заранее, вместе с остальными (render3d.js, R.load): собираются параллельно, а не по одному на первом кадре
+  C.compile = () => { if (C.plain) return; const rt = ren.getRenderTarget(); for (const k in P) { const m = P[k]; if (!m || !m.isMaterial || k === 'sky') continue; fsMesh.material = m; ren.setRenderTarget(k === 'fin' ? null : T.scene); ren.compile(fsScene, fsCam); } ren.setRenderTarget(rt); };
   C.target = () => (C.plain ? null : T.scene); // холст сцены: от него зависит, какой шейдер соберёт three.js
   C.render = function (scene, camera, sun, far) {
     const gl = ren; if (C.plain) { u.uFrame.value.x = 1; gl.setRenderTarget(null); gl.render(scene, camera); return; }
