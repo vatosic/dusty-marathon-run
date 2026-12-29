@@ -4575,6 +4575,7 @@ body.cut #hud, body.cut #controls { display: none !important; }
     const cut = (attr) => { const k = attr.itemSize, src = new Float32Array(n * k); ord.forEach((o, i) => { for (let j = 0; j < k; j++) src[i * k + j] = attr.array[o * k + j]; }); const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * k), k); full.push([src, a, k]); return a; };
     im.instanceMatrix = cut(im.instanceMatrix); if (im.instanceColor) im.instanceColor = cut(im.instanceColor);
     for (const name in im.geometry.attributes) if (im.geometry.attributes[name].isInstancedBufferAttribute) im.geometry.setAttribute(name, cut(im.geometry.attributes[name]));
+    im.count = Math.min(n, cap); // до первого update окно уже урезано: рисовать больше, чем есть в буфере, WebKit не даёт
     let last = 1e9;
     this.update = function (pz) {
       if (Math.abs(pz - last) < X_W.step) return; last = pz;
