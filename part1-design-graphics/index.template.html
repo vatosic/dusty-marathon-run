@@ -98,8 +98,8 @@ body.playing:not(.touch) #keys { display: flex; }
 #start { padding: 0; overflow: hidden; background: #06030d; touch-action: none; --ease: cubic-bezier(.16, 1, .3, 1); }
 #start.gl { background: none; } #start.leaving { display: block; pointer-events: none; }
 #heroCanvas, #startImg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#startImg { object-fit: cover; object-position: 50% 42%; transition: opacity .55s ease-out; } #startImg:not([src]) { visibility: hidden; }
-#start.live #startImg, #start.leaving #startImg { opacity: 0; } #start.gl #heroCanvas, #start:not(.gl) #startImg { display: none; }
+#startImg { object-fit: cover; object-position: 50% 42%; transition: opacity .55s ease-out, visibility 0s linear 0s; } #startImg:not([src]) { visibility: hidden; }
+#start.live #startImg, #start.leaving #startImg { opacity: 0; visibility: hidden; transition: opacity .55s ease-out, visibility 0s linear .6s; } #start.gl #heroCanvas, #start:not(.gl) #startImg { display: none; }
 .intro { position: relative; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); pointer-events: none; transition: opacity .28s ease-out;
   padding: calc(env(safe-area-inset-top, 0px) + clamp(12px, 2.4vh, 22px)) 18px calc(env(safe-area-inset-bottom, 0px) + clamp(10px, 2vh, 18px)); }
 .intro > * { position: relative; }
@@ -120,11 +120,11 @@ body.playing:not(.touch) #keys { display: flex; }
 /* «Старт»: салатовый круг, вокруг по кругу едет маршрут */
 .intro-bottom { display: grid; justify-items: center; gap: clamp(8px, 1.6vh, 14px); }
 /* выбор забега — стартовый номер на булавках */
-.stage-btn { position: relative; display: grid; justify-items: center; align-content: center; gap: 1px; width: min(286px, 78vw); min-height: 78px; padding: 7px 40px 8px; border: 1px solid transparent; color: var(--ink); animation: fadeUp .8s var(--ease) .15s both;
+.stage-btn { position: relative; display: grid; justify-items: center; align-content: center; gap: 1px; width: min(334px, 87vw); min-height: 78px; padding: 7px 44px 8px; border: 1px solid transparent; color: var(--ink); animation: fadeUp .8s var(--ease) .15s both;
   background: linear-gradient(#f5f4ed, #f5f4ed) center/calc(100% - 10px) calc(100% - 10px) no-repeat; border-image: var(--bib) 72 fill / 22px stretch; border-radius: 9px; box-shadow: 0 1px 2px rgba(10,5,18,0.45), 0 12px 22px -6px rgba(10,5,18,0.6); }
 .stage-btn small { font-size: 12.5px; line-height: 1.25; font-weight: 600; color: #4a4152; white-space: nowrap; }
 .stage-btn b { font-family: var(--dirt); font-weight: 400; font-synthesis: none; font-size: clamp(22px, min(7vw, 3.7vh), 30px); line-height: 1.02; text-transform: uppercase; color: #d81a78; white-space: nowrap; }
-.stage-btn b.long { font-size: clamp(17px, min(5.2vw, 2.9vh), 22px); line-height: 1.25; }
+.stage-btn b.mid { font-size: clamp(20px, min(6.1vw, 3.4vh), 27px); line-height: 1.12; } .stage-btn b.long { font-size: clamp(15px, 4.3vw, 19px); line-height: 1.5; margin: 0 -26px 0 -16px; } .stage-btn b.xl { font-size: clamp(14px, 3.95vw, 17.5px); }
 .stage-btn svg { position: absolute; right: 13px; top: 50%; width: 24px; height: 24px; margin-top: -12px; color: var(--ink); }
 .stage-btn:active { transform: translateY(2px) scale(0.985); }
 .stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
@@ -142,9 +142,10 @@ body.playing:not(.touch) #keys { display: flex; }
 /* «Старт» — литой диск от штанги (ui/start-plate.webp, games/tools/bake_items.py start) */
 .launch { position: relative; display: grid; place-items: center; width: clamp(136px, min(44vw, 21vh), 184px); aspect-ratio: 1; animation: pop .9s var(--ease) .25s both; }
 @keyframes pop { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.btn-start { position: relative; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: url(ui/start-plate.webp) center/100% 100% no-repeat; box-shadow: 0 2px 3px rgba(8,4,14,0.6), 0 16px 26px -6px rgba(8,4,14,0.75); transition: transform .18s ease-out, box-shadow .18s ease-out; animation: beat 2.6s ease-in-out 2s infinite; }
+.btn-start { position: relative; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: url(ui/start-plate.webp) center/100% 100% no-repeat; box-shadow: 0 2px 3px rgba(8,4,14,0.6), 0 16px 26px -6px rgba(8,4,14,0.75); transition: transform .18s ease-out, box-shadow .18s ease-out; }
+#start.live .btn-start { animation: beat 2.6s ease-in-out .6s infinite; } /* пока мир готовится, лишнего не двигаем */
 @keyframes beat { 0%, 62%, 100% { transform: scale(1); } 74% { transform: scale(1.035); } 84% { transform: scale(0.995); } 92% { transform: scale(1.02); } }
-.btn-start:active { animation: none; transform: translateY(3px) scale(0.965); box-shadow: 0 1px 2px rgba(8,4,14,0.7), 0 5px 9px -2px rgba(8,4,14,0.7); }
+#start .btn-start:active { animation: none; transform: translateY(3px) scale(0.965); box-shadow: 0 1px 2px rgba(8,4,14,0.7), 0 5px 9px -2px rgba(8,4,14,0.7); }
 .btn-start:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 /* литая резиновая клавиша: --k — картинка, --c — цвет середины */
 .prize-btn, .intro-links .btn-sec, .btn-main, .btn-sec, .stages button, .pz-tabs button[aria-pressed="true"], .pz-on, .to-hub { --k: var(--k-paper); --c: #dfdcd4; border: 1px solid transparent; border-radius: 15px; color: var(--ink); background: linear-gradient(var(--c), var(--c)) center/calc(100% - 12px) calc(100% - 12px) no-repeat; border-image: var(--k) 54 fill / 17px stretch; box-shadow: 0 1px 2px rgba(10,5,18,0.55), 0 8px 14px -3px rgba(10,5,18,0.5); }
@@ -188,9 +189,9 @@ body.playing:not(.touch) #keys { display: flex; }
 @media (prefers-reduced-motion: reduce) {
   .launch, .btn-start, .stage-btn, .intro-links, .sheet-card { animation: none !important; }
 }
-.how { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 14px; line-height: 1.35; margin: 0; }
-.how dt { font-weight: 700; color: var(--lime); white-space: nowrap; }
-.how dd { margin: 0; color: var(--fg); }
+.how { font-size: 15px; line-height: 1.42; margin: 0; }
+.how dt { margin-top: 13px; font-weight: 800; font-size: 16px; color: var(--lime); } .how dt:first-child { margin-top: 0; }
+.how dd { margin: 2px 0 0; color: var(--fg); }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .btn-main { font-family: var(--display); font-weight: 800; font-size: 20px; padding: 14px 28px; min-height: 60px; flex: 1 1 auto; }
 .btn-sec { padding: 10px 18px; font-weight: 700; font-size: 15px; min-height: 52px; display: inline-flex; align-items: center; gap: 8px; }
@@ -209,6 +210,7 @@ details.part[open] summary::after { content: " ▴"; }
 .mode-tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 8px; background: #ffd23f; color: var(--ink); }
 .mode-tag.real { background: var(--lime); }
 .err { color: #ffd2d2; font-weight: 700; }
+#pause .card { margin-top: 15vh; } #pause .btn-main { min-height: 66px; } #pause .actions + .actions { display: grid; grid-template-columns: 1fr 1fr; } #pause .actions .btn-sec { justify-content: center; } #btnSoundPause { grid-column: 1 / -1; order: 3; --k: var(--k-ink); --c: #232229; color: #f7f3ee; }
 
 #finish, #pause { background: rgba(12, 7, 20, 0.6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .card { max-width: 480px; margin: 6vh auto 0; display: grid; gap: 14px; }

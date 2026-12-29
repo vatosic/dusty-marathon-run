@@ -407,7 +407,7 @@
       renderer.debug.checkShaderErrors = true; renderer.setRenderTarget(rt); if (J.i >= J.list.length) { J.st = 2.5; J.acts = []; const px = { isScene: true, fog: null, environment: null, traverseVisible: proxy.traverseVisible }; for (let i = 0; i < J.dep.length; i += 4) { const l = J.dep.slice(i, i + 4); J.acts.push(() => { renderer.setRenderTarget(C3.target()); px.traverse = (f) => l.forEach(f); renderer.compile(px, camera); }); } J.acts.push(...C3.jobs()); J.n = J.acts.length; } if (!all) return 0.26 + 0.2 * Math.min(1, J.i / J.list.length); }
     if (J.st === 2.5) { // тени и проходы — по одному делу за кадр: если делать разом, WebKit молчит секундами и отбирает видеокарту
       const rt = renderer.getRenderTarget(); renderer.debug.checkShaderErrors = false; do { const f = J.acts.shift(); if (f) f(); } while (all && J.acts.length); renderer.debug.checkShaderErrors = true; renderer.setRenderTarget(rt); if (!J.acts.length) { J.st = 3; J.t = performance.now(); } if (!all) return 0.5; }
-    if (J.st === 3) { let n = 0; if (ext && !all) { for (const p of P) if (gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)) n++; if (n < P.length && performance.now() - J.t < 30000) return 0.5 + 0.34 * n / P.length; } J.st = 4; J.k = 0; if (!all) return 0.84; }
+    if (J.st === 3) { let n = 0; if (ext && !all) { if (J.ask && performance.now() - J.ask < 180) return J.said; J.ask = performance.now(); /* каждый вопрос — поход в процесс видеокарты: спрашиваем пять раз в секунду, а не каждый кадр */ for (const p of P) if (gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)) n++; if (n > (J.got || 0)) { J.got = n; J.t = performance.now(); } /* пока хоть что-то собирается — ждём: рисовать с недособранным шейдером значит замереть намертво */ if (n < P.length && performance.now() - J.t < 90000) return (J.said = 0.5 + 0.34 * n / P.length); } J.st = 4; J.k = 0; if (!all) return 0.84; }
     for (const p of P) if (!p._ok) { p._ok = 1; if (!gl.getProgramParameter(p.program, gl.LINK_STATUS)) console.error('шейдер не собрался: ' + p.name + ' ' + String(gl.getProgramInfoLog(p.program) || gl.getShaderInfoLog(p.fragmentShader) || '').slice(0, 300)); }
     // порция нарисована — ждём, пока видеокарта её доделает: иначе вся очередь встаёт на первом кадре забега, уже без экрана подготовки
     const n = all ? 1 : 10, at = () => (J.st === 5 ? 0.99 : 0.84 + 0.15 * J.k / n), fence = () => { if (all || !gl.fenceSync) return; J.f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); J.ft = performance.now(); gl.flush(); };
@@ -465,6 +465,9 @@
       else if (cap30 > 0.85) { qCapped = true; setQuality(0); qTimer = 0; }
     }
   }
+  // на заставке 30 кадров в секунду — норма; если выходит меньше 18, сразу начинаем на ступень легче
+  let stAt = 0, stAvg = 33, stN = 0;
+  function slowStart() { const now = performance.now(), ft = now - stAt; stAt = now; if (ft > 400) { stN = 0; stAvg = 33; return; } stAvg += (ft - stAvg) * 0.06; if (++stN > 70 && stAvg > 56 && !qLock && qLevel < 2) { setQuality(qLevel + 1); stN = 0; stAvg = 33; } lastNow = 0; }
   // после обрыва забега (main.js) начинаем на ступень-две легче: n — сколько раз забег уже обрывался
   R.startLighter = (n) => { fxLite = n > 1; setQuality(Math.min(QL.length - 1, 1 + n)); qLock = true; };
   R._setQuality = (l) => { qLock = true; setQuality(Math.max(0, Math.min(QL.length - 1, l))); }; // для проверок в браузере
@@ -484,10 +487,10 @@
   }
   R.render = function (g, dt, state) {
     if (job || curGame !== g) R.load(g, true); // обычно всё готово заранее (R.load); проверки зовут отрисовку сразу
-    if (!(state && state.start)) adapt(); // заставка рисуется вполсилы — по ней качество не меряем
+    if (!(state && state.start)) adapt(); else slowStart(); // заставка рисуется вполсилы — у неё своя мерка
     time += dt;
     const cut = state && state.cut != null && D.Duck ? state.cut : -1; // сценка «Утка-1» после первого места в Бостоне
-    const start = state && state.start > 0 && D.Start ? state.start : 0; if (onStart && !start) C3.u.uFill.value.set(0, 0, 0); onStart = start > 0; // живая заставка (start3d.js): 1 — герой разминается под аркой, к нулю камера уходит на место
+    const start = state && state.start > 0 && D.Start ? state.start : 0; if (onStart && !start) { C3.u.uFill.value.set(0, 0, 0); if (C3.dof) C3.dof.value.x = 0; } onStart = start > 0; // живая заставка (start3d.js): 1 — герой разминается под аркой, к нулю камера уходит на место
     if (cut >= 0 && !D.Duck.on()) D.Duck.start(scene);
     if (cut >= 0 && cut >= D.Duck.SPACE) { D.Duck.space({ renderer, camera, player, worn }, cut, dt); cutOverlay(cut, dt); return; }
     const km = D.zToKm(g.pz);

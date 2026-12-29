@@ -73,7 +73,7 @@
   const HERO = 1.79, V = { key: '', d: 6.7, h: 1.25, f: 880, p: 0.12 }; S.view_ = V;
   const ptr = { down: false, az: 0, el: 0, va: 0, ve: 0, x: 0, y: 0, sx: 0, sy: 0, t: 0, moved: false, idle: 9 }; S.ptr = ptr;
   S.busy = () => ptr.down || ptr.idle < 0.6 || Math.abs(ptr.az) > 0.02; // камеру крутят — рисуем каждый кадр
-  let jump = null;
+  const Z1 = D.START_Z || 14; let jump = null;
   // отражатель у камеры: солнце почти везде светит навстречу, без него спина с надписью тонет в тени
   const FILL = { forest: [0.95, 0.92, 0.95], moscow: [0.85, 0.82, 0.78], sadovoe: [0.46, 0.42, 0.45], gory: [0.75, 0.72, 0.68], boston: [0.75, 0.72, 0.68], moon: [0.52, 0.52, 0.54] };
   function fit(W, H, top) {
@@ -93,7 +93,7 @@
     const az = (ptr.az + 0.022 * Math.sin(time * 0.31)) * e, el = ptr.el * e + 0.004 * Math.sin(time * 0.43) * e, rx = camera.rotation.x, px = camera.position.x, py = camera.position.y, back = camera.position.z + g.pz, rf = (H / 2) / Math.tan(camera.fov * PI / 360);
     const f = Math.exp(lerp(Math.log(rf), Math.log(V.f), e)), d = lerp(back, V.d, e) * (1 + 0.012 * Math.sin(time * 0.23) * e), h = lerp(py, V.h, e), pitch = lerp(-rx, V.p, e), TY = 1.05, dh = Math.sin(el) * d;
     camera.fov = 2 * Math.atan((H / 2) / f) * 180 / PI; camera.position.set(lerp(px, g.px + S.shift(k), e) + Math.sin(az) * d, h + dh, -g.pz + Math.cos(az) * d * Math.cos(el)); camera.rotation.set(-(pitch + Math.atan(dh / d) * 0.98), az, 0); camera.updateProjectionMatrix(); void TY;
-    if (D.Cine) { const q = FILL[g.route] || FILL.moscow; D.Cine.u.uFill.value.set(q[0], q[1], q[2]).multiplyScalar(e); }
+    if (D.Cine) { const q = FILL[g.route] || FILL.moscow; D.Cine.u.uFill.value.set(q[0], q[1], q[2]).multiplyScalar(e); if (D.Cine.dof) D.Cine.dof.value.set(e * 0.42, V.d + Z1 + 8, V.d + Z1 + 120); }
     if (jump) { jump.t += dt; if (jump.t > 0.62) jump = null; }
   };
   S.cx = 0; S.shift = (k) => S.cx * ease(clamp(k, 0, 1)); // на заставке герой стоит по оси арки, к выстрелу переходит на свою дорожку

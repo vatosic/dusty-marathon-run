@@ -141,7 +141,7 @@
   /* ---------- частицы: пыль из-под ног, брызги, конфетти при подборе ----------
      Одна пачка на всё: 160 кусочков, один вызов отрисовки, память не растёт. */
   X.Bits = function (scene) {
-    const N = 160, geo = new THREE.IcosahedronGeometry(0.5, 0);
+    const N = 160, geo = new THREE.IcosahedronGeometry(0.5, 1); // крупинки круглые, без граней
     const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.12 }), N);
     im.frustumCulled = false; im.count = N; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im);
     const P = Array.from({ length: N }, () => ({ t: 1, life: 1, p: new THREE.Vector3(), v: new THREE.Vector3(), s: 0, g: 0, flat: 1, rx: 0, ry: 0 }));

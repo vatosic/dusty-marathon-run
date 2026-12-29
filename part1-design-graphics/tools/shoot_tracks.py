@@ -1,4 +1,4 @@
-"""Картинки трасс для выбора забега и экрана подготовки → part1-design-graphics/tracks/*.jpg, картинка марафона в меню игр → games/img/marathon.jpg.
+"""Картинки трасс для выбора забега и экрана подготовки → part1-design-graphics/tracks/*.jpg.
    Кадры берутся прямо из игры (dist/index.html), после смены света или мира — переснять: sh build.sh && python3 part1-design-graphics/tools/shoot_tracks.py && sh build.sh"""
 import base64, io, os, sys, time
 from PIL import Image
@@ -13,5 +13,4 @@ with sync_playwright() as p:
     for r in sys.argv[1:] or SET:
         km, y0, y1 = SET[r]; pg = b.new_page(viewport={'width': 640, 'height': 1130}, device_scale_factor=2); pg.set_default_timeout(300000); pg.goto('file://' + ROOT + '/dist/index.html?route=' + r); time.sleep(1.5); pg.click('#btnStart', force=True); pg.wait_for_function('() => !!DUSTY._game()'); pg.evaluate("() => { DUSTY._setPause(true); DUSTY.Render3D._setQuality(0); }")
         im = Image.open(io.BytesIO(base64.b64decode(pg.evaluate(SHOT, [km]).split(',')[1]))).convert('RGB'); pg.close(); W, H = im.size; c = im.crop((0, int(H * y0), W, int(H * y1))); t = c.resize((640, round(c.height * 640 / W)), Image.LANCZOS); t.save(f'{ROOT}/part1-design-graphics/tracks/{r}.jpg', quality=84, optimize=True, progressive=True); print(r, t.size, os.path.getsize(f'{ROOT}/part1-design-graphics/tracks/{r}.jpg') // 1024, 'КБ', flush=True)
-        if r == 'sadovoe': m = im.crop((0, int(H * .16), W, int(H * .16) + round(W * 773 / 900))).resize((900, 773), Image.LANCZOS); m.save(f'{ROOT}/games/img/marathon.jpg', quality=84, optimize=True, progressive=True)
     b.close()

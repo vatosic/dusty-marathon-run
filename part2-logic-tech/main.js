@@ -135,7 +135,7 @@
   }
   function showStages() {
     const p = prog(), st = D.stageOf(p.sel), sum = D.weekSum(week().runs);
-    $('stageNum').textContent = p.sel === MOON ? 'Секретный забег' : 'Забег ' + p.sel + ' из ' + D.LEVEL_MAX + ', ' + trackName(p.sel); $('stageName').textContent = st.name; $('stageName').classList.toggle('long', st.name.length > 14); trackTexts(routeOf(p.sel));
+    $('stageNum').textContent = p.sel === MOON ? 'Секретный забег' : 'Забег ' + p.sel + ' из ' + D.LEVEL_MAX + ', ' + trackName(p.sel); $('stageName').textContent = st.name; $('stageName').className = st.name.length > 21 ? 'long xl' : st.name.length > 14 ? 'long' : st.name.length > 9 ? 'mid' : ''; trackTexts(routeOf(p.sel));
     $('stageList').innerHTML = D.STAGES.concat(p.moon ? [D.SECRET] : []).map((q, i) => { const n = i + 1, shut = n !== MOON && n > p.open, b = p.best[n];
       return '<li><button type="button" data-stage="' + n + '"' + (shut ? ' disabled' : '') + ' class="' + (n === p.sel ? 'on' : '') + '"><span class="pic"><img alt="" src="' + trackImg(n) + '"><i>' + (n === MOON ? '★' : n) + '</i>' + (shut ? LOCK : '') + '</span><span><b>' + q.name + '</b><strong>' + trackName(n) + '</strong><small>' +
         (shut ? 'нужна тройка в забеге ' + (n - 1) : (b ? 'лучшее место: ' + b : q.sub) + (q.mult ? ', очки ×' + q.mult : ', вне зачёта')) + '</small></span></button></li>'; }).join('');
@@ -244,15 +244,17 @@
   const levelNow = () => showLevel || prog().sel, startKey = () => [levelNow(), routeOf(levelNow()), rivalLane, roster.mode, roster.participants.length].join();
   const newRun = () => D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: levelNow(), route: routeOf(levelNow()) });
   function startStill() { const im = $('startImg'), s = (G.DUSTY_STARTS || {})[routeOf(levelNow()) + (D.sex === 'f' ? '-f' : '')] || ''; if (im && im.getAttribute('src') !== s) { if (s) im.src = s; else im.removeAttribute('src'); } }
+  // мир следующего забега — по частям, в паузах между касаниями; true — готов
+  function prepare(now, wait) {
+    const key = startKey(); if (!pre || pre.key !== key) { pre = { key, at: now, g: null, ok: false, n: 0, dt: 0 }; $('start').classList.remove('live'); startStill(); D.Start.reset(); }
+    if (preOff || showMe === 'duck') return false; if (pre.ok) return true;
+    if (now - pre.at < wait || D.Start.ptr.down || performance.now() - touchAt < 220) return false;
+    if (!pre.g) { pre.g = newRun(); dress(); preMark(preFails() + 1); }
+    if (R.load(pre.g) < 1) return false; pre.ok = true; preMark(0); return true;
+  }
   function menuFrame(now, dt) {
     if (!R.load || !D.Start) { R.drawHero($('heroCanvas'), now / 1000); return; } // без WebGL2 — плоская заставка
-    const key = startKey(); if (!pre || pre.key !== key) { pre = { key, at: now, g: null, ok: false, n: 0, dt: 0 }; $('start').classList.remove('live'); startStill(); D.Start.reset(); }
-    if (preOff || showMe === 'duck') return;
-    if (!pre.ok) {
-      if (now - pre.at < 400 || D.Start.ptr.down || performance.now() - touchAt < 220) return;
-      if (!pre.g) { pre.g = newRun(); dress(); preMark(preFails() + 1); }
-      if (R.load(pre.g) < 1) return; pre.ok = true; preMark(0);
-    }
+    if (!prepare(now, 400)) return;
     if (reduced() || document.querySelector('#start .sheet:not([hidden])')) return; // под шторкой картинка стоит
     half = !half; pre.dt += dt; if (half && !D.Start.busy()) return; // на заставке хватает 30 кадров в секунду; камеру крутят — рисуем каждый
     R.render(pre.g, Math.min(0.05, pre.dt), { musicLevel: 0, start: 1 }); pre.dt = 0; if (++pre.n === 2) $('start').classList.add('live');
@@ -665,7 +667,8 @@
           A.updateMusic(0); A.roar(cutT < 8 ? 1 : 0);
           if (cutT >= D.Duck.END) endCut(); else R.render(g, dt, { musicLevel: 0, cut: cutT });
         } else if (state === 'done') {
-          // экран финиша: сцену не перерисовываем
+          // экран финиша: сцену не перерисовываем, а пока игрок смотрит результат, готовим следующий забег
+          if (R.load && D.Start && !trial) prepare(now, 2600);
         }
       }
     } catch (err) {

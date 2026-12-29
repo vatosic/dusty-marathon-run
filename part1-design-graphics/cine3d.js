@@ -391,7 +391,7 @@
   // сборка кадра
   const FIN_F = HEAD + `
     uniform sampler2D tC; uniform sampler2D tAO; uniform sampler2D tVol; uniform sampler2D tR; uniform sampler2D tBl; uniform sampler2D uPan; uniform mat4 uView; uniform mat4 uPrj; uniform float uTime;
-    uniform vec4 uGr; uniform vec3 uGrS; uniform vec3 uGrH; uniform vec4 uOn; uniform vec4 uLens; uniform vec3 uVolC; uniform vec4 uVolP; uniform vec3 uSunW; uniform vec2 uHalf; uniform vec2 uQuart; uniform vec4 uRip; // uOn: тени, отражения, лучи, свечение; uLens: виньетка, зерно, кайма, размытие скорости
+    uniform vec4 uGr; uniform vec3 uGrS; uniform vec3 uGrH; uniform vec4 uOn; uniform vec4 uLens; uniform vec3 uVolC; uniform vec4 uVolP; uniform vec3 uSunW; uniform vec2 uHalf; uniform vec2 uQuart; uniform vec4 uRip; uniform sampler2D tD1; uniform vec3 uDof; // uDof: сила, откуда и докуда размывать дальний план (только заставка); uOn: тени, отражения, лучи, свечение; uLens: виньетка, зерно, кайма, размытие скорости
     ${C.glslTone}
     vec3 pan(vec3 d, float l) { return cDecP(textureLod(uPan, cOct(d), l).rgb); }
     // четыре соседние точки огрублённой картинки, ближе по глубине — важнее: край предмета не расплывается
@@ -408,6 +408,8 @@
         vec3 sk = pan(normalize(R), 1.0 + 2.2 * (1.0 - rf)); c += (cDecP(h.rgb) - sk) * hit * F * rf * uOn.y; c = max(c, vec3(0.0)); }
       vec3 dr = normalize((uCamW * vec4(vp(uv, 1.0), 0.0)).xyz);
       if (uOn.z > 0.0) { float mu = dot(dr, uSunW), g = uVolP.x, ph = (1.0 - g * g) / (12.566 * pow(max(1.0 + g * g - 2.0 * g * mu, 1.0e-3), 1.5)) + uVolP.y; float v = half4(tVol, uv, uQuart, clamp(z / 170.0, 0.0, 1.0)); c += uVolC * v * v * ph * uOn.z; }
+      if (uDof.x > 0.0) { float k = uDof.x * smoothstep(uDof.y, uDof.z, z); if (k > 0.01) { // портретная линза: герой и вывеска резкие, даль мягкая; точки ближе фокуса в размытие не берём
+        vec3 a = vec3(0.0); float w = 0.0; for (int i = 0; i < 12; i++) { float t = float(i) * 2.39996, r = sqrt((float(i) + 0.5) / 12.0) * 3.4; vec2 q2 = uv + vec2(cos(t), sin(t)) * r * uQuart * k; float s2 = smoothstep(uDof.y * 0.8, uDof.y * 1.3, vz(q2)) + 0.002; a += cDecP(texture2D(tD1, q2).rgb) * s2; w += s2; } c = mix(c, a / w, min(1.0, k * 1.6)); } }
       if (uOn.w > 0.0) c = mix(c, cDecP(texture2D(tBl, uv).rgb), uOn.w);
       c *= 1.0 - uLens.x * smoothstep(0.10, 0.62, rr);
       vec3 o = cTone(c); float gn = fract(sin(dot(gl_FragCoord.xy + fract(uTime * 7.0) * 61.7, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; o += gn * uLens.y * (1.0 - 0.5 * o.g); gl_FragColor = vec4(o, 1.0); }`;
@@ -431,7 +433,7 @@
     P.vol = pass(VOL_F, Object.assign(head(), { tS0: U(null), tS1: U(null), uM0: U(new THREE.Matrix4()), uM1: U(new THREE.Matrix4()), uSunW: u.uSunW, uV: U(new V4(0.012, 0.12, 90, 1)) }));
     P.down = pass(DOWN_F, { tA: U(null), uPx: U(new V2()), uK: U(0) }); P.up = pass(UP_F, { tA: U(null), tB: U(null), uPx: U(new V2()), uK: U(0.5) });
     P.ssr = pass(SSR_F, Object.assign(head(), { tC: U(T.scene.texture), tB0: U(T.d0.texture), tB1: U(T.d1.texture), uView: g.uView, uTime: u.uTime, uRip: U(new V4(0.006, 1.4, 1, 0)) })); P.ssrb = pass(SSRB_F, { tA: U(T.ref.texture), tC: U(T.scene.texture), uPx: U(new V2()), uDir: U(new V2(0, 2.4)) });
-    P.fin = pass(FIN_F, Object.assign(head(), { tC: U(T.scene.texture), tAO: U(T.aob.texture), tVol: U(T.volb.texture), tR: U(T.ref2.texture), tBl: U(T.u0.texture), uPan: u.uPan, uView: g.uView, uPrj: g.uPrj, uTime: u.uTime, uGr: u.uGr, uGrS: u.uGrS, uGrH: u.uGrH, uOn: U(new V4(1, 1, 1, 0.1)), uLens: U(new V4(0.26, 0.026, 0, 0)), uVolC: U(new V3()), uVolP: U(new V4(0.6, 0.02, 0, 0)), uSunW: u.uSunW, uHalf: U(new V2()), uQuart: U(new V2()), uRip: U(new V4(0.006, 1.4, 1, 0)) }));
+    P.fin = pass(FIN_F, Object.assign(head(), { tC: U(T.scene.texture), tAO: U(T.aob.texture), tVol: U(T.volb.texture), tR: U(T.ref2.texture), tBl: U(T.u0.texture), uPan: u.uPan, uView: g.uView, uPrj: g.uPrj, uTime: u.uTime, uGr: u.uGr, uGrS: u.uGrS, uGrH: u.uGrH, uOn: U(new V4(1, 1, 1, 0.1)), uLens: U(new V4(0.26, 0.026, 0, 0)), uVolC: U(new V3()), uVolP: U(new V4(0.6, 0.02, 0, 0)), uSunW: u.uSunW, uHalf: U(new V2()), uQuart: U(new V2()), uRip: U(new V4(0.006, 1.4, 1, 0)), tD1: U(T.d0.texture), uDof: C.dof = U(new V3(0, 26, 90)) }));
     const wt = winTex = new THREE.Texture(); wt.minFilter = wt.magFilter = THREE.LinearFilter; wt.generateMipmaps = false;
     P.sky = new THREE.ShaderMaterial({ uniforms: { tW: U(wt), uPan: u.uPan, uWin: U(new V4(1, 0, 1, 0)), uSunW: u.uSunW, uSunD: U(new V4(3, 2.6, 2, 30)), uTint: U(new V3(1, 1, 1)), uFly: U(0), uFrame: u.uFrame, uGr: u.uGr, uGrS: u.uGrS, uGrH: u.uGrH, uCamW: g.uCamW, uProj: g.uProj }, vertexShader: SKY_V, fragmentShader: SKY_F, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth });
     C.check();
