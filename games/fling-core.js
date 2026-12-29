@@ -41,6 +41,8 @@
   F.clone = function (st) { const map = new Map(), w = W.world(F.G); w.n = st.w.n; for (const b of st.w.list) { const c = Object.assign({}, b); if (b.v) { c.v = b.v; c.n = b.n; c.wv = b.wv.map((p) => p.slice()); c.wn = b.wn.map((p) => p.slice()); } map.set(b, c); w.list.push(c); } return Object.assign({}, st, { w, team: st.team.slice(), fly: st.fly.map((b) => map.get(b)), ev: [], mute: true }); };
 
   /* ---------- полёт ---------- */
+  // имена картинок построек и опор на общем листе (tools/bake_fling.py): камень и лёд у каждого места свои
+  F.blockKey = (m, place, t, w, h) => [m, m === 's' ? place : m === 'g' && place === 'ice' ? 'ice' : '', t, +w.toFixed(3), t === 'ball' ? '' : +h.toFixed(3)].join('|'); F.platKey = (b) => b.skin + '|' + b.wv.map((q) => (q[0] - b.x0).toFixed(2) + ',' + (q[1] - b.y0).toFixed(2)).join(' ');
   F.ready = (st) => !st.over && !st.fly.length && st.team.length > 0;
   F.speed = (dx, dy) => { const S = F.SLING, d = Math.hypot(dx, dy), k = Math.min(1, d / S.pull); return d < 1e-6 ? [0, 0] : [-dx / d * k * S.v, -dy / d * k * S.v]; }; // оттяжка → скорость
   const runner = (st, kind, x, y, vx, vy, r) => { const T = F.TEAM[kind], b = W.add(st.w, W.body({ r: r || T.r, x, y, vx, vy, dens: T.dens, fr: 0.6, re: 0.22 })); Object.assign(b, { k: 'run', kind, roll: 0.982, w: -2.4, age: 0, hitT: 0, mate: 'fly' + st.used, skilled: false }); st.fly.push(b); return b; };
