@@ -34,6 +34,8 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     D.Fx3D.env = null; C3.init(renderer); // отражения — от посчитанного неба трассы
+    // видеокарту отобрали во время подготовки (три секунды тишины — и WebKit её сбрасывает): когда вернут, заказываем шейдеры заново
+    { const el = renderer.domElement; el.addEventListener('webglcontextlost', () => { lost = true; }); el.addEventListener('webglcontextrestored', () => { lost = false; if (job && job.st >= 2) { job.st = 2; job.i = 0; job.dep = depthList(); for (const p of renderer.info.programs) p._ok = 0; } }); }
     overlay = overlayCanvas; octx = overlay.getContext('2d');
     reduced = !!(G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches);
     scene = new THREE.Scene();
@@ -389,8 +391,9 @@
   let late = null; const matDispose = THREE.Material.prototype.dispose; THREE.Material.prototype.dispose = function () { if (late && late.on) late.push(this); else matDispose.call(this); };
   /* Подготовка забега по частям, чтобы экран не замирал: мир → модели → шейдеры пачками (браузер собирает их параллельно) → прогревочный кадр.
      Возвращает долю готовности 0…1; main.js зовёт каждый кадр и показывает экран подготовки. all — всё сразу, без ожидания. */
-  let job = null;
+  let job = null, lost = false;
   R.load = function (g, all) {
+    if (lost && job) return 0.3; // система отобрала видеокарту — ждём, пока вернёт
     if (!job || job.g !== g) { if (curGame === g && !warm) return 1; job = { g, st: 0, i: 0, t: 0 }; if (!all) return 0.02; }
     const J = job, gl = renderer.getContext(), P = renderer.info.programs, ext = gl.getExtension('KHR_parallel_shader_compile');
     if (J.st === 0) { R.prepare(g); J.st = 1; if (!all) return 0.16; }
@@ -398,7 +401,9 @@
     if (J.st === 2) { // заказываем шейдеры: понемногу за кадр
       const t0 = performance.now(), n0 = P.length, rt = renderer.getRenderTarget(); renderer.setRenderTarget(C3.target()); renderer.debug.checkShaderErrors = false; /* здесь не ждём каждый шейдер по очереди */ let part = null; const proxy = { isScene: true, fog: scene.fog, environment: scene.environment, traverseVisible: (f) => scene.traverseVisible(f), traverse: (f) => part.forEach(f) };
       while (J.i < J.list.length && (all || (performance.now() - t0 < 12 && P.length - n0 < (ext ? 8 : 2)))) { part = J.list.slice(J.i, J.i + 6); J.i += 6; renderer.compile(proxy, camera); if (!ext && !all) for (let i = J.done || n0; i < P.length; i++) { gl.getProgramParameter(P[i].program, gl.LINK_STATUS); J.done = i + 1; } }
-      renderer.debug.checkShaderErrors = true; renderer.setRenderTarget(rt); if (J.i >= J.list.length) { J.st = 3; J.t = performance.now(); { renderer.setRenderTarget(C3.target()); part = J.dep; const fog = proxy.fog, env = proxy.environment; proxy.fog = null; proxy.environment = null; renderer.compile(proxy, camera); proxy.fog = fog; proxy.environment = env; C3.compile(); renderer.setRenderTarget(rt); } } if (!all) return 0.26 + 0.24 * Math.min(1, J.i / J.list.length); }
+      renderer.debug.checkShaderErrors = true; renderer.setRenderTarget(rt); if (J.i >= J.list.length) { J.st = 2.5; J.acts = []; const px = { isScene: true, fog: null, environment: null, traverseVisible: proxy.traverseVisible }; for (let i = 0; i < J.dep.length; i += 4) { const l = J.dep.slice(i, i + 4); J.acts.push(() => { renderer.setRenderTarget(C3.target()); px.traverse = (f) => l.forEach(f); renderer.compile(px, camera); }); } J.acts.push(...C3.jobs()); J.n = J.acts.length; } if (!all) return 0.26 + 0.2 * Math.min(1, J.i / J.list.length); }
+    if (J.st === 2.5) { // тени и проходы — по одному делу за кадр: если делать разом, WebKit молчит секундами и отбирает видеокарту
+      const rt = renderer.getRenderTarget(); renderer.debug.checkShaderErrors = false; do { const f = J.acts.shift(); if (f) f(); } while (all && J.acts.length); renderer.debug.checkShaderErrors = true; renderer.setRenderTarget(rt); if (!J.acts.length) { J.st = 3; J.t = performance.now(); } if (!all) return 0.5; }
     if (J.st === 3) { let n = 0; if (ext && !all) { for (const p of P) if (gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)) n++; if (n < P.length && performance.now() - J.t < 30000) return 0.5 + 0.34 * n / P.length; } J.st = 4; J.k = 0; if (!all) return 0.84; }
     for (const p of P) if (!p._ok) { p._ok = 1; if (!gl.getProgramParameter(p.program, gl.LINK_STATUS)) console.error('шейдер не собрался: ' + p.name + ' ' + String(gl.getProgramInfoLog(p.program) || gl.getShaderInfoLog(p.fragmentShader) || '').slice(0, 300)); }
     const n = all ? 1 : 10; if (!warmB(g, J.was, all ? 0 : J.k, n)) { J.k++; return 0.84 + 0.15 * J.k / n; } for (const m of depthOld) m.dispose(); depthOld = []; job = null; R.loaded = P.length; return 1;
