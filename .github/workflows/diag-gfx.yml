@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        set: ['/game?route=forest&live=1 /game?route=moscow&live=1&go=1', '/game?route=sadovoe&live=1 /game?route=gory&live=1&go=1', '/game?route=boston&live=1 /game?route=moon&live=1&go=1', '/game?route=forest&live=1&sheet=%23prizeBtn /game?route=boston&live=1&go=1&sex=f']
+        set: ['/old?route=boston', '/game?route=boston&live=1', '/game?route=boston', '/old?route=forest', '/game?route=forest&live=1 /game?route=sadovoe&live=1']
     steps:
       - uses: actions/checkout@v7
       - run: set -f; ARGS='${{ matrix.set }}'; bash diag/run.sh $ARGS
