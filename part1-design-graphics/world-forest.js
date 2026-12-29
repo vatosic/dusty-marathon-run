@@ -342,7 +342,7 @@
       const m = new THREE.Mesh(merge(l), VC); m.castShadow = true; grp.add(m);
       const sd = lam({ color: bg }), f = new THREE.MeshBasicMaterial({ map: T.text(text, { bg, fg, w: 768, h: 144 }) }), b = new THREE.Mesh(new THREE.BoxGeometry(xr - xl - 0.5, 1.1, 0.16), [sd, sd, sd, sd, f, f]); b.position.set((xl + xr) / 2, 4.95, 0.1); b.castShadow = true; grp.add(b); grp.position.z = Z(z); root.add(grp); st.landmarks.push({ mesh: grp, z });
     };
-    arch(D.START_Z, 'СТАРТ', VIOLET, LIME); arch(L, 'ФИНИШ', INK, '#ffffff'); for (const k of D.KM_MARKS) arch(kz(k), k + ' КМ', '#7a4a28', '#fff3d6');
+    arch(D.START_Z, '', VIOLET, LIME); if (D.Start) D.Start.sign(root, 'forest', D.START_Z, roadL - 0.45, 2.95, 4.95, 0.20); arch(L, 'ФИНИШ', INK, '#ffffff'); for (const k of D.KM_MARKS) arch(kz(k), k + ' КМ', '#7a4a28', '#fff3d6');
     /* точки Дасти, лучи солнца, пылинки в воздухе */
     for (const rv of sc.raves) W3.raveSpot(root, st, rv.z);
     {

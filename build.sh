@@ -6,7 +6,7 @@ mkdir -p dist
 python3 - <<'PY'
 order = ['part2-logic-tech/data.js', 'part2-logic-tech/prizes.js', 'part2-logic-tech/achievements.js', 'part2-logic-tech/club.js', 'part2-logic-tech/shouts.js', 'part2-logic-tech/sim.js', 'part2-logic-tech/audio.js',
          'part1-design-graphics/labels.js', 'part1-design-graphics/render2d.js', 'part1-design-graphics/textures.js', 'part1-design-graphics/fx3d.js', 'part1-design-graphics/cine3d.js', 'part1-design-graphics/flora3d.js', 'part1-design-graphics/human.js', 'part1-design-graphics/human-f.js', 'part1-design-graphics/characters.js', 'part1-design-graphics/architecture3d.js',
-         'part1-design-graphics/world3d.js', 'part1-design-graphics/world-forest.js', 'part1-design-graphics/prizes3d.js', 'part1-design-graphics/gear3d.js', 'part1-design-graphics/world-boston.js', 'part1-design-graphics/world-sadovoe.js', 'part1-design-graphics/world-gory.js', 'part1-design-graphics/world-moon.js', 'part1-design-graphics/duck3d.js', 'part1-design-graphics/render3d.js', 'part1-design-graphics/intro3d.js', 'part2-logic-tech/main.js']
+         'part1-design-graphics/world3d.js', 'part1-design-graphics/world-forest.js', 'part1-design-graphics/prizes3d.js', 'part1-design-graphics/gear3d.js', 'part1-design-graphics/world-boston.js', 'part1-design-graphics/world-sadovoe.js', 'part1-design-graphics/world-gory.js', 'part1-design-graphics/world-moon.js', 'part1-design-graphics/duck3d.js', 'part1-design-graphics/render3d.js', 'part1-design-graphics/start3d.js', 'part2-logic-tech/main.js']
 t = open('part1-design-graphics/index.template.html').read()
 js = ''.join('<script>\n/* ' + f + ' */\n' + open(f).read() + '\n</script>\n' for f in order)
 # Игра — один файл без обращений к сети (её кладут внутрь приложения iOS): Three.js и шрифты вшиваются сюда же
@@ -33,10 +33,13 @@ uri = lambda f, t: 'data:image/' + t + ';base64,' + base64.b64encode(open('part1
 sky = json.load(open('part1-design-graphics/cine/sky.json')); sk = [k for k in sky if k != '_']
 js = '<script>window.DUSTY_EARTH=' + json.dumps(uri('earth.webp', 'webp')) + ';window.DUSTY_MOON=' + json.dumps(uri('moon.webp', 'webp')) + '</script>\n' + js
 js = '<script>window.DUSTY_SKY=' + json.dumps({'r': sky, 'w': {k: uri('sky-' + k + '.jpg', 'jpeg') for k in sk}, 'p': {k: uri('pan-' + k + '.webp', 'webp') for k in sk}}) + ';window.DUSTY_LEAF=' + json.dumps({f[5:-5]: uri(f, 'webp') for f in sorted(os.listdir('part1-design-graphics/cine')) if f.startswith('leaf-')}) + '</script>\n' + js
-js = '<script>window.DUSTY_TRACKS=' + json.dumps(tracks) + ';window.DUSTY_PRIZES=' + json.dumps(prizes) + '</script>\n' + js
+# снимки старта для заставки (tools/shoot_start.py)
+starts = {f[:-5]: 'data:image/webp;base64,' + base64.b64encode(open('part1-design-graphics/start/' + f, 'rb').read()).decode() for f in sorted(os.listdir('part1-design-graphics/start')) if f.endswith('.webp')} if os.path.isdir('part1-design-graphics/start') else {}
+js = '<script>window.DUSTY_STARTS=' + json.dumps(starts) + ';window.DUSTY_TRACKS=' + json.dumps(tracks) + ';window.DUSTY_PRIZES=' + json.dumps(prizes) + '</script>\n' + js
 import re, os
 # картинки кнопок (ui/…) и скотч для крупных сообщений
 t = re.sub(r'url\(ui/([\w-]+\.webp)\)', lambda m: 'url(data:image/webp;base64,' + base64.b64encode(open('part1-design-graphics/ui/' + m.group(1), 'rb').read()).decode() + ')', t)
+t = re.sub(r'url\(gui/([\w-]+\.webp)\)', lambda m: 'url(data:image/webp;base64,' + base64.b64encode(open('games/ui/' + m.group(1), 'rb').read()).decode() + ')', t)
 js = '<script>window.DUSTY_TAPE=' + json.dumps('data:image/webp;base64,' + base64.b64encode(open('games/ui/strip.webp', 'rb').read()).decode()) + '</script>\n' + js
 html = t.replace('<!--FONTS-->', fonts).replace('<!--THREE-->', three).replace('<!--SCRIPTS-->', js)
 assert 'https://' not in html.split('<body')[0].replace('https://vatosic', ''), 'в шапке остались внешние ссылки'

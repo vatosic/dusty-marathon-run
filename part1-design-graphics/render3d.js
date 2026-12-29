@@ -66,8 +66,8 @@
   // кто бежит: 'm' или 'f'. Фигуру меняем на месте, призы переезжают на новую
   let sex = 'm';
   R.setSex = function (v) {
-    v = v === 'f' ? 'f' : 'm'; if (v === sex) return; sex = v; if (R.disposeHero) R.disposeHero(); // заставка соберётся заново
-    if (!player) return; const old = player; scene.remove(old.root); old.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); player = D.Chars.hero(sex === 'f'); scene.add(player.root); R.dress(); warm = !!curGame;
+    v = v === 'f' ? 'f' : 'm'; if (v === sex) return; sex = v;
+    if (!player) return; const old = player; scene.remove(old.root); old.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); player = D.Chars.hero(sex === 'f'); scene.add(player.root); R.dress(); warm = !!curGame && !onStart && !job; // на заставке герой и так в кадре
   };
   R.sex = () => sex;
   R.setReduced = (v) => { reduced = v; };
@@ -373,7 +373,7 @@
     }
     mesh.forEach((o, i) => { o.layers.mask = i % n === k ? 1 : 0; });
     sunFar.shadow.needsUpdate = true; C3.render(scene, camera, sun, sunFar); if (k < n - 1) return false;
-    for (const o of mesh) o.layers.mask = 1; renderer.shadowMap.autoUpdate = keepSh[0]; sun.castShadow = keepSh[1]; sunFar.shadow.needsUpdate = true;
+    for (const o of mesh) o.layers.mask = 1; renderer.shadowMap.autoUpdate = keepSh[0]; sun.castShadow = keepSh[1]; keepSh = null; sunFar.shadow.needsUpdate = true;
     for (const [o, v, f, c] of was) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = c; }
     const l = late; late = null; if (l) l.forEach((m) => m.dispose()); // материалы прошлого мира держали общие шейдеры — теперь можно отпустить
     return true;
@@ -391,9 +391,12 @@
   let late = null; const matDispose = THREE.Material.prototype.dispose; THREE.Material.prototype.dispose = function () { if (late && late.on) late.push(this); else matDispose.call(this); };
   /* Подготовка забега по частям, чтобы экран не замирал: мир → модели → шейдеры пачками (браузер собирает их параллельно) → прогревочный кадр.
      Возвращает долю готовности 0…1; main.js зовёт каждый кадр и показывает экран подготовки. all — всё сразу, без ожидания. */
-  let job = null, lost = false;
+  let job = null, lost = false, onStart = false;
+  // подготовку бросили на полпути (выбрали другой забег) — возвращаем сцене всё, что меняли для прогрева
+  function dropJob(J) { if (J.was) for (const [o, v, f, c] of J.was) { o.visible = v; o.frustumCulled = f; o.layers.mask = 1; if (o.isInstancedMesh) o.count = c; } if (keepSh) { renderer.shadowMap.autoUpdate = keepSh[0]; sun.castShadow = keepSh[1]; keepSh = null; } if (J.f) { try { renderer.getContext().deleteSync(J.f); } catch (e) { /* уже нет */ } } sunFar.shadow.needsUpdate = true; job = null; }
   R.load = function (g, all) {
     if (lost && job) return 0.3; // система отобрала видеокарту — ждём, пока вернёт
+    if (job && job.g !== g) dropJob(job);
     if (!job || job.g !== g) { if (curGame === g && !warm) return 1; job = { g, st: 0, i: 0, t: 0 }; if (!all) return 0.02; }
     const J = job, gl = renderer.getContext(), P = renderer.info.programs, ext = gl.getExtension('KHR_parallel_shader_compile');
     if (J.st === 0) { R.prepare(g); J.st = 1; if (!all) return 0.16; }
@@ -414,7 +417,7 @@
   };
   // призовые вещи героя: on — что надето (копилка в main.js); на Луне без шлема нельзя
   let trail = null, worn = {};
-  R.wear = (on) => { worn = on || {}; if (player) R.dress(); if (R.introWear) R.introWear(worn); };
+  R.wear = (on) => { worn = on || {}; if (player) R.dress(); };
   R.worn = () => worn;
   R.dress = () => { if (D.Prizes3D && player) D.Prizes3D.wear(player, worn, curGame && curGame.route === 'moon' ? 'helmet' : null); };
   R.prepare = function (g) {
@@ -466,6 +469,7 @@
   R.startLighter = (n) => { fxLite = n > 1; setQuality(Math.min(QL.length - 1, 1 + n)); qLock = true; };
   R._setQuality = (l) => { qLock = true; setQuality(Math.max(0, Math.min(QL.length - 1, l))); }; // для проверок в браузере
   D._scene = () => scene; R._renderer = () => renderer; // для проверок
+  R._time = (t) => { time = t; }; // для снимков: какое движение разминки в кадре
   R.quality = () => ({ level: qLevel, ft: ftAvg });
   // карта тени по участку дороги: [влево, вправо, назад, вперёд, высота предметов]; сетка привязана к своим точкам — край тени не дрожит на бегу
   const SH_NEAR = [-8.5, 8.5, 4, 30, 2.6], SH_FAR = [-34, 34, -14, 185, 16], sR = new THREE.Vector3(), sU = new THREE.Vector3(), sC = new THREE.Vector3();
@@ -480,9 +484,10 @@
   }
   R.render = function (g, dt, state) {
     if (job || curGame !== g) R.load(g, true); // обычно всё готово заранее (R.load); проверки зовут отрисовку сразу
-    adapt();
+    if (!(state && state.start)) adapt(); // заставка рисуется вполсилы — по ней качество не меряем
     time += dt;
     const cut = state && state.cut != null && D.Duck ? state.cut : -1; // сценка «Утка-1» после первого места в Бостоне
+    const start = state && state.start > 0 && D.Start ? state.start : 0; if (onStart && !start) C3.u.uFill.value.set(0, 0, 0); onStart = start > 0; // живая заставка (start3d.js): 1 — герой разминается под аркой, к нулю камера уходит на место
     if (cut >= 0 && !D.Duck.on()) D.Duck.start(scene);
     if (cut >= 0 && cut >= D.Duck.SPACE) { D.Duck.space({ renderer, camera, player, worn }, cut, dt); cutOverlay(cut, dt); return; }
     const km = D.zToKm(g.pz);
@@ -505,6 +510,7 @@
     if (g.hitT > an.hit + 0.1 && !reduced) an.shake = 1;
     if (!reduced && an.shake > 0) { const q = an.shake * an.shake; camera.position.x += Math.sin(time * 61) * 0.09 * q; camera.position.y += Math.sin(time * 47) * 0.08 * q; camera.rotation.z = Math.sin(time * 39) * 0.012 * q; }
 
+    if (start) D.Start.view(start, g, camera, W, H, dt, time);
     D.World3D.update(world, g, camera, time, km);
     // свет и туман
     const late = clamp((km - 26) / 16, 0, 1);
@@ -522,6 +528,7 @@
 
     // герой
     player.root.position.set(g.px, g.y, Z(g.pz));
+    if (start) player.root.position.x += D.Start.shift(start);
     player.root.rotation.set(0, 0, -clamp(g.vx * 0.026, -0.27, 0.27) * (reduced ? 0.5 : 1));
     player.root.rotation.y = -clamp(g.vx * 0.03, -0.32, 0.32) * (reduced ? 0 : 1);
     const air = g.y > 0.05;
@@ -534,14 +541,16 @@
     if (foot !== an.foot) { an.foot = foot; if (!air && g.speed > 9 && !reduced) bits.dust(g.px + (foot % 2 ? 0.1 : -0.1), zb + 0.1, g.boostT > 0 ? 4 : 2, 1.2, g.boostT > 0 ? BOOST_COL[g.boostKind] : null); }
     if (g.pickT > an.pick + 0.1) bits.burst(g.px, g.y + 1.15, zb - 0.3, -g.speed * 0.55, [g.pickColor, '#ffffff', LIME, PINK]);
     an.pick = g.pickT; an.hit = g.hitT;
-    blobs.add(g.px, 0.02, zb, 0.95 - g.y * 0.35, 0.8 - g.y * 0.3);
-    if (air) D.Chars.poseJump(player, -g.vy / (D.R.jumpV || D.JUMP_V), an.jumpN % 2);
+    blobs.add(player.root.position.x, 0.02, zb, 0.95 - g.y * 0.35, 0.8 - g.y * 0.3);
+    const hop = start ? D.Start.jump() : null; if (hop) { const q = hop.t / 0.62, y = 4 * q * (1 - q) * 0.62; player.root.position.y = y; D.Chars.poseJump(player, q * 2 - 1, hop.side); if (!hop.up) { hop.up = 1; bits.dust(player.root.position.x, zb, 14, 0); } if (q > 0.93 && !hop.dn) { hop.dn = 1; bits.dust(player.root.position.x, zb, 18, 0); an.sv = -4.6; } }
+    else if (start) { D.Chars.poseWarm(player, reduced ? 1.2 : time, start); const f2 = Math.floor(time * 8.4 / PI); if (start > 0.8 && f2 !== an.warm) { an.warm = f2; if ((time % 21) < 4.7) bits.dust(player.root.position.x + (f2 % 2 ? 0.1 : -0.1), zb + 0.06, 2, 0.4); } }
+    else if (air) D.Chars.poseJump(player, -g.vy / (D.R.jumpV || D.JUMP_V), an.jumpN % 2);
     // бег, а без геля или питья — шаг (g.walkFrac 0…1 — плавный переход)
     else D.Chars.poseGait(player, g.state === 'idle' ? 0 : g.phase, g.speed > 0.5 ? clamp(0.75 + g.speed / 40, 0.75, 1.25) : 0.05, g.hitT > 0 ? 0.32 : 0.13, g.walkFrac || 0);
     if (cut >= 0) { const q = D.Duck.street({ g, camera, player, reduced }, cut, dt); if (q.y < 12) blobs.add(q.x, 0.022, q.z, 3.4 - q.y * 0.2, 7 - q.y * 0.3); }
     if (D.Prizes3D) {
       D.Prizes3D.animate(player, time, g.speed > 1 ? 1 : 0.1); if (player.sway) player.sway(g.speed > 1 ? g.phase / 9.2 : time * 0.2, g.speed > 1 ? 1 : 0.15, g.vx);
-      const p = D.prize && D.prize(worn.trail); trail.update(p ? p.look : null, g.px, g.y, Z(g.pz) + 0.25, g.speed > 3 ? dt : 0, reduced ? null : bits, g.speed);
+      const p = D.prize && D.prize(worn.trail); trail.update(p ? p.look : null, g.px, g.y, Z(g.pz) + 0.25, g.speed > 3 ? dt : start ? dt * 0.35 : 0, reduced ? null : bits, g.speed);
     }
     const blink = g.invulnT > 0 && g.pacerT <= 0 && !reduced && Math.floor(g.invulnT * 12) % 2;
     const bk = g.boostT > 0 ? g.boostKind : '';
@@ -575,7 +584,7 @@
     // на масс-старте в кадре много бегунов: рисуем ближайших 36, подписываем ближайших 12
     for (let i = 0; i < Math.min(36, vis.length); i++) {
       const rv = vis[i];
-      crowd.add({ x: rv.x, y: rv.y || 0, z: Z(rv.z) }, rv.look, (J) => D.Chars.poseRun(J, rv.phase, 0.8 + rv.v / 60, 0.12));
+      crowd.add({ x: rv.x, y: rv.y || 0, z: Z(rv.z) }, rv.look, (J) => (state && state.start != null ? D.Chars.poseWarm(J, time * (0.9 + (rv.phase % 1) * 0.2) + rv.phase * 7, 1) : D.Chars.poseRun(J, rv.phase, 0.8 + rv.v / 60, 0.12))); // до выстрела разминаются все
       const dz = rv.z - g.pz;
       if (dz < 60) blobs.add(rv.x, 0.02, Z(rv.z), 0.85, 0.75);
       if (i < 12 && dz > -0.5 && dz < 70) labels.push({ x: rv.x, y: 2.1, z: rv.z, name: (rv.star ? '★ ' : '') + (rv.label || rv.name), star: rv.star, dz }); // над бегуном — только фамилия
@@ -709,10 +718,11 @@
       }
     }
     poolsEnd();
-    crowd.end(renderer); blobs.end(); bits.update(dt);
+    crowd.end(renderer); blobs.end(); bits.update(dt, camera);
 
     C3.lens.speed = reduced ? 0 : clamp((g.speed - 15) / 12, 0, 1) * 0.55 + (g.boostT > 0 ? 0.45 : 0); C3.render(scene, camera, sun, sunFar);
     if (cut >= 0) { cutOverlay(cut, dt); return; }
+    if (start > 0.35) labels.length = 0; // на заставке имён нет
     drawOverlay(g, dt, labels);
     D.Msg.draw(octx, W, H, dt);
   };
@@ -789,6 +799,6 @@
     }
   }
 
-  /* Заставка — в intro3d.js (R.drawHero, R.introExit, R.disposeHero). */
+  /* Заставка — start3d.js: тот же мир, R.render(g, dt, { start: 1 }). */
   R.refreshShirt = function () { D.Tex.redrawShirt(); };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -232,7 +232,7 @@
       root.add(grp);
       return grp;
     };
-    arch(D.START_Z, 'СТАРТ', 'start');
+    arch(D.START_Z, '', 'start'); if (D.Start) D.Start.sign(root, 'moscow', D.START_Z, RL ? roadL - 0.3 : -3.25, 3.25, 5.3, 0.17); // щит пустой: на нём объёмная вывеска (start3d.js)
     arch(L, 'ФИНИШ', 'finish');
     arch(D.kmToZ(D.TRACK_KM[0]) - 1.5, 'ЛУЖНИКИ', 'luzh');
     for (const k of D.KM_MARKS) arch(D.kmToZ(k), k + ' КМ', 'km');

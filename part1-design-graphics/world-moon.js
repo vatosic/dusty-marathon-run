@@ -119,7 +119,7 @@
     /* арки: ферма с неоном */
     const arch = (z, text, big) => { const xl = roadL - 0.75, xr = 3.2, h = big ? 5.9 : 4.9, l = [], n = [], g2 = new THREE.Group(), w = xr - xl, cx = (xl + xr) / 2; for (const x of [xl, xr]) { for (const [a, b] of [[-0.16, -0.16], [0.16, -0.16], [0, 0.16]]) l.push(tube([x + a, 0, b], [x + a, h + 0.6, b], 0.035, '#e8e2f4')); for (let i = 0; i < 9; i++) l.push(tube([x - 0.16, i * h / 9, -0.16], [x + 0.16, (i + 1) * h / 9, -0.16], 0.02, '#b8b0cc')); l.push(at(cyl(0.42, 0.5, 0.18, 16, '#4a4e5a'), x, 0.09, 0)); n.push(at(box(0.06, h, 0.06, big ? PINK : LIME), x, h / 2 + 0.2, 0.2)); }
       l.push(at(rbox(w + 0.5, big ? 1.35 : 0.96, 0.24, 0.1, INK), cx, h + 0.35, 0)); n.push(at(box(w + 0.5, 0.06, 0.06, big ? PINK : LIME), cx, h + (big ? 1.08 : 0.88), 0.14), at(box(w + 0.5, 0.06, 0.06, big ? PINK : LIME), cx, h - (big ? 0.38 : 0.18), 0.14)); g2.add(mesh(l), mesh(n, GL)); sg(g2, text, { bg: INK, fg: '#ffffff' }, big ? w * 0.86 : w * 0.6, big ? 1.12 : 0.78, cx, h + 0.35, 0.13); add(g2, z, 0); };
-    arch(D.START_Z, 'СТАРТ. ТЯНИ НОСОК', true); arch(L, 'ФИНИШ. ВОЗДУХ ТУТ', true); for (const k of D.KM_MARKS) arch(kz(k), k + ' КМ');
+    arch(D.START_Z, '', true); if (D.Start) D.Start.sign(root, 'moon', D.START_Z, roadL - 0.75, 3.2, 6.25, 0.15); arch(L, 'ФИНИШ. ВОЗДУХ ТУТ', true); for (const k of D.KM_MARKS) arch(kz(k), k + ' КМ');
     D.DISTRICTS.slice(1).forEach((d, i) => plate(kz(d.from) - 5, i % 2 ? roadL - 3.2 : 5, d.name.toUpperCase(), i % 2 ? PINK : '#ffffff', i % 2 ? '#ffffff' : INK, 3));
     for (const rv of sc.raves) W3.raveSpot(root, st, rv.z);
     /* тарелки селенитов летают над холмами, спутник ползёт по небу */

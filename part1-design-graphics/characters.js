@@ -374,6 +374,28 @@
     J.torso.rotation.x = -0.12 * up - 0.34 * mid - 0.2 * dn; J.head.rotation.x = 0.2 * mid + 0.1; J.pelvis.position.y = 0.95;
     fin(J);
   };
+  /* Разминка на старте (живая заставка и отсчёт): прыжки на месте, потряхивает руками, смотрит на часы, крутит корпус, высокое колено.
+     t — секунды, k: 1 — разминается, 0 — замер в стойке перед стартом. Движения сменяются плавно, круг — 21 секунда */
+  const WARM = (() => {
+    const Z = () => { const o = { y: 0.95 }; for (const n of JOINTS) o[n] = [0, 0, 0]; return o; }, sg = (s) => (s === 'L' ? -1 : 1), arm = (o, s, x, z, y, el) => { o['shoulder' + s] = [x, y || 0, z]; o['elbow' + s] = [el, 0, 0]; };
+    // нога на месте: подъём колена и носок вниз; lift 0…1
+    const leg = (o, s, lift, H) => { o['hip' + s] = [0.05 + H * lift, 0, sg(s) * 0.02]; o['knee' + s] = [-(0.14 + 1.55 * Math.min(1, lift * 1.1) * (0.45 + H * 0.5)), 0, 0]; o['ankle' + s] = [0.09 - 0.55 * lift, 0, 0]; };
+    const step = (o, t, f, H, up) => { const a = t * f, l = Math.pow(Math.max(0, Math.sin(a)), 0.8), r = Math.pow(Math.max(0, -Math.sin(a)), 0.8); leg(o, 'L', l, H); leg(o, 'R', r, H); o.y = 0.925 + up * Math.abs(Math.sin(a)); o.pelvis = [0, 0.05 * Math.sin(a), 0.035 * Math.sin(a)]; return Math.sin(a); };
+    return [
+      [5, (t) => { const o = Z(), s = step(o, t, 8.4, 0.62, 0.055); arm(o, 'L', 0.30 - 0.42 * s, -0.12, 0.10, 1.55); arm(o, 'R', 0.30 + 0.42 * s, 0.12, -0.10, 1.55); o.torso = [-0.05, -0.10 * s, 0]; o.head = [0.05, 0.06 * s, 0]; return o; }],
+      [3.4, (t) => { const o = Z(), q = Math.sin(t * 27), w = Math.sin(t * 2.3); leg(o, 'L', Math.max(0, w) * 0.35, 0.4); leg(o, 'R', Math.max(0, -w) * 0.35, 0.4); arm(o, 'L', 0.10 + 0.05 * q, -0.30 - 0.05 * q, 0, 0.32 + 0.13 * q); arm(o, 'R', 0.10 - 0.05 * q, 0.30 - 0.05 * q, 0, 0.32 - 0.13 * q); o.pelvis = [0, 0, 0.05 * w]; o.torso = [0.02, 0.05 * w, -0.05 * w]; o.head = [0.08, 0.34 * Math.sin(t * 1.5), 0.12 * w]; o.y = 0.94; return o; }],
+      [3.6, (t) => { const o = Z(), b = 0.02 * Math.sin(t * 2.6); leg(o, 'L', 0, 0); leg(o, 'R', 0.12, 0.5); arm(o, 'L', 0.95 + b, 0.10, -0.75, 1.62); arm(o, 'R', 0.86 + b, 0.02, 0.62, 1.70 + 0.05 * Math.sin(t * 9)); o.torso = [-0.03, 0.10, 0.03]; o.neck = [0.10, 0, 0]; o.head = [0.46 + b, 0.26, 0]; o.pelvis = [0, 0, -0.03]; o.y = 0.94; return o; }],
+      [4.2, (t) => { const o = Z(), s = Math.sin(t * 3.3); leg(o, 'L', Math.max(0, s) * 0.1, 0.4); leg(o, 'R', Math.max(0, -s) * 0.1, 0.4); o.hipL[2] = -0.10; o.hipR[2] = 0.10; arm(o, 'L', 0.75, -0.85, -0.55, 1.95); arm(o, 'R', 0.75, 0.85, 0.55, 1.95); o.pelvis = [0, 0.16 * s, 0]; o.torso = [0.02, 0.55 * s, 0]; o.head = [0.02, -0.42 * s, 0]; o.y = 0.935; return o; }],
+      [4.8, (t) => { const o = Z(), s = step(o, t, 11.5, 1.30, 0.085); arm(o, 'L', 0.35 - 0.75 * s, -0.10, 0.12, 1.65); arm(o, 'R', 0.35 + 0.75 * s, 0.10, -0.12, 1.65); o.torso = [0.02, -0.14 * s, 0]; o.head = [0.02, 0.08 * s, 0]; return o; }]
+    ];
+  })(), WLEN = WARM.reduce((a, q) => a + q[0], 0);
+  C.WARM_AT = (i) => WARM.slice(0, i).reduce((a, q) => a + q[0], 0) + 1; // секунда, когда идёт i-е движение, — для снимков
+  C.poseWarm = function (J, t, k) {
+    k = k == null ? 1 : k; C.poseRun(J, 0.55, 0.16, 0.15); const e = k * k * (3 - 2 * k), was = {}; for (const n of JOINTS) { const r = J[n].rotation; was[n] = [r.x, r.y, r.z]; } const wy = 0.935;
+    let u = ((t % WLEN) + WLEN) % WLEN, i = 0; while (u > WARM[i][0]) { u -= WARM[i][0]; i++; } const A = WARM[i][1](t), left = WARM[i][0] - u, m = left < 0.45 ? 1 - left / 0.45 : 0, B = m > 0 ? WARM[(i + 1) % WARM.length][1](t) : A, q = m * m * (3 - 2 * m);
+    for (const n of JOINTS) { const a = A[n], b = B[n], w = was[n]; J[n].rotation.set(...[0, 1, 2].map((j) => w[j] + (a[j] + (b[j] - a[j]) * q - w[j]) * e)); }
+    J.pelvis.position.y = wy + (A.y + (B.y - A.y) * q - wy) * e; fin(J);
+  };
   C.posePerson = function (J, pose, t, ph) {
     reset(J);
     const k = t * (pose === 'dance' ? 5.5 : 3.2) + ph;

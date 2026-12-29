@@ -1,5 +1,5 @@
 """Картинки «Стартового пакета» и «Собери гантель» с трассировкой лучей (модели — items.js).
-   python3 games/tools/bake_items.py [pack|board|hero|merge|ui|race] [spp=256] [only=shoe,gel] [out=папка]   (после sh build.sh)
+   python3 games/tools/bake_items.py [pack|board|hero|merge|ui|race|start] [spp=256] [only=shoe,gel] [out=папка]   (после sh build.sh)
    pack, board, hero → games/pack/*.webp;  merge → games/merge/*.webp;  ui → games/ui/*.webp"""
 import os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -52,7 +52,12 @@ def race(T, S, o, out, spp):
     L = lamps(.42); L['sune'] = [1.3, 1.24, 1.14]; L['sun'] = (-.45, .7, .6)
     for k in ('', 'caffeine', 'magnesium', 'puer'):
         d, _ = one(T, L, f"PIECES.shot('{k}')"); im = finish(ortho(d, L, 0, 0, 2.06, 2.06, 276 / 2.06, spp, sunr=.08, bounces=8)); os.remove(d); save(im, f"{out}/shot-{k or 'none'}.webp", 90)
+def start(T, S, o, out, spp):
+    """заставка и шкаф марафона: диск «СТАРТ», полка → part1-design-graphics/ui"""
+    T.pg.evaluate("async () => { await document.fonts.load('900 100px \"Rubik\"', 'СТАРТDUSTY42,195 КМ'); await document.fonts.load('400 100px \"Rubik Dirt\"', 'СТАРТ'); }"); L = lamps(.42); L['sune'] = [1.3, 1.24, 1.14]; L['sun'] = (-.45, .7, .6)
+    if 'shelf' not in o.get('only', 'start'): d, _ = one(T, L, 'PIECES.start()'); im = finish(ortho(d, L, 0, 0, 2, 2, 210, spp, sunr=.08)); os.remove(d); save(im, f'{out}/start-plate.webp', 88)
+    if 'plate' not in o.get('only', 'shelf'): d, _ = one(T, S, 'PIECES.shelf()'); im = finish(ortho(d, dict(S, sun=(-.30, .62, .72)), 0, 0, 7.08, 1.82, 100, spp, sunr=.16)); os.remove(d); save(im[..., :3], f'{out}/shelf.webp', 82)
 if __name__ == '__main__':
     a = [v for v in sys.argv[1:] if '=' not in v] or ['pack', 'board', 'hero', 'merge', 'ui']; o = dict(v.split('=', 1) for v in sys.argv[1:] if '=' in v); T = Tracer(['trace_kit.js', 'items.js']); S = studio(); spp = int(o.get('spp', 256))
-    for k in a: globals()[k](T, S, o, (o.get('out') or os.path.join(ROOT, 'part1-design-graphics')) + '/ui' if k == 'race' else os.path.join(o.get('out', os.path.join(ROOT, 'games')), k if k in ('merge', 'ui') else 'pack'), spp)
+    for k in a: globals()[k](T, S, o, (o.get('out') or os.path.join(ROOT, 'part1-design-graphics')) + '/ui' if k in ('race', 'start') else os.path.join(o.get('out', os.path.join(ROOT, 'games')), k if k in ('merge', 'ui') else 'pack'), spp)
     T.close()

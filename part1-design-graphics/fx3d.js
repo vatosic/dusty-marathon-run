@@ -145,7 +145,7 @@
     const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.12 }), N);
     im.frustumCulled = false; im.count = N; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im);
     const P = Array.from({ length: N }, () => ({ t: 1, life: 1, p: new THREE.Vector3(), v: new THREE.Vector3(), s: 0, g: 0, flat: 1, rx: 0, ry: 0 }));
-    const c = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
+    const c = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), c0 = new THREE.Color(), m0 = new THREE.Matrix4(), qz = new THREE.Quaternion(), ez = new THREE.Vector3(0, 0, 1);
     for (let i = 0; i < N; i++) im.setColorAt(i, c.set('#ffffff'));
     let head = 0;
     this.one = function (x, y, z, vx, vy, vz, size, life, color, grav, flat) {
@@ -153,11 +153,26 @@
       im.setColorAt(head, c.set(color)); im.instanceColor.needsUpdate = true; head = (head + 1) % N;
     };
     const R = (a) => (Math.random() - 0.5) * 2 * a;
-    this.dust = (x, z, n, vz, col) => { for (let i = 0; i < n; i++) this.one(x + R(0.12), 0.06, z + R(0.1), R(0.8), 0.5 + Math.random() * 0.9, vz + R(0.6), 0.05 + Math.random() * 0.05, 0.34, col || '#d9cfe0', 1.5); };
+    /* пыль — мягкие клубы, повёрнутые к камере: встают из-под стоп, расплываются и тают (пыль — фирменный образ клуба).
+       Плотность каждого клуба — своим числом aK: у россыпи three.js есть только цвет */
+    const NP = 56, puff = (() => { const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), d = x.createImageData(n, n), h = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); }, vn = (u, v) => { const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q2 = b * b * (3 - 2 * b); return (h(i, j) * (1 - p) + h(i + 1, j) * p) * (1 - q2) + (h(i, j + 1) * (1 - p) + h(i + 1, j + 1) * p) * q2; }, fb = (u, v) => vn(u, v) * 0.5 + vn(u * 2.1 + 5, v * 2.1) * 0.27 + vn(u * 4.3, v * 4.3 + 9) * 0.15 + vn(u * 8.7 + 3, v * 8.7) * 0.08;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * 2 - 1, v = (j + 0.5) / n * 2 - 1, f = fb(u * 3 + 11, v * 3 + 7), r = Math.hypot(u, v) + (f - 0.5) * 0.55, a = Math.max(0, 1 - r / 0.86), o = (j * n + i) * 4, l = 205 + 90 * (f - 0.5) - 34 * v; d.data[o] = d.data[o + 1] = d.data[o + 2] = Math.min(255, l); d.data[o + 3] = 255 * Math.min(1, a * a * (3 - 2 * a) * (0.45 + 0.9 * f)) * Math.max(0, Math.min(1, (0.99 - Math.max(Math.abs(u), Math.abs(v))) * 9)); }
+      x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c), mt = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }); mt.onBeforeCompile = function (sh) { if (D.Cine) D.Cine.attach(sh, this); sh.vertexShader = sh.vertexShader.replace('#include <common>', 'attribute float aK; varying float vK;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vK = aK;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'varying float vK;\n#include <common>').replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.a *= vK;'); }; mt.customProgramCacheKey = () => 'puff';
+      const g = new THREE.PlaneGeometry(1, 1), ak = new THREE.InstancedBufferAttribute(new Float32Array(NP), 1); ak.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aK', ak); const im2 = new THREE.InstancedMesh(g, mt, NP); im2.frustumCulled = false; im2.renderOrder = 3; im2.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < NP; i++) { im2.setColorAt(i, c0.set('#ffffff')); im2.setMatrixAt(i, m0.makeScale(0, 0, 0)); } scene.add(im2);
+      return { im: im2, ak, P: Array.from({ length: NP }, () => ({ t: 1, life: 1, p: new THREE.Vector3(), v: new THREE.Vector3(), s: 0, k: 0, r: 0, w: 0 })), head: 0 }; })();
+    this.dust = (x, z, n, vz, col) => { const S = D.R || {}, tone = col || (S.snow ? '#f2f6ff' : S.id === 'moon' ? '#b9b4ae' : S.id === 'sadovoe' ? '#8f8798' : '#cdbfae'), q1 = Math.max(1, Math.round(n / 2)), big = Math.min(1.5, 0.85 + n * 0.04);
+      for (let i = 0; i < q1; i++) { const b = puff.P[puff.head]; b.t = 0; b.life = 0.7 + Math.random() * 0.6; b.p.set(x + R(0.10 + n * 0.012), 0.05 + Math.random() * 0.06, z + R(0.08)); b.v.set(R(0.35 + n * 0.05), 0.22 + Math.random() * 0.34, vz * 0.6 + R(0.3)); b.s = (0.24 + Math.random() * 0.20) * big; b.k = 0.72 + Math.random() * 0.28; b.r = Math.random() * 6.28; b.w = R(0.9); puff.im.setColorAt(puff.head, c.set(tone)); puff.im.instanceColor.needsUpdate = true; puff.head = (puff.head + 1) % NP; }
+      for (let i = 0; i < Math.min(5, n >> 1); i++) this.one(x + R(0.12), 0.05, z + R(0.1), R(0.9), 0.7 + Math.random() * 1.1, vz + R(0.6), 0.014 + Math.random() * 0.014, 0.36, tone, 6); };
     this.burst = (x, y, z, vz, cols) => { for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, s = 2.2 + Math.random() * 2; this.one(x, y, z, Math.cos(a) * s, Math.sin(a) * s + 1.6, vz + R(1.6), 0.09 + Math.random() * 0.07, 0.65, cols[i % cols.length], 9, 0.35); } };
     this.splash = (x, z, vz, snow) => { for (let i = 0; i < 20; i++) this.one(x + R(0.4), 0.08, z + R(0.2), R(2.4), 2 + Math.random() * 2.6, vz + R(1.5), 0.06 + Math.random() * 0.08, 0.6, i % 3 ? (snow ? '#f4f9ff' : '#6fd0ff') : snow ? '#cfe0f6' : '#ffffff', 12); };
     this.crash = (x, y, z, vz) => { for (let i = 0; i < 12; i++) this.one(x + R(0.3), y + R(0.2), z, R(3), 1.5 + Math.random() * 3, vz + R(2), 0.09 + Math.random() * 0.08, 0.7, ['#ffd23f', '#ff7a1a', '#ffffff'][i % 3], 11, 0.4); };
-    this.update = function (dt) {
+    this.update = function (dt, cam) {
+      for (let i = 0; i < NP; i++) { // клубы: воздух тормозит, размер растёт, плотность быстро набирается и тает
+        const b = puff.P[i]; if (b.t >= b.life) { puff.ak.array[i] = 0; puff.im.setMatrixAt(i, m0.makeScale(0, 0, 0)); continue; }
+        b.t += dt; b.v.multiplyScalar(Math.pow(0.10, dt)); b.p.addScaledVector(b.v, dt); const k = Math.min(1, b.t / b.life), s = b.s * (0.55 + 2.1 * Math.sqrt(k)); if (b.p.y < s * 0.32) b.p.y += (s * 0.32 - b.p.y) * Math.min(1, dt * 9);
+        qz.setFromAxisAngle(ez, b.r + b.w * b.t); if (cam) q.copy(cam.quaternion).multiply(qz); else q.copy(qz); m.compose(b.p, q, sc.set(s, s, s)); puff.im.setMatrixAt(i, m); puff.ak.array[i] = b.k * Math.min(1, k * 11) * (1 - k);
+      }
+      puff.im.instanceMatrix.needsUpdate = true; puff.ak.needsUpdate = true;
       for (let i = 0; i < N; i++) {
         const b = P[i];
         if (b.t < b.life) {

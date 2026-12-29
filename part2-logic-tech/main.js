@@ -135,7 +135,7 @@
   }
   function showStages() {
     const p = prog(), st = D.stageOf(p.sel), sum = D.weekSum(week().runs);
-    $('stageNum').textContent = p.sel === MOON ? 'Секретный забег' : 'Забег ' + p.sel + ' из ' + D.LEVEL_MAX + ', ' + trackName(p.sel); $('stageName').textContent = st.name; trackTexts(routeOf(p.sel));
+    $('stageNum').textContent = p.sel === MOON ? 'Секретный забег' : 'Забег ' + p.sel + ' из ' + D.LEVEL_MAX + ', ' + trackName(p.sel); $('stageName').textContent = st.name; $('stageName').classList.toggle('long', st.name.length > 14); trackTexts(routeOf(p.sel));
     $('stageList').innerHTML = D.STAGES.concat(p.moon ? [D.SECRET] : []).map((q, i) => { const n = i + 1, shut = n !== MOON && n > p.open, b = p.best[n];
       return '<li><button type="button" data-stage="' + n + '"' + (shut ? ' disabled' : '') + ' class="' + (n === p.sel ? 'on' : '') + '"><span class="pic"><img alt="" src="' + trackImg(n) + '"><i>' + (n === MOON ? '★' : n) + '</i>' + (shut ? LOCK : '') + '</span><span><b>' + q.name + '</b><strong>' + trackName(n) + '</strong><small>' +
         (shut ? 'нужна тройка в забеге ' + (n - 1) : (b ? 'лучшее место: ' + b : q.sub) + (q.mult ? ', очки ×' + q.mult : ', вне зачёта')) + '</small></span></button></li>'; }).join('');
@@ -201,7 +201,7 @@
      с ?sex=F или ?sex=M (поле gender из /me). Своя кнопка на заставке важнее профиля и запоминается. */
   function setSex(v, keep) {
     D.sex = v === 'f' ? 'f' : 'm'; if (keep) try { G.localStorage.setItem('dusty_sex', D.sex); } catch (e) { /* хранилище недоступно */ }
-    if (R.setSex) R.setSex(D.sex); const b = $('sexBtn'); b.hidden = !R.setSex; b.querySelector('img').src = PIC['who_' + D.sex] || ''; b.querySelector('b').textContent = D.sex === 'f' ? 'Она' : 'Он'; b.setAttribute('aria-label', 'Бежит ' + (D.sex === 'f' ? 'девушка' : 'парень') + '. Сменить'); showPrizes();
+    if (R.setSex) R.setSex(D.sex); const b = $('sexBtn'); b.hidden = !R.setSex; b.querySelector('img').src = PIC['who_' + D.sex] || ''; b.querySelector('b').textContent = D.sex === 'f' ? 'Она' : 'Он'; b.setAttribute('aria-label', 'Бежит ' + (D.sex === 'f' ? 'девушка' : 'парень') + '. Сменить'); showPrizes(); startStill();
   }
   function firstSex() { // своя кнопка → профиль из адреса → профиль с прошлого запуска → парень
     const ls = (k, v) => { try { if (v) G.localStorage.setItem(k, v); return G.localStorage.getItem(k); } catch (e) { return null; } }, q = (/[?&]sex=([fm])/i.exec(G.location.search) || [])[1];
@@ -235,22 +235,45 @@
     const el = $('load'); if (first) { prepT = performance.now(); prepI = Math.floor(Math.random() * PREP.length); prepP = 0; $('loadImg').src = trackImg(g.level); $('loadName').textContent = D.R.name; $('loadTxt').textContent = PREP[prepI]; el.classList.add('show'); }
     prepP = Math.max(prepP, p); $('loadBar').style.setProperty('--p', Math.round(prepP * 100) + '%'); if (performance.now() - prepT > 1500) { prepT = performance.now(); prepI = (prepI + 1) % PREP.length; $('loadTxt').textContent = PREP[prepI]; }
   }
+  /* Живая заставка (решение заказчика, 28.12.2026: фотореализм): это старт выбранного забега, а не отдельная сцена. Пока игрок смотрит на экран,
+     мир готовится по частям; до готовности стоит снимок того же места (DUSTY_STARTS), потом картинка оживает, и «Старт» уже ничего не ждёт.
+     Готовим, только пока экран не трогают. Дважды подряд не догрузилось (похоже, систему сорвало по памяти) — готовим по кнопке, как раньше. */
+  const PRE = 'dusty_pre', preFails = () => { try { return +(G.localStorage.getItem(PRE) || 0); } catch (e) { return 0; } }, preMark = (n) => { try { if (n) G.localStorage.setItem(PRE, String(n)); else G.localStorage.removeItem(PRE); } catch (e) { /* хранилище недоступно */ } };
+  let pre = null, touchAt = -1e9, half = false; const preOff = preFails() >= 2; if (preOff) preMark(1);
+  for (const ev of ['pointerdown', 'pointermove', 'scroll']) document.addEventListener(ev, () => { touchAt = performance.now(); }, { capture: true, passive: true });
+  const levelNow = () => showLevel || prog().sel, startKey = () => [levelNow(), routeOf(levelNow()), rivalLane, roster.mode, roster.participants.length].join();
+  const newRun = () => D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: levelNow(), route: routeOf(levelNow()) });
+  function startStill() { const im = $('startImg'), s = (G.DUSTY_STARTS || {})[routeOf(levelNow()) + (D.sex === 'f' ? '-f' : '')] || ''; if (im && im.getAttribute('src') !== s) { if (s) im.src = s; else im.removeAttribute('src'); } }
+  function menuFrame(now, dt) {
+    if (!R.load || !D.Start) { R.drawHero($('heroCanvas'), now / 1000); return; } // без WebGL2 — плоская заставка
+    const key = startKey(); if (!pre || pre.key !== key) { pre = { key, at: now, g: null, ok: false, n: 0, dt: 0 }; $('start').classList.remove('live'); startStill(); D.Start.reset(); }
+    if (preOff || showMe === 'duck') return;
+    if (!pre.ok) {
+      if (now - pre.at < 400 || D.Start.ptr.down || performance.now() - touchAt < 220) return;
+      if (!pre.g) { pre.g = newRun(); dress(); preMark(preFails() + 1); }
+      if (R.load(pre.g) < 1) return; pre.ok = true; preMark(0);
+    }
+    if (reduced() || document.querySelector('#start .sheet:not([hidden])')) return; // под шторкой картинка стоит
+    half = !half; pre.dt += dt; if (half && !D.Start.busy()) return; // на заставке хватает 30 кадров в секунду; камеру крутят — рисуем каждый
+    R.render(pre.g, Math.min(0.05, pre.dt), { musicLevel: 0, start: 1 }); pre.dt = 0; if (++pre.n === 2) $('start').classList.add('live');
+  }
   function startRun() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    g = D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: showLevel || prog().sel, route: routeOf(showLevel || prog().sel) }); dress();
+    const p0 = pre && pre.g && pre.key === startKey() ? pre : null, hot = !!(p0 && p0.ok); pre = null; if (!hot) preMark(0);
+    g = p0 ? p0.g : newRun(); dress();
     if (showMe === 'duck') { g.pz = D.kmToZ(41.86); g.t = 118; g.gel = g.drink = g.food = 20; for (const rv of g.rivals) { rv.T = 1e6; rv.z0 -= 9000; } } // сразу к финишу, все позади
     $('finTitle').firstChild.textContent = D.R.finish + ' ';
     dropRun();
     paused = false; finishDelay = 0; hudT = 0;
     clearBig();
-    state = R.load ? 'loading' : 'countdown'; countT = 0; countShown = -1; lastStep = 0;
-    show(null); if (R.load) loadUI(0, true);
+    state = R.load && !hot ? 'loading' : 'countdown'; countT = 0; countShown = -1; lastStep = 0;
+    if (hot) { const el = $('start'); el.classList.add('leaving'); setTimeout(() => el.classList.remove('leaving'), 360); } // надписи тают, картинка та же
+    show(null); if (state === 'loading') loadUI(0, true);
     document.body.classList.add('playing');
     buildTrackTicks();
     A.setPaused(false);
     if (state === 'countdown') hello(); else ready = hello;
     updateHUD(true);
-    setTimeout(() => { if (state !== 'menu' && R.disposeHero) R.disposeHero(); }, 400); // заставка на время забега выгружена целиком, в меню соберётся заново
   }
   /* Сохранённый забег: если страницу перезагрузила система, а не игрок, — сразу продолжаем с того же места.
      Пишем в localStorage; если приложение его не даёт — в history.state (переживает перезагрузку страницы). */
@@ -579,7 +602,6 @@
   if (reduceMQ && reduceMQ.addEventListener) reduceMQ.addEventListener('change', () => R && R.setReduced(reduceMQ.matches));
 
   /* ---------- игровой цикл ---------- */
-  let heroOn = true;
   // замирание: кадр дольше 0,5 с. Пишем в журнал, что именно тормозило и что было перед этим
   const part = { rules: 0, events: 0, draw: 0 }; let lastEv = '';
   function frame(now) {
@@ -588,12 +610,12 @@
     last = now;
     try {
       if (state === 'menu') {
-        if (heroOn) R.drawHero($('heroCanvas'), now / 1000);
+        menuFrame(now, dt);
         A.roar(0.8); // заставка: ликование толпы
       } else if (g && !paused) {
         if (state === 'loading') { // мир и шейдеры — по частям; экран живой, полоса двигается
           const p = R.load(g); loadUI(p); A.roar(0.5); last = now;
-          if (p >= 1) { $('load').classList.remove('show'); state = 'countdown'; countT = 0; last = 0; if (ready) ready(); ready = null; R.render(g, 0.001, { musicLevel: 0 }); }
+          if (p >= 1) { $('load').classList.remove('show'); state = 'countdown'; countT = 0; last = 0; if (ready) ready(); ready = null; R.render(g, 0.001, { musicLevel: 0, start: reduced() ? 0 : 1 }); }
         } else if (state === 'countdown') {
           countT += dt;
           const n = 3 - Math.floor(countT / 0.6);
@@ -606,7 +628,7 @@
           }
           if (countT >= 1.8) { state = 'run'; setTimeout(() => { if (state !== 'countdown') $('countdown').classList.remove('show'); }, 450); }
           A.updateCrowd(0.7); A.roar(0.7); // старт: болельщики шумят
-          R.render(g, dt, { musicLevel: 0 });
+          R.render(g, dt, { musicLevel: 0, start: reduced() || g.pz > 1 ? 0 : Math.max(0, 1 - countT / 1.3) }); // камера уходит с заставки на своё место в забеге
         } else if (state === 'run') {
           const p0 = performance.now(); D.update(g, dt); const p1 = performance.now();
           if (g.events.length) lastEv = g.events.map((e) => e.kind + (e.type ? ' ' + e.type : '')).join(', ');
@@ -738,7 +760,7 @@
     let note = '';
     try {
       if (force2d) note = 'включена ссылкой ?gfx=2d для проверки.';
-      else if (D.Render3D && D.Render3D.supported()) { R = D.Render3D; R.init($('game'), $('overlay')); gfx3d = true; }
+      else if (D.Render3D && D.Render3D.supported()) { R = D.Render3D; R.init($('game'), $('overlay')); gfx3d = true; $('start').classList.add('gl'); D.Start.bind($('start'), () => A.play('jump')); }
     } catch (e) { R = null; note = 'WebGL не запустился: ' + e.message; }
     if (!R) {
       try { R = D.Render2D; R.init($('game')); $('overlay').style.display = 'none'; }

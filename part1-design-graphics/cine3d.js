@@ -17,7 +17,7 @@
   C.u = {
     uSunE: U(new V3(3, 2.6, 2.1)), uSunV: U(new V3(0, 1, 0)), uSunW: U(new V3(0, 1, 0)), uSH: U(Array.from({ length: 9 }, () => new V3())),
     uPan: U(null), uDet: U(null), uFrame: U(new V4(0, 1, 1, 0)), // x: 1 — рисуем прямо на экран; y: выдержка; z: яркость «плоских» картинок; w: мокрый асфальт
-    uHaze: U(new V4(0, 0, 0.0016, 0.03)), uTime: U(0), uGr: U(new V4(1, 1.06, 1.08, 0)), uGrS: U(new V3(0, 0, 0)), uGrH: U(new V3(0, 0, 0)), uNight: U(new V4(0, 0, 0, 0))
+    uHaze: U(new V4(0, 0, 0.0016, 0.03)), uTime: U(0), uGr: U(new V4(1, 1.06, 1.08, 0)), uGrS: U(new V3(0, 0, 0)), uGrH: U(new V3(0, 0, 0)), uNight: U(new V4(0, 0, 0, 0)), uFill: U(new V3(0, 0, 0)) // uFill — отражатель у камеры: подсвечивает героя на заставке (start3d.js), в забеге — ноль
   };
   const u = C.u;
   // вид материала: C.kind(материал, 'asphalt', { … }) — см. cSurf
@@ -48,7 +48,7 @@
 #ifdef USE_FOG
   varying vec3 vCineP; varying vec3 vCineO;
   uniform vec3 uSunE; uniform vec3 uSunV; uniform vec3 uSunW; uniform vec3 uSH[9]; uniform sampler2D uPan; uniform highp sampler2DArray uDet;
-  uniform vec4 uFrame; uniform vec4 uHaze; uniform vec4 uMat; uniform float uTime; uniform vec4 uGr; uniform vec3 uGrS; uniform vec3 uGrH; uniform vec4 uNight;
+  uniform vec4 uFrame; uniform vec4 uHaze; uniform vec4 uMat; uniform float uTime; uniform vec4 uGr; uniform vec3 uGrS; uniform vec3 uGrH; uniform vec4 uNight; uniform vec3 uFill;
   float cRefl = 0.0; vec3 cGlow = vec3(0.0); float cSkin = 0.0; float cSheen = 0.0; float cSparkle = 0.0;
   float cLum(vec3 c) { return dot(c, vec3(0.3, 0.55, 0.15)); }
   ${C.glslCodec}
@@ -232,6 +232,7 @@
     S.lights_fragment_maps += `
 #if defined( USE_FOG ) && defined( RE_IndirectSpecular )
   irradiance = vec3(0.0); iblIrradiance = cIrr(cN) * cAO;
+  if (uFill.g > 0.0) { vec3 cV = cameraPosition - vCineP; float cD = length(cV); iblIrradiance += uFill * (0.25 + 0.75 * saturate(dot(cN, cV / cD))) * smoothstep(11.0, 4.0, cD) * cAO; }
   { vec3 cR = reflect(-geometry.viewDir, geometry.normal); cR = inverseTransformDirection(cR, viewMatrix); if (C_KIND == 9) { cR.y = abs(cR.y) + 0.16 + 0.34 * smoothstep(8.0, 70.0, vFogDepth); cR = normalize(cR); } float cH = saturate(1.0 + 1.6 * dot(cR, cGN)); radiance = cPan(cR, material.roughness) * cH * cH * mix(1.0, cAO, 0.7); if (C_KIND == 8) radiance *= 0.25; if (C_KIND == 9) radiance *= mix(0.8, 0.45, smoothstep(8.0, 90.0, vFogDepth)); }
 #endif`;
     // общие величины — каждому материалу; у кого свой onBeforeCompile, тот зовёт C.attach сам
