@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        set: ['/game?route=moon', '/game?route=forest', '/hub /pack /pack?level=31 /merge /fling?level=33']
+        set: ['/game?route=gory', '/game?route=boston']
     steps:
       - uses: actions/checkout@v7
       - run: set -f; ARGS='${{ matrix.set }}'; bash diag/run.sh $ARGS
