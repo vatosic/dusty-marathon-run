@@ -1,0 +1,8 @@
+283s {"ev":"start","route":"boston","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1","dpr":3,"w":402,"h":714,"note":""}
+302s {"ev":"live","route":"boston","ok":true,"ms":31577,"gap":1767,"gapAt":"27682 мс","programs":67,"err":0,"steps":[[0.27,12935,0],[0.32,18285,15],[0.49,20968,11],[0.54,21718,15],[0.6,22318,3],[0.7,23703,0],[0.8,23952,0],[0.85,24551,1364],[0.87,27045,637],[0.89,28263,247],[0.9,28657,99],[0.91,28812,284],[0.93,29494,466],[0.94,30430,86],[0.96,30562,123],[0.97,30805,131],[0.99,31089,105],[1,31303,1]],"probe":[159,128,64],"log":[]}
+308s {"ev":"fps","fps":18.4,"gap":114,"q":{"level":1,"ft":16}}
+311s {"ev":"go","ms":2249,"gap":323,"over":false,"programs":67,"err":0}
+317s {"ev":"race","fps":31.7,"gap":89,"q":{"level":2,"ft":31.41011497827723}}
+318s {"ev":"end","log":[]}
+318s {"ev":"done"}
+/game?route=boston&live=1&go=1 память: Footprint: 312 MB
