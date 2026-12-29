@@ -1,7 +1,1 @@
-[{"name":"фишки 1","cmd":"python3 games/tools/bake_items.py pack spp=400 out=bake_out only=shoe,gel,banana,drink,bell,whistle,medal"},
-{"name":"фишки 2","cmd":"python3 games/tools/bake_items.py pack spp=400 out=bake_out only=plate,dash,scoot,disco,mud,gun,roll,mix,star,box1,box2,box3"},
-{"name":"поле","cmd":"python3 games/tools/bake_items.py board spp=400 out=bake_out"},
-{"name":"бегуны","cmd":"python3 games/tools/bake_items.py hero spp=300 out=bake_out"},
-{"name":"шарики 1","cmd":"python3 games/tools/bake_items.py merge spp=400 out=bake_out only=water,magnesium,gel,banana,orange,shell"},
-{"name":"шарики 2","cmd":"python3 games/tools/bake_items.py merge spp=324 out=bake_out only=puer,burger,shoe"},
-{"name":"шарики 3","cmd":"python3 games/tools/bake_items.py merge spp=324 out=bake_out only=medal,plate,dumbbell"}]
+[{"name": "карта 0", "cmd": "python3 games/tools/bake_map.py 0 1 spp=36 out=bake_out/pack"}, {"name": "карта 2", "cmd": "python3 games/tools/bake_map.py 2 3 spp=36 out=bake_out/pack"}, {"name": "карта 4", "cmd": "python3 games/tools/bake_map.py 4 5 spp=36 out=bake_out/pack"}, {"name": "стекло", "cmd": "python3 games/tools/bake_items.py merge spp=1600 only=shell out=bake_out"}]
