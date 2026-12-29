@@ -35,7 +35,7 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     D.Fx3D.env = null; C3.init(renderer); // отражения — от посчитанного неба трассы
     // видеокарту отобрали во время подготовки (три секунды тишины — и WebKit её сбрасывает): когда вернут, заказываем шейдеры заново
-    { const el = renderer.domElement; el.addEventListener('webglcontextlost', () => { lost = true; }); el.addEventListener('webglcontextrestored', () => { lost = false; if (job && job.st >= 2) { job.st = 2; job.i = 0; job.dep = depthList(); for (const p of renderer.info.programs) p._ok = 0; } }); }
+    { const el = renderer.domElement; el.addEventListener('webglcontextlost', () => { lost = true; }); el.addEventListener('webglcontextrestored', () => { lost = false; if (job && job.st >= 2 && job.st < 5) { job.f = null; job.st = 2; job.i = 0; job.dep = depthList(); for (const p of renderer.info.programs) p._ok = 0; } }); }
     overlay = overlayCanvas; octx = overlay.getContext('2d');
     reduced = !!(G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches);
     scene = new THREE.Scene();
@@ -406,7 +406,11 @@
       const rt = renderer.getRenderTarget(); renderer.debug.checkShaderErrors = false; do { const f = J.acts.shift(); if (f) f(); } while (all && J.acts.length); renderer.debug.checkShaderErrors = true; renderer.setRenderTarget(rt); if (!J.acts.length) { J.st = 3; J.t = performance.now(); } if (!all) return 0.5; }
     if (J.st === 3) { let n = 0; if (ext && !all) { for (const p of P) if (gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)) n++; if (n < P.length && performance.now() - J.t < 30000) return 0.5 + 0.34 * n / P.length; } J.st = 4; J.k = 0; if (!all) return 0.84; }
     for (const p of P) if (!p._ok) { p._ok = 1; if (!gl.getProgramParameter(p.program, gl.LINK_STATUS)) console.error('шейдер не собрался: ' + p.name + ' ' + String(gl.getProgramInfoLog(p.program) || gl.getShaderInfoLog(p.fragmentShader) || '').slice(0, 300)); }
-    const n = all ? 1 : 10; if (!warmB(g, J.was, all ? 0 : J.k, n)) { J.k++; return 0.84 + 0.15 * J.k / n; } for (const m of depthOld) m.dispose(); depthOld = []; job = null; R.loaded = P.length; return 1;
+    // порция нарисована — ждём, пока видеокарта её доделает: иначе вся очередь встаёт на первом кадре забега, уже без экрана подготовки
+    const n = all ? 1 : 10, at = () => (J.st === 5 ? 0.99 : 0.84 + 0.15 * J.k / n), fence = () => { if (all || !gl.fenceSync) return; J.f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); J.ft = performance.now(); gl.flush(); };
+    if (J.f) { if (!all && gl.clientWaitSync(J.f, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() - J.ft < 9000) return at(); gl.deleteSync(J.f); J.f = null; }
+    if (J.st < 5) { if (!warmB(g, J.was, all ? 0 : J.k, n)) { J.k++; fence(); return at(); } for (const m of depthOld) m.dispose(); depthOld = []; J.st = 5; if (!all) { fence(); return 0.99; } }
+    job = null; R.loaded = P.length; return 1;
   };
   // призовые вещи героя: on — что надето (копилка в main.js); на Луне без шлема нельзя
   let trail = null, worn = {};
