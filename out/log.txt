@@ -1,0 +1,8 @@
+203s {"ev":"start","route":"forest","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1","dpr":3,"w":402,"h":714,"note":""}
+225s {"ev":"live","route":"forest","ok":true,"ms":41881,"gap":2211,"gapAt":"36770 мс","programs":64,"err":0,"steps":[[0.28,20176,0],[0.31,26780,23],[0.47,31859,11],[0.6,32526,10],[0.71,33959,0],[0.8,34159,0],[0.85,34576,2194],[0.87,37918,637],[0.89,39349,253],[0.9,39761,123],[0.91,40020,246],[0.93,40587,174],[0.94,40947,91],[0.96,41095,128],[0.99,41500,84],[1,41686,1]],"probe":[159,128,64],"log":[]}
+231s {"ev":"fps","fps":13.7,"gap":124,"q":{"level":1,"ft":16}}
+237s {"ev":"go","ms":6379,"gap":4185,"over":false,"programs":64,"err":0}
+244s {"ev":"race","fps":23,"gap":146,"q":{"level":2,"ft":45.52800147752748}}
+245s {"ev":"end","log":[]}
+250s {"ev":"done"}
+/game?route=forest&live=1&go=1 память: Footprint: 265 MB
