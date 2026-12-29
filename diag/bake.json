@@ -1,1 +1,2 @@
-[{"name": "карта 0", "cmd": "python3 games/tools/bake_map.py 0 1 spp=36 out=bake_out/pack"}, {"name": "карта 2", "cmd": "python3 games/tools/bake_map.py 2 3 spp=36 out=bake_out/pack"}, {"name": "карта 4", "cmd": "python3 games/tools/bake_map.py 4 5 spp=36 out=bake_out/pack"}, {"name": "стекло", "cmd": "python3 games/tools/bake_items.py merge spp=1600 only=shell out=bake_out"}]
+[{"name":"кнопки","cmd":"python3 games/tools/bake_items.py ui spp=1600 out=bake_out"},
+{"name":"поле 2","cmd":"python3 games/tools/bake_items.py board spp=400 out=bake_out"}]
