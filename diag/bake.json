@@ -1,2 +1,1 @@
-[{"name":"кнопки","cmd":"python3 games/tools/bake_items.py ui spp=1600 out=bake_out"},
-{"name":"поле 2","cmd":"python3 games/tools/bake_items.py board spp=400 out=bake_out"}]
+[{"name":"стадион","cmd":"python3 games/tools/bake_merge_bg.py spp=121 out=bake_out/merge"}]
