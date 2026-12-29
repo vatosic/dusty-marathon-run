@@ -10,7 +10,7 @@ LIGHT = dict(sun=(-138, 46), cover=.32, seed=16, cirrus=.1, exp=.16); FILM = dic
 def studio(): return sky(LIGHT['sun'], LIGHT['cover'], LIGHT['seed'], 1.0, LIGHT['cirrus'], .55, LIGHT['exp'])
 def ortho(d, S, cx, cy, w, h, px, spp, **k):
     """прямой вид спереди: окно w×h вокруг (cx, cy), px точек на единицу; считаем вдвое крупнее"""
-    W, H = max(2, round(w * px)), max(2, round(h * px)); im = shot(d, w=W * 2, h=H * 2, spp=max(4, spp // 4), cam=(cx, cy, 30), ortho=1, x0=-w / 2, x1=w / 2, y0=-h / 2, y1=h / 2, bounces=6, ground=(.16, .145, .12), alpha=1, dn=2, dk=.55, clamp=6, eps=1e-4, **dict(S, **k))
+    W, H = max(2, round(w * px)), max(2, round(h * px)); im = shot(d, w=W * 2, h=H * 2, spp=max(4, spp // 4), cam=(cx, cy, 30), ortho=1, x0=-w / 2, x1=w / 2, y0=-h / 2, y1=h / 2, ground=(.16, .145, .12), alpha=1, eps=1e-4, **{**dict(bounces=6, clamp=6, dn=2, dk=.55), **S, **k})
     im[..., :3] *= im[..., 3:4]; return cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA)
 def finish(im, exp=None):
     """премноженная яркость → картинка с прозрачностью"""
