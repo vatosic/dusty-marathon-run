@@ -1,5 +1,5 @@
 """Картинки «Стартового пакета» и «Собери гантель» с трассировкой лучей (модели — items.js).
-   python3 games/tools/bake_items.py [pack|board|hero|merge|ui] [spp=256] [only=shoe,gel] [out=папка]   (после sh build.sh)
+   python3 games/tools/bake_items.py [pack|board|hero|merge|ui|race] [spp=256] [only=shoe,gel] [out=папка]   (после sh build.sh)
    pack, board, hero → games/pack/*.webp;  merge → games/merge/*.webp;  ui → games/ui/*.webp"""
 import os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -47,7 +47,12 @@ def ui(T, S, o, out, spp):
     for n, (c, r) in dict(ok=('#a8d810', '#f4f4ee'), now=('#ea2c80', '#ffffff'), off=('#5c5566', '#8e8898'), gold=('#d8a020', '#fff0c0')).items():
         d, _ = one(T, M, f"PIECES.disc('{c}', '{r}')"); W, H = 168, 146; im = shot(d, w=W * 2, h=H * 2, spp=spp, cam=(0, sn * 20, cs * 20), fwd=(0, -sn, -cs), up=(0, cs, -sn), right=(1, 0, 0), ortho=1, x0=-1.05, x1=1.05, y0=-1.05 * H / W, y1=1.05 * H / W, bounces=4, clamp=4, ground=(.12, .11, .09), alpha=1, dn=2, dk=.5, eps=1e-4, **M); os.remove(d); al = np.clip(im[..., 3], 0, 1); im = np.dstack([u8(tone(im[..., :3], 1.32, 1.1, 1.12)), u8(al)]); im = cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA).astype(np.float32); D = np.zeros((H + 26, W + 26, 4), np.float32); D[:H, :W] = im
         sh = np.zeros(D.shape[:2], np.float32); sh[14:14 + H, 18:18 + W] = im[..., 3] / 255; sh = cv2.GaussianBlur(sh, (0, 0), 4.5) * .55; a1 = D[..., 3] / 255; al = a1 + sh * (1 - a1); c = D[..., :3] * a1[..., None] / np.maximum(al, 1e-3)[..., None]; save(np.dstack([c, al * 255]).astype(np.uint8), f'{out}/disc-{n}.webp', 90)
+def race(T, S, o, out, spp):
+    """кнопка шота для марафона → part1-design-graphics/ui/shot-*.webp"""
+    L = lamps(.42); L['sune'] = [1.3, 1.24, 1.14]; L['sun'] = (-.45, .7, .6)
+    for k in ('', 'caffeine', 'magnesium', 'puer'):
+        d, _ = one(T, L, f"PIECES.shot('{k}')"); im = finish(ortho(d, L, 0, 0, 2.06, 2.06, 276 / 2.06, spp, sunr=.08, bounces=8)); os.remove(d); save(im, f"{out}/shot-{k or 'none'}.webp", 90)
 if __name__ == '__main__':
     a = [v for v in sys.argv[1:] if '=' not in v] or ['pack', 'board', 'hero', 'merge', 'ui']; o = dict(v.split('=', 1) for v in sys.argv[1:] if '=' in v); T = Tracer(['trace_kit.js', 'items.js']); S = studio(); spp = int(o.get('spp', 256))
-    for k in a: globals()[k](T, S, o, os.path.join(o.get('out', os.path.join(ROOT, 'games')), k if k in ('merge', 'ui') else 'pack'), spp)
+    for k in a: globals()[k](T, S, o, (o.get('out') or os.path.join(ROOT, 'part1-design-graphics')) + '/ui' if k == 'race' else os.path.join(o.get('out', os.path.join(ROOT, 'games')), k if k in ('merge', 'ui') else 'pack'), spp)
     T.close()

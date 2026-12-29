@@ -10,7 +10,7 @@
   const place = () => (st ? F.PLACES[st.L.place].id : '');
 
   /* ---------- постройки ---------- все размеры посчитаны заранее с трассировкой лучей (tools/bake_fling.py) и лежат на одном листе: [x, y, ширина, высота, поля] */
-  const SH = G.FLING_BLOCKS || { u: 90, m: {} }, cell = (b) => SH.m[b.k === 'plat' ? F.platKey(b) : F.blockKey(b.mat, place(), b.shape[0], b.shape[1], b.shape[2])];
+  const SH = G.FLING_BLOCKS || { u: 90, m: {} }, cell = (b) => (b.k === 'plat' ? SH.m[F.platKey(b)] : b.shape ? SH.m[F.blockKey(b.mat, place(), b.shape[0], b.shape[1], b.shape[2])] : null); // у Отмазок и бегунов куска в общей картинке нет
   function block(b) {
     const [t, w0, h0] = b.shape, crack = b.hp < b.hp0 / 2 ? 1 : 0, flip = b.mat !== 'c' && b.id % 2, key = [b.mat, t, w0, h0, crack, b.id % 4].join('|'), old2 = art.get(key); if (old2) return old2;
     const z = u * dpr, m = cell(b) || [0, 0, 1, 1], c = canv(m[2] / SH.u * z, m[3] / SH.u * z), x = c.getContext('2d'), W2 = c.width, H2 = c.height, r = seed(b.id * 7919 + 13); x.imageSmoothingQuality = 'high'; if (img.blocks) { x.save(); if (flip) { x.translate(W2, 0); x.scale(-1, 1); } x.drawImage(img.blocks, m[0], m[1], m[2], m[3], 0, 0, W2, H2); x.restore(); }
