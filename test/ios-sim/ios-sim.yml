@@ -1,0 +1,28 @@
+# Игры в Safari симулятора iPhone (GitHub, macos). Как пользоваться: временная ветка diag/ios-sim, этот файл — в .github/workflows/, pages.yml из ветки убрать,
+# в set — адреса через пробел (одна строка — одна машина), push. Журнал и кадры — в ветках diag/ios-sim-out-0, -1… (out/log.txt: ready — подготовка,
+# longestFrame — самое долгое замирание, err — ошибка видеокарты, «память»). Потом ветки удалить.
+name: Новая картинка в WebKit айфона (симулятор)
+on:
+  push:
+    branches: [diag/ios-sim]
+permissions:
+  contents: write
+concurrency:
+  group: diag-ios-sim
+  cancel-in-progress: true
+jobs:
+  sim:
+    runs-on: macos-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        set: ['/game?route=gory', '/game?route=boston']
+    steps:
+      - uses: actions/checkout@v7
+      - run: set -f; ARGS='${{ matrix.set }}'; bash test/ios-sim/run.sh $ARGS
+      - name: Кадры — в отдельную ветку
+        if: always()
+        run: |
+          mkdir -p /tmp/shots && cp -R out/. /tmp/shots/ && git config user.name diag && git config user.email diag@localhost
+          git checkout --orphan shots && git rm -rfq . && rm -rf out && mkdir out && cp -R /tmp/shots/. out/ && git add -f out && git commit -qm "Кадры из симулятора" && git push -qf origin HEAD:refs/heads/diag/ios-sim-out-${{ strategy.job-index }}

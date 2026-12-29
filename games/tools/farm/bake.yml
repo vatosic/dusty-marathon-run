@@ -1,0 +1,42 @@
+# Запекание картинок на машинах GitHub: на одной картинке — одна машина. Как пользоваться: ветка diag/bake от рабочей, этот файл — в .github/workflows/,
+# pages.yml из ветки убрать, задания — в diag/bake.json: [{"name": "карта 0", "cmd": "python3 games/tools/bake_map.py 0 out=bake_out/pack"}, …].
+# Пустая ветка diag/bake-out должна уже быть: туда складываются результаты (git archive origin/diag/bake-out | tar -x -C папка). Потом обе ветки удалить.
+name: Запекание картинок (трассировка лучей)
+on:
+  push:
+    branches: [diag/bake]
+permissions:
+  contents: write
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.j.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: j
+        run: echo "jobs=$(python3 -c 'import json;print(json.dumps(json.load(open("diag/bake.json"))))')" >> "$GITHUB_OUTPUT"
+  bake:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.list.outputs.jobs) }}
+    name: ${{ matrix.job.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Подготовка
+        run: pip install --quiet playwright numpy pillow opencv-python-headless && playwright install --with-deps chromium > /dev/null
+      - name: Расчёт
+        run: |
+          mkdir -p bake_out; ${{ matrix.job.cmd }}
+      - name: Результат — в ветку diag/bake-out
+        if: always()
+        run: |
+          git config user.name bake && git config user.email bake@localhost
+          for i in $(seq 40); do
+            git fetch -q origin diag/bake-out && rm -rf /tmp/w && git worktree prune && git worktree add -q --detach /tmp/w origin/diag/bake-out && cp -R bake_out/. /tmp/w/ && cd /tmp/w && git add -A && { git commit -qm "${{ matrix.job.name }}" || true; } && git push -q origin HEAD:diag/bake-out && break
+            cd "$GITHUB_WORKSPACE"; sleep $((RANDOM % 8 + 2))
+          done
