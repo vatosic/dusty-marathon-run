@@ -6,7 +6,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); CINE = os.path.join(ROOT, 'part1-design-graphics/tools/cine')
 BIN, SKY = '/tmp/trace', '/tmp/sky'
-KIND = dict(plain=0, asphalt=1, stone=2, wood=3, cloth=4, snow=5, grass=6, metal=7, leaf=8, water=9, skin=10, tartan=11, bark=12, glow=13, brick=16, roof=17, auto=18, dust=20, sand=21, toy=22, fur=23, paving=24, leather=25, card=27, soil=29, curtain=30)
+KIND = dict(plain=0, asphalt=1, stone=2, wood=3, cloth=4, snow=5, grass=6, metal=7, leaf=8, water=9, skin=10, tartan=11, bark=12, glow=13, brick=16, roof=17, auto=18, dust=20, sand=21, toy=22, fur=23, paving=24, leather=25, card=27, soil=29, ice=28, curtain=30)
 def build():
     for b, s in ((BIN, os.path.join(HERE, 'trace.cpp')), (SKY, os.path.join(CINE, 'sky.cpp'))):
         if not os.path.exists(b) or os.path.getmtime(b) < os.path.getmtime(s): subprocess.run(['g++', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-o', b, s], check=True)
