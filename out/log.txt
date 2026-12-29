@@ -1,0 +1,12 @@
+450s {"ev":"start","route":"sadovoe","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1","dpr":3,"w":402,"h":714,"note":""}
+483s {"ev":"steps","tl":[[0.02,0,0],[0.16,7,827],[0.26,960,329],[0.31,1472,12],[0.38,1511,12],[0.41,1528,12],[0.46,1552,9],[0.5,1566,3],[0.55,9295,1],[0.61,11744,1],[0.65,13327,1],[0.7,14694,1],[0.75,15329,1],[0.8,15728,0],[0.85,16721,1199],[0.87,18900,528],[0.9,20270,126],[0.91,20679,161],[0.93,21046,290],[0.94,21792,124],[0.96,22129,86],[1,22465,28]]}
+483s {"ev":"ready","startMs":26923,"longestFrame":1509,"parallel":true,"ms":344974,"probe":[159,128,64],"noDepth":false,"plain":false,"programs":65,"err":0,"gpu":"Apple GPU","maxSamples":4,"log":[]}
+484s {"ev":"shot","route":"sadovoe","km":3,"lv":0,"ms":8,"err":0,"size":[603,1071]}
+484s {"ev":"shot","route":"sadovoe","km":12,"lv":0,"ms":12.3,"err":0,"size":[603,1071]}
+486s {"ev":"shot","route":"sadovoe","km":24.5,"lv":0,"ms":19,"err":0,"size":[603,1071]}
+487s {"ev":"shot","route":"sadovoe","km":38,"lv":0,"ms":11.2,"err":0,"size":[603,1071]}
+488s {"ev":"shot","route":"sadovoe","km":12,"lv":2,"ms":16.9,"err":0,"size":[502,892]}
+489s {"ev":"shot","route":"sadovoe","km":12,"lv":4,"ms":5.3,"err":0,"size":[402,714]}
+489s {"ev":"end","route":"sadovoe","log":[],"programs":65}
+489s {"ev":"done"}
+/game?route=sadovoe память: Footprint: 249 MB
