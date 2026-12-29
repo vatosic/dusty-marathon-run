@@ -31,7 +31,6 @@
   R.init = function (canvas, overlayCanvas) {
     D.Fx3D.patch(); // до первого шейдера: изгиб мира и цветокоррекция
     renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // сглаживание — в холсте cine3d.js
-    renderer.debug.checkShaderErrors = false; // проверка ждёт каждый шейдер по очереди; ошибки смотрит R.load, когда все готовы
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     D.Fx3D.env = null; C3.init(renderer); // отражения — от посчитанного неба трассы
@@ -360,16 +359,25 @@
     });
     return was;
   }
-  // вторая: два кадра со всем сразу — тени и картинки уходят в видеопамять
-  function warmB(g, was) {
-    // все виды шейдера тени: обычный предмет и россыпь, с каждой из трёх сторон — иначе какой-нибудь собирается посреди забега
-    const tiny = new THREE.Group(), tg = new THREE.PlaneGeometry(0.01, 0.01); for (const [side, inst, map] of [[0, 0, 0], [0, 1, 0], [1, 0, 0], [1, 1, 0], [2, 0, 0], [2, 1, 0], [0, 0, 1], [0, 1, 0], [2, 0, 1], [0, 1, 0]]) { const m = new THREE.MeshBasicMaterial({ side, map: map ? D.Tex.asphalt() : null }), o = inst ? new THREE.InstancedMesh(tg, m, 1) : new THREE.Mesh(tg, m); o.castShadow = true; o.frustumCulled = false; o.position.set(g.px, -0.5, Z(g.pz)); tiny.add(o); } scene.add(tiny);
-    const au = renderer.shadowMap.autoUpdate, sc = sun.castShadow; renderer.shadowMap.autoUpdate = true; sun.castShadow = true; sunFar.shadow.needsUpdate = true; farZ = 1e9; // и тени тоже: их шейдеры иначе собираются на бегу
-    for (let i = 0; i < 2; i++) { sunFar.shadow.needsUpdate = true; C3.render(scene, camera, sun, sunFar); if (!i) scene.traverse((o) => { if (o.customDepthMaterial) o.customDepthMaterial.needsUpdate = true; }); } // дважды: в первом кадре three.js ещё не знает числа источников и для тени собирает другой набор
-    renderer.shadowMap.autoUpdate = au; sun.castShadow = sc;
-    scene.remove(tiny); tiny.children.forEach((o) => o.material.dispose()); tg.dispose();
-    for (const [o, v, f, n] of was) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = n; }
+  /* вторая: рисуем всё, что есть, — тени, картинки и состояния видеокарты готовятся здесь. По частям (k из n): за кадр — своя доля предметов,
+     остальные на это время уходят со слоя камеры; полоса подготовки при этом двигается */
+  let tiny = null, keepSh = null;
+  function warmB(g, was, k, n) {
+    const mesh = was.map((q) => q[0]).filter((o) => o.isMesh || o.isSprite || o.isPoints || o.isLine);
+    if (!k) {
+      // все виды шейдера тени: обычный предмет и россыпь, с каждой из трёх сторон — иначе какой-нибудь собирается посреди забега
+      tiny = new THREE.Group(); const tg = new THREE.PlaneGeometry(0.01, 0.01); for (const [side, inst, map] of [[0, 0, 0], [0, 1, 0], [1, 0, 0], [1, 1, 0], [2, 0, 0], [2, 1, 0], [0, 0, 1], [0, 1, 0], [2, 0, 1], [0, 1, 0]]) { const m = new THREE.MeshBasicMaterial({ side, map: map ? D.Tex.asphalt() : null }), o = inst ? new THREE.InstancedMesh(tg, m, 1) : new THREE.Mesh(tg, m); o.castShadow = true; o.frustumCulled = false; o.position.set(g.px, -0.5, Z(g.pz)); tiny.add(o); }
+      keepSh = [renderer.shadowMap.autoUpdate, sun.castShadow]; renderer.shadowMap.autoUpdate = true; sun.castShadow = true; farZ = 1e9; // и тени тоже: их шейдеры иначе собираются на бегу
+      // пустой кадр: three.js узнаёт число источников света — иначе для теней соберёт лишний набор шейдеров
+      for (const o of mesh) o.layers.mask = 0; sunFar.shadow.needsUpdate = true; renderer.setRenderTarget(C3.target()); renderer.render(scene, camera); renderer.setRenderTarget(null); scene.add(tiny);
+    }
+    mesh.forEach((o, i) => { o.layers.mask = i % n === k ? 1 : 0; }); tiny.traverse((o) => { o.layers.mask = k ? 0 : 1; });
+    sunFar.shadow.needsUpdate = true; C3.render(scene, camera, sun, sunFar); if (k < n - 1) return false;
+    for (const o of mesh) o.layers.mask = 1; renderer.shadowMap.autoUpdate = keepSh[0]; sun.castShadow = keepSh[1]; sunFar.shadow.needsUpdate = true;
+    scene.remove(tiny); tiny.children.forEach((o) => { o.material.dispose(); }); tiny.children[0].geometry.dispose(); tiny = null;
+    for (const [o, v, f, c] of was) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = c; }
     const l = late; late = null; if (l) l.forEach((m) => m.dispose()); // материалы прошлого мира держали общие шейдеры — теперь можно отпустить
+    return true;
   }
   // Пока новый мир не готов, материалы прошлого не отпускаем: вместе с последним материалом three.js выбрасывает и шейдер, а он почти всегда нужен снова
   let late = null; const matDispose = THREE.Material.prototype.dispose; THREE.Material.prototype.dispose = function () { if (late && late.on) late.push(this); else matDispose.call(this); };
@@ -382,12 +390,12 @@
     if (J.st === 0) { R.prepare(g); J.st = 1; if (!all) return 0.16; }
     if (J.st === 1) { poolsBegin(); J.was = warmA(g); const seen = new Set(); J.list = []; scene.traverse((o) => { for (const m of Array.isArray(o.material) ? o.material : [o.material]) { if (!m || !m.uuid) continue; const k = m.uuid + (o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0) + (o.isSkinnedMesh ? 's' : ''); if (!seen.has(k)) { seen.add(k); J.list.push(o); } } }); C3.frame(D.R.id || g.route || 'moscow', camera, time, 0); J.st = 2; if (!all) return 0.26; }
     if (J.st === 2) { // заказываем шейдеры: понемногу за кадр
-      const t0 = performance.now(), n0 = P.length, rt = renderer.getRenderTarget(); renderer.setRenderTarget(C3.target()); let part = null; const proxy = { isScene: true, fog: scene.fog, environment: scene.environment, traverseVisible: (f) => scene.traverseVisible(f), traverse: (f) => part.forEach(f) };
+      const t0 = performance.now(), n0 = P.length, rt = renderer.getRenderTarget(); renderer.setRenderTarget(C3.target()); renderer.debug.checkShaderErrors = false; /* здесь не ждём каждый шейдер по очереди */ let part = null; const proxy = { isScene: true, fog: scene.fog, environment: scene.environment, traverseVisible: (f) => scene.traverseVisible(f), traverse: (f) => part.forEach(f) };
       while (J.i < J.list.length && (all || (performance.now() - t0 < 12 && P.length - n0 < (ext ? 8 : 2)))) { part = J.list.slice(J.i, J.i + 6); J.i += 6; renderer.compile(proxy, camera); if (!ext && !all) for (let i = J.done || n0; i < P.length; i++) { gl.getProgramParameter(P[i].program, gl.LINK_STATUS); J.done = i + 1; } }
-      renderer.setRenderTarget(rt); if (J.i >= J.list.length) { J.st = 3; J.t = performance.now(); } if (!all) return 0.26 + 0.24 * Math.min(1, J.i / J.list.length); }
-    if (J.st === 3) { let n = 0; if (ext && !all) { for (const p of P) if (gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)) n++; if (n < P.length && performance.now() - J.t < 30000) return 0.5 + 0.42 * n / P.length; } J.st = 4; if (!all) return 0.93; }
+      renderer.debug.checkShaderErrors = true; renderer.setRenderTarget(rt); if (J.i >= J.list.length) { J.st = 3; J.t = performance.now(); } if (!all) return 0.26 + 0.24 * Math.min(1, J.i / J.list.length); }
+    if (J.st === 3) { let n = 0; if (ext && !all) { for (const p of P) if (gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)) n++; if (n < P.length && performance.now() - J.t < 30000) return 0.5 + 0.34 * n / P.length; } J.st = 4; J.k = 0; if (!all) return 0.84; }
     for (const p of P) if (!p._ok) { p._ok = 1; if (!gl.getProgramParameter(p.program, gl.LINK_STATUS)) console.error('шейдер не собрался: ' + p.name + ' ' + String(gl.getProgramInfoLog(p.program) || gl.getShaderInfoLog(p.fragmentShader) || '').slice(0, 300)); }
-    warmB(g, J.was); job = null; R.loaded = P.length; return 1;
+    const n = all ? 1 : 10; if (!warmB(g, J.was, all ? 0 : J.k, n)) { J.k++; return 0.84 + 0.15 * J.k / n; } job = null; R.loaded = P.length; return 1;
   };
   // призовые вещи героя: on — что надето (копилка в main.js); на Луне без шлема нельзя
   let trail = null, worn = {};
@@ -490,7 +498,7 @@
     aimShadow(sun, sd, g.px * 0.5, g.pz, SH_NEAR);
     if (Math.abs(g.pz - farZ) > 9) { farZ = g.pz; aimShadow(sunFar, sd, 0, g.pz, SH_FAR); sunFar.shadow.needsUpdate = true; }
 
-    if (warm) { poolsBegin(); warmB(g, warmA(g)); }
+    if (warm) { poolsBegin(); warmB(g, warmA(g), 0, 1); }
     renderer.shadowMap.autoUpdate = QL[qLevel].shadows; if (!QL[qLevel].shadows && ++frameN % 3 === 0) renderer.shadowMap.needsUpdate = true;
     poolsBegin();
     crowd.begin(Z(g.pz)); blobs.begin();
