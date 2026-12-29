@@ -39,24 +39,24 @@ button:focus-visible, summary:focus-visible, label:focus-visible { outline: 3px 
 #hud { position: fixed; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px 0; display: none; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 5; }
 body.playing #hud { display: flex; }
 .hud-block { width: 100%; max-width: 560px; }
-.hud-main { background: rgba(30, 11, 46, 0.8); border-radius: 16px; padding: 7px 8px 8px; display: grid; gap: 6px; }
+.hud-main { background: linear-gradient(rgba(48,43,57,0.86), rgba(22,18,28,0.88)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -1px 0 rgba(0,0,0,0.45), 0 8px 18px -6px rgba(6,3,12,0.6); border-radius: 16px; padding: 7px 8px 8px; display: grid; gap: 6px; }
 .row-top { display: grid; grid-template-columns: 1fr 1fr 1fr auto; align-items: center; gap: 6px; }
 .stat b { display: block; font-family: var(--display); font-weight: 800; font-size: clamp(14px, 4.3vw, 19px); line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; white-space: nowrap; }
 .stat span { font-size: 11px; color: var(--muted); }
 .icon-btns { display: flex; gap: 6px; pointer-events: auto; }
-.icon-btn { width: 40px; height: 40px; border-radius: 12px; border: 0; background: rgba(255,255,255,0.14); display: grid; place-items: center; }
+.icon-btn { width: 40px; height: 40px; border-radius: 12px; border: 0; background: linear-gradient(rgba(255,255,255,0.24), rgba(255,255,255,0.10)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.32), 0 2px 5px rgba(6,3,12,0.45); display: grid; place-items: center; }
 .icon-btn svg { width: 20px; height: 20px; }
 .meters { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .meter { font-size: 10.5px; line-height: 1.15; min-width: 0; }
 .meter .lab { display: flex; justify-content: space-between; gap: 2px; color: var(--muted); white-space: nowrap; }
 .meter .lab em { font-style: normal; color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; }
-.bar { height: 6px; border-radius: 4px; background: rgba(255,255,255,0.16); overflow: hidden; margin-top: 3px; }
-.bar i { display: block; height: 100%; width: 50%; border-radius: 4px; }
+.bar { height: 6px; border-radius: 4px; background: rgba(255,255,255,0.13); box-shadow: inset 0 1px 2px rgba(0,0,0,0.5); overflow: hidden; margin-top: 3px; }
+.bar i { display: block; height: 100%; width: 50%; border-radius: 4px; box-shadow: inset 0 1px 1px rgba(255,255,255,0.5), inset 0 -1px 1px rgba(0,0,0,0.28); }
 .m-gel i { background: var(--pink); } .m-food i { background: #ffd23f; } .m-drink i { background: #3fb7ff; } .m-hr i { background: #ff5a5a; } .m-cad i { background: var(--lime); }
 .meter.low .lab em { color: #ffb36b; } .meter.empty .lab em { color: #ff6b6b; } .meter.empty .bar { box-shadow: inset 0 0 0 1px #ff6b6b; }
 .route { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; font-size: 12px; }
 .route b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 58vw; }
-.track { position: relative; height: 6px; background: rgba(255,255,255,0.16); border-radius: 4px; }
+.track { position: relative; height: 6px; background: rgba(255,255,255,0.13); box-shadow: inset 0 1px 2px rgba(0,0,0,0.5); border-radius: 4px; }
 .track i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, var(--pink), var(--lime)); border-radius: 4px; }
 .track s { position: absolute; top: -2px; width: 2px; height: 10px; background: rgba(255,255,255,0.45); text-decoration: none; }
 #chips { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -72,20 +72,17 @@ body.playing #hud { display: flex; }
 /* внизу — одна кнопка: шот из кармана. Полосы — свайпом, прыжок — тапом, свайп вниз — тот же шот (заказчик, 27.12.2026) */
 #controls { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 10px calc(env(safe-area-inset-bottom, 0px) + 12px); display: none; justify-content: center; z-index: 6; pointer-events: none; }
 body.playing #controls { display: flex; }
-.shot { position: relative; width: 92px; height: 92px; padding: 0; border: 0; border-radius: 50%; color: #fff; pointer-events: auto; touch-action: manipulation; background: rgba(30,11,46,0.72); box-shadow: inset 0 0 0 2px rgba(255,255,255,0.22); }
+/* резиновый круг с пузырьком — картинки ui/shot-*.webp (games/tools/bake_items.py race, трассировка лучей) */
+.shot { position: relative; width: 98px; height: 98px; padding: 0; border: 0; border-radius: 50%; color: #fff; pointer-events: auto; touch-action: manipulation; background: url(ui/shot-none.webp) center/100% 100% no-repeat; box-shadow: 0 2px 4px rgba(6,3,12,0.5), 0 10px 18px -4px rgba(6,3,12,0.6); }
 .shot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.shot .glass { fill: rgba(255,255,255,0.16); stroke: rgba(255,255,255,0.5); stroke-width: 3; }
-.shot .juice, .shot .bolt { display: none; }
-.shot b { position: absolute; left: 0; right: 0; bottom: 17px; font-family: var(--display); font-weight: 800; font-size: 13px; line-height: 1; text-align: center; color: rgba(255,255,255,0.6); }
-.shot i { display: none; position: absolute; right: -2px; top: -2px; min-width: 28px; height: 28px; border-radius: 14px; background: #fff; color: var(--ink); font-style: normal; font-weight: 900; font-size: 15px; line-height: 28px; text-align: center; }
+.shot b { position: absolute; left: 0; right: 0; bottom: 14px; text-shadow: 0 1px 2px rgba(6,3,12,0.75); font-family: var(--display); font-weight: 800; font-size: 13px; line-height: 1; text-align: center; color: rgba(255,255,255,0.6); }
+.shot i { display: none; position: absolute; right: -2px; top: -2px; min-width: 28px; height: 28px; border-radius: 14px; background: linear-gradient(#fbfaf6, #dcd8ce); box-shadow: 0 2px 4px rgba(6,3,12,0.5); color: var(--ink); font-style: normal; font-weight: 900; font-size: 15px; line-height: 28px; text-align: center; }
 .shot.two i { display: block; }
-.shot.caffeine { --c: #ff2e93; --d: #a80f5c; } .shot.magnesium { --c: #2fd46f; --d: #0c7d3b; } .shot.puer { --c: #ff8a1f; --d: #b34700; }
-.shot.has { background: radial-gradient(circle at 50% 35%, var(--c) 0%, var(--c) 45%, var(--d) 100%); box-shadow: inset 0 0 0 3px rgba(255,255,255,0.85), 0 0 24px 2px var(--c); }
+.shot.caffeine { --c: #ff2e93; } .shot.magnesium { --c: #2fd46f; } .shot.puer { --c: #ff8a1f; }
+.shot.has.caffeine { background-image: url(ui/shot-caffeine.webp); } .shot.has.magnesium { background-image: url(ui/shot-magnesium.webp); } .shot.has.puer { background-image: url(ui/shot-puer.webp); }
 .shot.has b { color: #fff; }
-.shot.has .glass { fill: rgba(255,255,255,0.92); stroke: #fff; }
-.shot.has .juice { display: block; fill: var(--d); } .shot.has .bolt { display: block; fill: #ffe14a; }
 /* без CSS-анимаций: «дыхание» включает main.js классом beat, когда шот правда нужен */
-.shot.beat { transform: scale(1.14); box-shadow: inset 0 0 0 4px #fff, 0 0 36px 12px var(--c); }
+.shot.beat { transform: scale(1.14); box-shadow: 0 0 34px 11px var(--c); }
 .shot.on { transform: scale(0.92); }
 .shot .left { fill: none; stroke: #ffe14a; stroke-width: 8; }
 #keys { position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); left: 50%; transform: translateX(-50%); display: none; gap: 14px; font-size: 12.5px; color: rgba(255,255,255,0.92); text-shadow: 0 1px 3px rgba(0,0,0,0.7); z-index: 6; white-space: nowrap; }
@@ -415,7 +412,7 @@ body.cut #hud, body.cut #controls { display: none !important; }
 <div id="controls">
   <button class="shot" id="shotBtn" aria-label="Выпить шот: каденс сразу 200 и рывок">
     <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="left" id="shotLeft" cx="50" cy="50" r="45" stroke-dasharray="0 283" transform="rotate(-90 50 50)"/>
-      <g transform="translate(11 3) scale(0.78)"><path class="glass" d="M41 15h18v8l6 7v32a6 6 0 0 1-6 6H41a6 6 0 0 1-6-6V30l6-7z"/><path class="juice" d="M38 37h24v24a4 4 0 0 1-4 4H42a4 4 0 0 1-4-4z"/><path class="bolt" d="M53 39l-10 13h6l-3 11 11-14h-6z"/></g></svg>
+    </svg>
     <b id="shotName">Кофеин</b><i>2</i>
   </button>
 </div>

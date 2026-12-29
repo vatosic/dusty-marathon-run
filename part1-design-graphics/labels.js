@@ -13,7 +13,7 @@
   function get(name, star) {
     const key = (star ? '*' : '') + name; let s = slots.get(key); tick++;
     if (s) { s.t = tick; return s; }
-    if (!cv) { cv = document.createElement('canvas'); cv.width = CW * COLS; cv.height = CH * ROWS; x = cv.getContext('2d'); x.font = FONT; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round'; x.lineWidth = PX * 0.24; x.strokeStyle = 'rgba(30,11,46,0.9)'; }
+    if (!cv) { cv = document.createElement('canvas'); cv.width = CW * COLS; cv.height = CH * ROWS; x = cv.getContext('2d'); x.font = FONT; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round'; x.lineWidth = PX * 0.18; x.strokeStyle = 'rgba(12,6,20,0.78)'; }
     let i = slots.size;
     if (i >= COLS * ROWS) { let old = null; for (const [k, v] of slots) if (!old || v.t < old[1].t) old = [k, v]; slots.delete(old[0]); i = old[1].i; }
     const ox = (i % COLS) * CW, oy = Math.floor(i / COLS) * CH, w = Math.min(CW - PAD * 2, x.measureText(name).width);
@@ -40,19 +40,23 @@
   const S = 2, FAM = '"Rubik", system-ui, -apple-system, "Segoe UI", sans-serif', still = () => !!(G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const TONE = { good: '#c8ff1a', bad: '#ff8a3d', info: '#ffffff', star: '#ffd23f' };
   const free = []; let toasts = [], big = null;
+  // крупные сообщения — на полоске скотча (та же, что в остальных играх): края не тянутся, середина тянется
+  let tape = null; if (G.DUSTY_TAPE && G.Image) { tape = new Image(); tape.src = G.DUSTY_TAPE; }
+  function strip(x, x0, w, h, red) { const e = tape.width * 0.12, a = e * h / tape.height; x.drawImage(tape, 0, 0, e, tape.height, x0, 0, a, h); x.drawImage(tape, e, 0, tape.width - e * 2, tape.height, x0 + a - 0.4, 0, w - a * 2 + 0.8, h); x.drawImage(tape, tape.width - e, 0, e, tape.height, x0 + w - a, 0, a, h); if (red) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(214,38,30,0.84)'; x.fillRect(x0, 0, w, h); x.globalCompositeOperation = 'source-over'; } }
   function paint(title, sub, look) {
     const cv = free.pop() || document.createElement('canvas'); if (cv.width !== 760) { cv.width = 760; cv.height = 150; }
     const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 760, 150); x.scale(S, S); x.textAlign = 'center'; x.textBaseline = 'alphabetic';
     const f1 = '800 ' + look.a + 'px ' + FAM, f2 = '500 ' + look.b + 'px ' + FAM, MAX = 350;
     x.font = f1; const w1 = Math.min(MAX, x.measureText(title).width); let w2 = 0; if (sub) { x.font = f2; w2 = Math.min(MAX, x.measureText(sub).width); }
     const w = Math.max(w1, w2) + 28, h = look.a * 1.2 + (sub ? look.b * 1.35 : 0) + 11, x0 = 190 - w / 2;
-    x.fillStyle = look.bg; x.beginPath(); const r = 14; x.moveTo(x0 + r, 0); x.arcTo(x0 + w, 0, x0 + w, h, r); x.arcTo(x0 + w, h, x0, h, r); x.arcTo(x0, h, x0, 0, r); x.arcTo(x0, 0, x0 + w, 0, r); x.closePath(); x.fill();
+    if (look.tape && tape && tape.width) { const p = 9; strip(x, x0 - 14, w + 28, h + p * 2 - 4, look.red); x.translate(0, p - 1); x.font = f1; x.fillStyle = look.red ? '#fff' : '#2a1838'; x.fillText(title, 190, look.a + 5, MAX); if (sub) { x.font = f2; x.fillText(sub, 190, look.a * 1.2 + look.b + 5, MAX); } return { cv, h: h + p * 2 - 4, t: 0 }; }
+    { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(50,45,59,0.92)'); g.addColorStop(1, 'rgba(22,18,28,0.92)'); x.fillStyle = look.bg || g; } x.beginPath(); const r = 14; x.moveTo(x0 + r, 0); x.arcTo(x0 + w, 0, x0 + w, h, r); x.arcTo(x0 + w, h, x0, h, r); x.arcTo(x0, h, x0, 0, r); x.arcTo(x0, 0, x0 + w, 0, r); x.closePath(); x.fill();
     x.font = f1; x.fillStyle = look.fg; x.fillText(title, 190, look.a + 5, MAX); if (sub) { x.font = f2; x.fillStyle = look.dim; x.fillText(sub, 190, look.a * 1.2 + look.b + 5, MAX); }
     return { cv, h, t: 0 };
   }
   const drop = (m) => { if (m && free.length < 4) free.push(m.cv); };
-  M.toast = function (title, sub, tone) { while (toasts.length >= 2) drop(toasts.shift()); toasts.push(paint(title, sub, { a: 17, b: 12, bg: 'rgba(30,11,46,0.86)', fg: TONE[tone] || '#fff', dim: 'rgba(255,247,251,0.75)' })); };
-  M.big = function (title, sub, out) { drop(big); big = paint(title, sub, { a: 23, b: 13, bg: out ? '#ff5a5a' : '#ffd23f', fg: out ? '#fff' : '#1e0b2e', dim: out ? '#fff' : '#1e0b2e' }); };
+  M.toast = function (title, sub, tone) { while (toasts.length >= 2) drop(toasts.shift()); toasts.push(paint(title, sub, { a: 17, b: 12, fg: TONE[tone] || '#fff', dim: 'rgba(255,247,251,0.75)' })); };
+  M.big = function (title, sub, out) { drop(big); big = paint(title, sub, { a: 23, b: 13, bg: out ? '#ff5a5a' : '#ffd23f', fg: out ? '#fff' : '#1e0b2e', dim: out ? '#fff' : '#1e0b2e', tape: true, red: !!out }); };
   M.clear = function () { toasts.forEach(drop); toasts = []; drop(big); big = null; };
   const put = (c, m, cx, y, k, a) => { c.globalAlpha = Math.max(0, Math.min(1, a)); c.drawImage(m.cv, cx - 190 * k, y, 380 * k, 75 * k); };
   M.draw = function (c, W, H, dt) {

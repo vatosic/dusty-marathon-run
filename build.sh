@@ -34,6 +34,10 @@ sky = json.load(open('part1-design-graphics/cine/sky.json')); sk = [k for k in s
 js = '<script>window.DUSTY_EARTH=' + json.dumps(uri('earth.webp', 'webp')) + ';window.DUSTY_MOON=' + json.dumps(uri('moon.webp', 'webp')) + '</script>\n' + js
 js = '<script>window.DUSTY_SKY=' + json.dumps({'r': sky, 'w': {k: uri('sky-' + k + '.jpg', 'jpeg') for k in sk}, 'p': {k: uri('pan-' + k + '.webp', 'webp') for k in sk}}) + ';window.DUSTY_LEAF=' + json.dumps({f[5:-5]: uri(f, 'webp') for f in sorted(os.listdir('part1-design-graphics/cine')) if f.startswith('leaf-')}) + '</script>\n' + js
 js = '<script>window.DUSTY_TRACKS=' + json.dumps(tracks) + ';window.DUSTY_PRIZES=' + json.dumps(prizes) + '</script>\n' + js
+import re, os
+# картинки кнопок (ui/…) и скотч для крупных сообщений
+t = re.sub(r'url\(ui/([\w-]+\.webp)\)', lambda m: 'url(data:image/webp;base64,' + base64.b64encode(open('part1-design-graphics/ui/' + m.group(1), 'rb').read()).decode() + ')', t)
+js = '<script>window.DUSTY_TAPE=' + json.dumps('data:image/webp;base64,' + base64.b64encode(open('games/ui/strip.webp', 'rb').read()).decode()) + '</script>\n' + js
 html = t.replace('<!--FONTS-->', fonts).replace('<!--THREE-->', three).replace('<!--SCRIPTS-->', js)
 assert 'https://' not in html.split('<body')[0].replace('https://vatosic', ''), 'в шапке остались внешние ссылки'
 open('dist/index.html', 'w').write(html)
