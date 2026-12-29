@@ -239,7 +239,7 @@
      мир готовится по частям; до готовности стоит снимок того же места (DUSTY_STARTS), потом картинка оживает, и «Старт» уже ничего не ждёт.
      Готовим, только пока экран не трогают. Дважды подряд не догрузилось (похоже, систему сорвало по памяти) — готовим по кнопке, как раньше. */
   const PRE = 'dusty_pre', preFails = () => { try { return +(G.localStorage.getItem(PRE) || 0); } catch (e) { return 0; } }, preMark = (n) => { try { if (n) G.localStorage.setItem(PRE, String(n)); else G.localStorage.removeItem(PRE); } catch (e) { /* хранилище недоступно */ } };
-  let pre = null, touchAt = -1e9, half = false; const preOff = preFails() >= 2; if (preOff) preMark(1);
+  let pre = null, touchAt = -1e9, drawn = 0; const preOff = preFails() >= 2; if (preOff) preMark(1);
   for (const ev of ['pointerdown', 'pointermove', 'scroll']) document.addEventListener(ev, () => { touchAt = performance.now(); }, { capture: true, passive: true });
   const levelNow = () => showLevel || prog().sel, startKey = () => [levelNow(), routeOf(levelNow()), rivalLane, roster.mode, roster.participants.length].join();
   const newRun = () => D.newGame(roster.participants, (Date.now() ^ (Math.random() * 1e9)) >>> 0, { rivalLane, level: levelNow(), route: routeOf(levelNow()) });
@@ -256,7 +256,7 @@
     if (!R.load || !D.Start) { R.drawHero($('heroCanvas'), now / 1000); return; } // без WebGL2 — плоская заставка
     if (!prepare(now, 400)) return;
     if (reduced() || document.querySelector('#start .sheet:not([hidden])')) return; // под шторкой картинка стоит
-    half = !half; pre.dt += dt; if (half && !D.Start.busy()) return; // на заставке хватает 30 кадров в секунду; камеру крутят — рисуем каждый
+    pre.dt += dt; if (now - drawn < 29 && !D.Start.busy()) return; drawn = now; // на заставке хватает 30 кадров в секунду; камеру крутят — рисуем каждый
     R.render(pre.g, Math.min(0.05, pre.dt), { musicLevel: 0, start: 1 }); pre.dt = 0; if (++pre.n === 2) $('start').classList.add('live');
   }
   function startRun() {

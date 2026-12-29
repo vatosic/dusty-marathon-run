@@ -107,8 +107,7 @@ body.playing:not(.touch) #keys { display: flex; }
 #start.leaving .intro { opacity: 0; pointer-events: none; }
 #start.leaving .intro-top, #start.leaving .intro-bottom { pointer-events: none; }
 /* вверху — только дорога назад к играм */
-.intro-top { min-height: 4px; pointer-events: none; }
-.intro-top:empty { min-height: 0; }
+.intro-top { min-height: 44px; pointer-events: none; } /* место есть всегда: и снимок, и живая картинка скомпонованы под кнопку */
 .to-hub { pointer-events: auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; font-weight: 800; font-size: 15px; text-decoration: none; }
 /* название: в 3D это световая вывеска в сцене; без WebGL — обычный заголовок */
 .intro-mid { display: grid; justify-items: center; align-content: start; pointer-events: none; min-height: 0; }

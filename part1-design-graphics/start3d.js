@@ -77,11 +77,11 @@
   // отражатель у камеры: солнце почти везде светит навстречу, без него спина с надписью тонет в тени
   const FILL = { forest: [0.95, 0.92, 0.95], moscow: [0.85, 0.82, 0.78], sadovoe: [0.46, 0.42, 0.45], gory: [0.75, 0.72, 0.68], boston: [0.75, 0.72, 0.68], moon: [0.52, 0.52, 0.54] };
   function fit(W, H, top) {
-    const mid = document.querySelector('.intro-mid'), rc = mid && mid.getBoundingClientRect(), t = rc && rc.height > 80 ? rc.top : H * 0.09, b = rc && rc.height > 80 ? rc.bottom : H * 0.6, key = [W, H, Math.round(t), Math.round(b), Math.round(top[0] * 10)].join(); if (key === V.key) return; V.key = key;
+    const mid = document.querySelector('.intro-mid'), rc = mid && mid.getBoundingClientRect(), t = rc && rc.height > 80 ? rc.top : H * 0.09, b = rc && rc.height > 80 ? rc.bottom : H * 0.6, key = [W, H, Math.round(t), Math.round(b), Math.round(top[0] * 10), S.wide].join(); if (key === V.key) return; V.key = key;
     // перебор: расстояние, высота и линза, при которых герой крупнее всего, а вывеска целиком между верхней строкой и кепкой
     const Z0 = D.START_Z, y = (f, p, Y, h, z) => H / 2 - f * Math.tan(Math.atan((Y - h) / z) + p); let best = -1e9;
     for (let f = W * 1.7; f <= W * 2.6; f += W * 0.1) for (let d = 4.4; d <= 12; d += 0.15) for (let h = 0.55; h <= 2.0; h += 0.05) {
-      const p = Math.atan((H / 2 - (b - 6)) / f) + Math.atan(h / d), hy = y(f, p, HERO, h, d), sT = y(f, p, top[0], h, d + Z0), sB = y(f, p, top[1], h, d + Z0), w = top[2] * f / (d + Z0) / Math.cos(p); if (sT < t + 10 || hy < sB + 8 || w > W * 0.88) continue;
+      const p = Math.atan((H / 2 - (b - 6)) / f) + Math.atan(h / d), hy = y(f, p, HERO, h, d), sT = y(f, p, top[0], h, d + Z0), sB = y(f, p, top[1], h, d + Z0), w = top[2] * f / (d + Z0) / Math.cos(p); if (sT < t + 10 || hy < sB + 8 || w > W * S.wide) continue;
       const q = (b - 6 - hy) + w * 0.8 - Math.max(0, sT - t - 10) * 0.35; if (q > best) { best = q; V.f = f; V.d = d; V.h = h; V.p = p; } }
     if (best < -1e8) { V.f = W * 2; V.d = 7; V.h = 1.2; V.p = 0.12; }
   }
@@ -96,6 +96,7 @@
     if (D.Cine) { const q = FILL[g.route] || FILL.moscow; D.Cine.u.uFill.value.set(q[0], q[1], q[2]).multiplyScalar(e); if (D.Cine.dof) D.Cine.dof.value.set(e * 0.42, V.d + Z1 + 8, V.d + Z1 + 120); }
     if (jump) { jump.t += dt; if (jump.t > 0.62) jump = null; }
   };
+  S.wide = 0.88; // какую долю ширины экрана может занять вывеска
   S.cx = 0; S.shift = (k) => S.cx * ease(clamp(k, 0, 1)); // на заставке герой стоит по оси арки, к выстрелу переходит на свою дорожку
   S.jump = () => jump; // тапнули по герою — подпрыгнул: {t, side}
 
