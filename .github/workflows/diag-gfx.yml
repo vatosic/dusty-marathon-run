@@ -14,10 +14,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        route: ['game?route=moscow&trace=1', 'game?route=forest', 'game?route=moon']
+        set: ['/game?route=moscow&trace=1 /game?route=moscow&again=1', '/game?route=boston', '/game?route=sadovoe', '/hub /pack /pack?level=12 /merge /fling /fling?level=14']
     steps:
       - uses: actions/checkout@v7
-      - run: bash diag/run.sh "/${{ matrix.route }}" "/${{ matrix.route }}&again=1"
+      - run: set -f; ARGS='${{ matrix.set }}'; bash diag/run.sh $ARGS
       - name: Кадры — в отдельную ветку
         if: always()
         run: |
