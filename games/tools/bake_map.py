@@ -11,7 +11,7 @@ def bake(T, S, i, W=860, spp=25, ss=1.5):
     d = T.dump('(zr) => buildMap(zr)', [-y0 / sn + 14, -y1 / sn - 7]); w2, h2 = round(W * ss), round(H * ss)
     im = shot(d, w=w2, h=h2, spp=spp, cam=(0, sn * 80, zc + cs * 80), fwd=(0, -sn, -cs), up=(0, cs, -sn), right=(1, 0, 0), ortho=1, x0=-M['W'] / 2, x1=M['W'] / 2, y0=-h / 2, y1=h / 2, bounces=4, clamp=3, ground=(.10, .11, .07), dn=3, dk=.6, eps=5e-4, **S); os.remove(d)
     im = cv2.resize(np.maximum(im[..., :3], 0), (W, H), interpolation=cv2.INTER_AREA); b = cv2.GaussianBlur(np.minimum(im, 6), (0, 0), W * .010); im = im * .95 + b * .05
-    print(f'полоса {i}: {time.time() - t:.0f} с', flush=True); return tone(im, 1.32, sat=1.10, con=1.12)
+    print(f'полоса {i}: {time.time() - t:.0f} с', flush=True); return tone(im, 1.62, sat=1.10, con=1.10)
 if __name__ == '__main__':
     a = [int(v) for v in sys.argv[1:] if '=' not in v] or range(6); o = dict(v.split('=', 1) for v in sys.argv[1:] if '=' in v); out = o.get('out', os.path.join(ROOT, 'games/pack')); os.makedirs(out, exist_ok=True)
     T = Tracer(['trace_kit.js', '../pack-core.js', '../pack-levels.js', 'pack_map.js']); S = sky(SUN, .36, 21, 1.1, .2, .55, EXP)

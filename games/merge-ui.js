@@ -106,6 +106,8 @@
   $('help').onclick = () => $('how').classList.add('show'); $('go').onclick = () => { wake(); put('dusty_merge_seen', '1'); $('how').classList.remove('show'); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { store(); if (ac) ac.suspend(); } else wake(); }); addEventListener('pagehide', store); addEventListener('resize', size);
   function chain() { const c = $('chain'), q = c.getContext('2d'); q.clearRect(0, 0, 1000, 330); M.KINDS.forEach((k, l) => { const row = l < 6 ? 0 : 1, i = row ? l - 6 : l, n = row ? 5 : 6, px = 1000 / n * (i + 0.5); const z = 64 + l * 1.3; q.save(); q.imageSmoothingQuality = 'high'; q.translate(px, row ? 245 : 82); q.globalAlpha = 0.45; q.drawImage(A.shade(), -z * 1.12 + 4, -z * 1.12 + 8, z * 2.24, z * 2.24); q.globalAlpha = 1; A.draw(q, l, z); A.gloss(q, z); q.restore(); }); }
+  // в приложении справа сверху крестик «закрыть» — уступаем ему место
+  try { if (/[?&]app\b/.test(location.search) || window.webkit.messageHandlers.dusty) document.body.classList.add('app'); } catch (e) { /* открыто не в приложении */ }
   function boot() { size(); hud(); shakeUI(); sndUI(); chain(); if (!get('dusty_merge_seen')) $('how').classList.add('show'); last = performance.now(); requestAnimationFrame(frame); }
   if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (a, b, w, h, r) { const q = Array.isArray(r) ? r : [r, r, r, r]; this.moveTo(a + q[0], b); this.arcTo(a + w, b, a + w, b + h, q[1]); this.arcTo(a + w, b + h, a, b + h, q[2]); this.arcTo(a, b + h, a, b, q[3]); this.arcTo(a, b, a + w, b, q[0]); };
   M._game = () => g; let up = false; const once = () => { if (!up) { up = true; A.load().then(boot); } };
