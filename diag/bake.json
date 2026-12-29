@@ -1,1 +1,7 @@
-[{"name":"персонажи","cmd":"python3 games/tools/bake_fling.py chars spp=400 out=bake_out/fling"},{"name":"постройки","cmd":"python3 games/tools/bake_fling.py blocks spp=256 out=bake_out/fling"}]
+[{"name":"фишки 1","cmd":"python3 games/tools/bake_items.py pack spp=400 out=bake_out only=shoe,gel,banana,drink,bell,whistle,medal"},
+{"name":"фишки 2","cmd":"python3 games/tools/bake_items.py pack spp=400 out=bake_out only=plate,dash,scoot,disco,mud,gun,roll,mix,star,box1,box2,box3"},
+{"name":"поле","cmd":"python3 games/tools/bake_items.py board spp=400 out=bake_out"},
+{"name":"бегуны","cmd":"python3 games/tools/bake_items.py hero spp=300 out=bake_out"},
+{"name":"шарики 1","cmd":"python3 games/tools/bake_items.py merge spp=400 out=bake_out only=water,magnesium,gel,banana,orange,shell"},
+{"name":"шарики 2","cmd":"python3 games/tools/bake_items.py merge spp=324 out=bake_out only=puer,burger,shoe"},
+{"name":"шарики 3","cmd":"python3 games/tools/bake_items.py merge spp=324 out=bake_out only=medal,plate,dumbbell"}]
